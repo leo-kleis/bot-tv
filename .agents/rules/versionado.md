@@ -5,9 +5,10 @@ Especificación de referencia: https://semver.org/lang/es/
 ## 1. Fuente única de verdad
 
 - La versión vigente se declara en `package.json` (`"version"`), que es la que consumen el build de Vite y el Service Worker.
-- `pyproject.toml` (`version`) debe coincidir. `pnpm release` (`release-it`, ver `.release-it.json`) actualiza ambos en un solo paso y crea el tag `v<versión>`. Está prohibido editar la versión a mano en un solo archivo.
+- `pyproject.toml` (`version`) debe coincidir. `pnpm release` (`release-it`, ver `.release-it.json`) actualiza ambos en un solo paso, crea el commit y el tag `v<versión>` y hace push. Está prohibido editar la versión a mano en un solo archivo.
+- Un agente no ejecuta `pnpm release` ni cambia la versión salvo que el usuario pida el commit o el release y confirme el incremento.
 - Formato: `MAYOR.MENOR.PARCHE[-prelanzamiento][+metadatos]`, sin ceros a la izquierda.
-  - `package.json` usa la notación SemVer (`1.0.0-beta.1`); `pyproject.toml` la normaliza a PEP 440 (`1.0.0b1`). Son la misma versión.
+  - `package.json` usa la notación SemVer (`1.0.0-beta.1`). En `pyproject.toml`, `1.0.0b1` (PEP 440) y `1.0.0-beta.1` son la misma versión; el hook de `release-it` escribe la forma SemVer.
 
 ## 2. Cuándo incrementar cada número
 
@@ -37,5 +38,5 @@ Esto se complementa con:
 - Si se agrega almacenamiento en caché al Service Worker (Cache Storage), el nombre de la caché DEBE ser `CURRENT_CACHE` (`bot-tv-<APP_VERSION>`). Nunca usar nombres fijos ni hashes manuales.
 - No registrar nunca `sw.js` con una URL versionada (`/sw.js?v=...`): la versión viaja dentro del contenido.
 - `sw.js` y `index.html` NUNCA se sirven con `max-age` ni `immutable`.
-- Todo cambio que afecte lo que el cliente descarga y deba llegar a los móviles instalados requiere un release (al menos PARCHE), porque sin cambio de versión el contenido de `sw.js` no cambia.
+- Todo cambio que afecte lo que el cliente descarga y deba llegar a los móviles instalados requiere un release (al menos PARCHE), porque sin cambio de versión el contenido de `sw.js` no cambia. El agente lo advierte; no lo ejecuta por su cuenta.
 - No modificar el marcador `__APP_VERSION__` en el código fuente: solo el build lo sustituye.

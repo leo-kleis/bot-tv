@@ -149,7 +149,8 @@ pnpm run typecheck
 
 ```
 bot-tv/
-├── .agents/                 # Reglas de arquitectura, diseño web y accesibilidad
+├── .agents/                 # Reglas para agentes (CLAUDE.md redirige aquí)
+├── design/                  # Brief, reglas y decisiones de diseño
 ├── docs/                    # Documentación técnica
 │   ├── database.md          # Arquitectura híbrida y modelos de datos
 │   ├── deployment.md        # Guía de despliegue Cloud (scale-to-zero + HTTPS)

@@ -1,6 +1,6 @@
 /* ==========================================================================
    analytics.css — Estilos para el Tab de Analíticas y Gráficos
-   Cumple estrictamente con .agents/rules/design.md
+   Cumple estrictamente con design/rules.md
    ========================================================================== */
 
 /* --------------------------------------------------------------------------
@@ -1065,7 +1065,7 @@ li.analytics-follower-item {
 }
 
 /* --------------------------------------------------------------------------
-   8. Media Queries Mutuamente Excluyentes (.agents/rules/design.md)
+   8. Media Queries Mutuamente Excluyentes (design/rules.md)
    -------------------------------------------------------------------------- */
 
 /* Escenario 1: Móviles Portrait (max-width: 600px and min-height: 481px) */

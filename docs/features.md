@@ -37,7 +37,7 @@ A partir de la versión **`1.0.0-beta.1`**, el proyecto unifica toda su operaci�
 - **WebSocket Reactivo (`useWebSocket.js`)**:
   - Reconexión adaptativa con retroceso exponencial y reconexión proactiva en dispositivos móviles (`visibilitychange`, `online`, `pageshow`, `focus`).
   - Sincronización automática del buffer de eventos históricos al conectarse (`history_end`).
-- **Sistema de Diseño y Accesibilidad (`.agents/rules/design.md`)**:
+- **Sistema de Diseño y Accesibilidad (`design/rules.md`)**:
   - Breakpoints mutuamente excluyentes:
     - Móvil vertical: `(max-width: 600px) and (min-height: 481px)`
     - Tablet vertical: `(min-width: 601px) and (max-width: 1024px) and (min-height: 481px)`

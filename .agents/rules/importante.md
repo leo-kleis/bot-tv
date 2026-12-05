@@ -1,4 +1,4 @@
-# Reglas Arquitectónicas y de Mantenibilidad Obligatorias (`v1.0.0-beta.1`)
+# Reglas Arquitectónicas y de Mantenibilidad Obligatorias
 
 1. **Arquitectura 100% Web App & PWA**:
    - El proyecto opera exclusivamente a través del servidor web (`Starlette` + `Uvicorn`) y su Dashboard interactivo PWA (`src/bot_tv/main.py`).
@@ -11,7 +11,7 @@
 
 3. **Estados de Ejecución (`APP_ENV=development` vs `APP_ENV=production`)**:
    - **`development` (por defecto en local)**: Orientado a red local (LAN `0.0.0.0:8080`), habilita certificados locales (`certs/*.pem`) para prueba de PWA en móvil, activa *live-reload* (`watchfiles`), desactiva caché agresiva de JS/CSS y mantiene el proceso encendido permanentemente (`IDLE_SHUTDOWN_SECONDS=0`).
-   - **`production` (nube / servidor con Tailscale)**: Activa cabeceras HSTS y cookies seguras, delega TLS al proxy/Tailscale, habilita caché de activos estáticos, restringe el límite de clientes WebSocket (`MAX_WS_CLIENTS=3` para uso personal) y activa el auto-apagado bajo demanda cuando no hay usuarios conectados (`IDLE_SHUTDOWN_SECONDS=300`).
+   - **`production` (nube / servidor con Tailscale)**: Activa cabeceras HSTS (la cookie de sesión es `Secure` cuando la petición llega por HTTPS), delega TLS al proxy/Tailscale, habilita caché de activos estáticos, restringe el límite de clientes WebSocket (`MAX_WS_CLIENTS=3` para uso personal) y activa el auto-apagado bajo demanda cuando no hay usuarios conectados (`IDLE_SHUTDOWN_SECONDS=300`).
 
 4. **Red Asíncrona y Seguridad de Datos**:
    - Prohibido realizar llamadas HTTP síncronas (`requests`, `urllib.request`) dentro del bucle de eventos asíncrono; utilizar siempre `get_http_client()` (`httpx.AsyncClient` compartido en `src/bot_tv/utils/network.py`).
