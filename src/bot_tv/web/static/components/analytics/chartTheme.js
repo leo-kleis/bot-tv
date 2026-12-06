@@ -21,39 +21,63 @@ export function formatShortDateTime(iso) {
   return `${day}/${month}/${year} ${hours}:${mins}:${secs}`;
 }
 
-export function getChartTheme() {
-  const root = typeof window !== 'undefined' ? getComputedStyle(document.documentElement) : null;
-  const getVar = (name, fallback) => {
-    if (!root) return fallback;
-    const val = root.getPropertyValue(name).trim();
-    return val || fallback;
-  };
+/**
+ * Valor de una variable de variables.css (la única fuente de los colores de los gráficos).
+ * @param {string} name
+ * @returns {string}
+ */
+export function cssVar(name) {
+  if (typeof window === 'undefined') return '';
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
 
+/**
+ * Color de variables.css con opacidad, como rgba() para el canvas de Chart.js.
+ * Acepta variables en hex (#rgb, #rrggbb) o rgb()/rgba().
+ * @param {string} name
+ * @param {number} alpha
+ * @returns {string}
+ */
+export function cssVarAlpha(name, alpha) {
+  const value = cssVar(name);
+  let channels;
+  const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(value);
+  if (hex) {
+    const digits = hex[1].length === 3 ? [...hex[1]].map(c => c + c).join('') : hex[1];
+    channels = [0, 2, 4].map(i => parseInt(digits.slice(i, i + 2), 16));
+  } else {
+    channels = (value.match(/[\d.]+/g) || []).slice(0, 3).map(Number);
+  }
+  if (channels.length < 3) return value;
+  return `rgba(${channels.join(', ')}, ${alpha})`;
+}
+
+export function getChartTheme() {
   return {
-    primary: getVar('--color-primary', getVar('--accent', '#a970ff')),
-    accent: getVar('--color-accent', getVar('--accent-dim', '#8c4eeb')),
-    accentGlow: getVar('--accent-glow', 'rgba(169, 112, 255, 0.15)'),
-    accentText: getVar('--accent-text', '#d8c4ff'),
-    bgCard: getVar('--bg-card', getVar('--surface2-solid', '#1a1624')),
-    surface: getVar('--surface', 'rgba(18, 16, 23, 0.75)'),
-    surface2: getVar('--surface2', 'rgba(26, 22, 36, 0.8)'),
-    surface3: getVar('--surface3', '#251d33'),
-    borderColor: getVar('--border-color', getVar('--border', 'rgba(169, 112, 255, 0.18)')),
-    borderLight: getVar('--border-light', 'rgba(255, 255, 255, 0.08)'),
-    textMain: getVar('--text-main', getVar('--text', '#f5f4f8')),
-    textMuted: getVar('--text-muted', '#938ea5'),
-    online: getVar('--online', '#34d399'),
-    warning: getVar('--warning', '#fbbf24'),
-    danger: getVar('--danger', '#f87171'),
-    success: getVar('--success', '#34d399'),
-    fontFamily: getVar('--font', "'Outfit', -apple-system, BlinkMacSystemFont, sans-serif"),
+    primary: cssVar('--accent'),
+    accent: cssVar('--accent-dim'),
+    accentGlow: cssVar('--accent-glow'),
+    accentText: cssVar('--accent-text'),
+    bgCard: cssVar('--surface2-solid'),
+    surface: cssVar('--surface'),
+    surface2: cssVar('--surface2'),
+    surface3: cssVar('--surface3'),
+    borderColor: cssVar('--border'),
+    borderLight: cssVar('--border-light'),
+    textMain: cssVar('--text'),
+    textMuted: cssVar('--text-muted'),
+    online: cssVar('--online'),
+    warning: cssVar('--warning'),
+    danger: cssVar('--danger'),
+    success: cssVar('--success'),
+    fontFamily: cssVar('--font'),
     // Paleta de eventos del directo
-    alertSub: getVar('--alert-sub', '#4ade80'),
-    alertCheer: getVar('--alert-cheer', '#facc15'),
-    alertPoints: getVar('--alert-points', '#38bdf8'),
-    alertRaid: getVar('--alert-raid', '#e879f9'),
-    alertPrediction: getVar('--alert-prediction', '#c084fc'),
-    alertGiftSub: '#22c55e',
+    alertSub: cssVar('--alert-sub'),
+    alertCheer: cssVar('--alert-cheer'),
+    alertPoints: cssVar('--alert-points'),
+    alertRaid: cssVar('--alert-raid'),
+    alertPrediction: cssVar('--alert-prediction'),
+    alertGiftSub: cssVar('--c-green-723'),
   };
 }
 
@@ -98,9 +122,9 @@ export function getBaseChartOptions(overrides = {}) {
       },
       tooltip: {
         enabled: true,
-        backgroundColor: 'rgba(18, 16, 23, 0.95)',
+        backgroundColor: cssVarAlpha('--surface-solid', 0.95),
         titleColor: theme.textMain,
-        bodyColor: '#cfcbd8',
+        bodyColor: cssVar('--text-2'),
         borderColor: theme.borderColor,
         borderWidth: 1,
         padding: 10,
@@ -121,7 +145,7 @@ export function getBaseChartOptions(overrides = {}) {
     scales: {
       x: {
         grid: {
-          color: 'rgba(255, 255, 255, 0.04)',
+          color: cssVarAlpha('--c-white', 0.04),
           drawBorder: false,
         },
         ticks: {
@@ -141,7 +165,7 @@ export function getBaseChartOptions(overrides = {}) {
       y: {
         beginAtZero: true,
         grid: {
-          color: 'rgba(255, 255, 255, 0.04)',
+          color: cssVarAlpha('--c-white', 0.04),
           drawBorder: false,
         },
         ticks: {

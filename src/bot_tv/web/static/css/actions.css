@@ -22,12 +22,12 @@
   word-break: break-word;
 }
 .result-msg.ok {
-  background: rgba(52, 211, 153, 0.08);
+  background: color-mix(in srgb, var(--online) 8%, transparent);
   color: var(--success);
-  border: 1px solid rgba(52, 211, 153, 0.15);
+  border: 1px solid color-mix(in srgb, var(--online) 15%, transparent);
 }
 .result-msg.err {
-  background: rgba(244, 63, 94, 0.08);
+  background: color-mix(in srgb, var(--c-rose-645) 8%, transparent);
   color: var(--danger);
-  border: 1px solid rgba(244, 63, 94, 0.15);
+  border: 1px solid color-mix(in srgb, var(--c-rose-645) 15%, transparent);
 }

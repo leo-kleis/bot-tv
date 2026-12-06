@@ -4,12 +4,18 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 
+    <!-- design-lint-ignore FND-001: theme-color no acepta variables CSS; mismo valor que --bg -->
     <meta name="theme-color" content="#08070d" />
     <style>
+      /* Estilo crítico: se pinta antes de que el bundle cargue variables.css (mismos valores). */
+      :root {
+        --bg: #08070d;
+        --c-violet-578: #8257e5;
+      }
       html,
       body {
         margin: 0;
-        background: #08070d;
+        background: var(--bg);
       }
     </style>
     <meta name="description" content="Panel de control del bot de Twitch" />
@@ -52,15 +58,15 @@
           justify-content: center;
           height: 100vh;
           min-width: 0;
-          background: #08070d;
+          background: var(--bg);
         "
       >
         <div
           style="
             width: 32px;
             height: 32px;
-            border: 3px solid rgba(130, 87, 229, 0.15);
-            border-top: 3px solid #8257e5;
+            border: 3px solid color-mix(in srgb, var(--c-violet-578) 15%, transparent);
+            border-top: 3px solid var(--c-violet-578);
             border-radius: 50%;
             animation: spin 0.8s linear infinite;
           "

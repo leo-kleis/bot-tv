@@ -36,24 +36,24 @@
 .conn-indicator-dot:focus-visible {
   outline: var(--focus-ring);
   outline-offset: 3px;
-  box-shadow: 0 0 0 3px rgba(155, 92, 255, 0.4);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-violet-628) 40%, transparent);
 }
 
 /* ── Estados de color ── */
 .conn-indicator-dot.status-ok {
   background: var(--success);
-  box-shadow: 0 0 8px rgba(16, 185, 129, 0.5);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--c-emerald-696) 50%, transparent);
 }
 
 .conn-indicator-dot.status-warn {
-  background: #f59e0b;
-  box-shadow: 0 0 8px rgba(245, 158, 11, 0.5);
+  background: var(--c-amber-769);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--c-amber-769) 50%, transparent);
   animation: conn-pulse-warn 2s infinite ease-in-out;
 }
 
 .conn-indicator-dot.status-error {
   background: var(--danger);
-  box-shadow: 0 0 8px rgba(244, 63, 94, 0.5);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--c-rose-645) 50%, transparent);
   animation: conn-pulse-error 2s infinite ease-in-out;
 }
 
@@ -86,12 +86,12 @@
   position: fixed;
   z-index: var(--z-popover);
   isolation: isolate;
-  background: var(--surface-solid, #1a1823);
+  background: var(--surface-solid, var(--c-violet-217));
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 14px 16px;
   min-width: 220px;
-  box-shadow: var(--shadow-lg, 0 12px 40px rgba(0, 0, 0, 0.5));
+  box-shadow: var(--shadow-lg, 0 12px 40px color-mix(in srgb, var(--c-black) 50%, transparent));
   animation: conn-popover-in 0.18s cubic-bezier(0.16, 1, 0.3, 1);
   transform-origin: top left;
 }
@@ -126,7 +126,7 @@
 }
 
 .conn-popover-row + .conn-popover-row {
-  border-top: 1px solid rgba(255, 255, 255, 0.04);
+  border-top: 1px solid var(--border-2);
 }
 
 .conn-popover-dot {
@@ -138,11 +138,11 @@
 
 .conn-popover-dot.ok {
   background: var(--success);
-  box-shadow: 0 0 5px rgba(16, 185, 129, 0.4);
+  box-shadow: 0 0 5px color-mix(in srgb, var(--c-emerald-696) 40%, transparent);
 }
 .conn-popover-dot.err {
   background: var(--danger);
-  box-shadow: 0 0 5px rgba(244, 63, 94, 0.4);
+  box-shadow: 0 0 5px color-mix(in srgb, var(--c-rose-645) 40%, transparent);
 }
 
 .conn-popover-label {

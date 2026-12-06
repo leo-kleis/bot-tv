@@ -7,7 +7,7 @@
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  background: var(--bg-1, #0e0d12);
+  background: var(--bg-1, var(--c-gray-163));
   padding: 24px;
   box-sizing: border-box;
 }
@@ -19,11 +19,11 @@
   max-width: 1000px;
   max-height: 100%;
   aspect-ratio: 16 / 9;
-  background: #000;
+  background: var(--c-black);
   border-radius: 16px;
   overflow: hidden;
-  border: 1px solid var(--border, #25232d);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+  border: 1px solid var(--border, var(--c-violet-263));
+  box-shadow: 0 12px 40px color-mix(in srgb, var(--c-black) 50%, transparent);
   display: flex;
   align-items: center;
   justify-content: center;

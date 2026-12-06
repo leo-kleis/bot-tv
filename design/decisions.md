@@ -3,6 +3,15 @@
 La entrada más reciente va primero. No se reescribe una entrada anterior: se agrega una nueva que
 la reemplaza (GOV-005).
 
+## 2026-12-06 · Colores de la interfaz solo desde variables.css
+
+- Cambio: los 290 colores escritos a mano en estilos, gráficos e `index.html` pasan a variables de `variables.css` (`var()` y, con opacidad, `color-mix(in srgb, var(--...) N%, transparent)`; en Chart.js, `cssVar` y `cssVarAlpha` de `chartTheme.js`). Los colores que no estaban en la paleta quedan como `--c-<tono>-<luminosidad>` en la sección "Paleta base". Ningún color cambió de valor. Reemplaza lo dicho para `FND-001` en la entrada "Se conserva la identidad visual propia de bot-tv": ya no hay deuda de colores literales y `design/deviations.json` no acepta `FND-001`, así que el lint marca cualquier color literal nuevo.
+- Excepciones de una línea: `<meta name="theme-color">` en `index.html` (no acepta variables) con su comentario `design-lint-ignore FND-001`; el estilo crítico de `index.html` repite `--bg` y `--c-violet-578` porque se pinta antes de cargar `variables.css`.
+- Reglas: FND-001, GOV-005, GOV-011
+- Por qué: una sola fuente de colores; el código nuevo no puede volver a escribir colores a mano sin que el lint avise
+- Pedido por: leo-kleis
+- Plantilla: ninguna
+
 ## 2026-12-05 · Se conserva la identidad visual propia de bot-tv
 
 - Cambio: el sistema visual es el de `variables.css`, no los temas del plugin `kleis-design-system`. Las reglas siguientes, propias de esos temas, no se reportan como hallazgos ni requieren comentarios `design-lint-ignore`:

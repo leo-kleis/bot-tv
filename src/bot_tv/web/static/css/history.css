@@ -5,7 +5,7 @@
   display: block;
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.72);
+  background: color-mix(in srgb, var(--c-black) 72%, transparent);
   z-index: calc(var(--z-history-drawer) - 1);
   animation: fade-in 0.2s ease;
 }
@@ -141,9 +141,9 @@
   align-items: center;
   gap: 4px;
   min-height: 24px;
-  background: rgba(145, 70, 255, 0.15);
-  color: #bf94ff;
-  border: 1px solid rgba(145, 70, 255, 0.35);
+  background: color-mix(in srgb, var(--c-violet-591) 15%, transparent);
+  color: var(--c-purple-749);
+  border: 1px solid color-mix(in srgb, var(--c-violet-591) 35%, transparent);
   border-radius: var(--radius-xs);
   padding: 2px 8px;
   font-size: 11px;
@@ -158,9 +158,9 @@
 }
 
 .history-twitch-link:hover {
-  background: rgba(145, 70, 255, 0.3);
-  border-color: #a970ff;
-  color: #ffffff;
+  background: color-mix(in srgb, var(--c-violet-591) 30%, transparent);
+  border-color: var(--accent);
+  color: var(--c-white);
 }
 
 .history-twitch-link i.fa-brands {

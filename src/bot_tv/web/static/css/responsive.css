@@ -39,7 +39,7 @@
     padding-bottom: env(safe-area-inset-bottom);
     border-bottom: none;
     border-top: 1px solid var(--border);
-    background: rgba(12, 10, 16, 0.97);
+    background: color-mix(in srgb, var(--c-gray-150) 97%, transparent);
     flex-shrink: 0;
   }
 
@@ -131,7 +131,7 @@
     width: 100%;
     height: 100%;
     flex-direction: column;
-    background: rgba(12, 10, 16, 0.97);
+    background: color-mix(in srgb, var(--c-gray-150) 97%, transparent);
     border-bottom: none;
     border-top: none;
     border-right: 1px solid var(--border);
@@ -291,7 +291,7 @@
     border-left: 1px solid var(--border);
     border-top: none;
     border-bottom: none;
-    background: rgba(18, 16, 23, 0.97);
+    background: color-mix(in srgb, var(--surface-solid) 97%, transparent);
     box-shadow: none;
     border-radius: 20px 0 0 20px;
     transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
@@ -299,7 +299,7 @@
 
   .chat-tab.irc-open-mobile .irc-panel {
     transform: translateX(-280px);
-    box-shadow: -10px 0 35px rgba(0, 0, 0, 0.65);
+    box-shadow: -10px 0 35px color-mix(in srgb, var(--c-black) 65%, transparent);
   }
 
   .irc-overlay-mobile {
@@ -308,7 +308,7 @@
     left: 0;
     width: 100%;
     height: 100%;
-    background: rgba(0, 0, 0, 0.65);
+    background: color-mix(in srgb, var(--c-black) 65%, transparent);
     z-index: calc(var(--z-irc-drawer) - 1);
     animation: fade-in 0.25s ease-out;
   }

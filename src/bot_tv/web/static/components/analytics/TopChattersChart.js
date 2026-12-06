@@ -1,6 +1,6 @@
 import { html, useEffect, useRef, useMemo } from 'preact-setup';
 import { Chart } from 'chart.js';
-import { getChartTheme, getBaseChartOptions } from './chartTheme.js';
+import { getChartTheme, getBaseChartOptions, cssVarAlpha } from './chartTheme.js';
 
 /**
  * @typedef {{
@@ -145,7 +145,7 @@ export function TopChattersChart({ data = [], onSelectChatter }) {
             padding: { top: 6 },
           },
           grid: {
-            color: 'rgba(255, 255, 255, 0.04)',
+            color: cssVarAlpha('--c-white', 0.04),
             drawBorder: false,
           },
           ticks: {
@@ -188,7 +188,7 @@ export function TopChattersChart({ data = [], onSelectChatter }) {
           {
             label: 'Mensajes',
             data: counts,
-            backgroundColor: 'rgba(140, 78, 235, 0.75)',
+            backgroundColor: cssVarAlpha('--accent-dim', 0.75),
             hoverBackgroundColor: theme.primary,
             borderColor: theme.accent,
             borderWidth: 1,

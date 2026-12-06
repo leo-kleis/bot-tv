@@ -89,7 +89,7 @@
 .convo-q {
   align-self: flex-end;
   background: var(--accent-dim);
-  color: #fff;
+  color: var(--c-white);
   border-radius: 16px 16px 4px 16px;
   padding: 10px 14px;
   max-width: 85%;

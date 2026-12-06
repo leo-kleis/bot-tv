@@ -44,9 +44,9 @@
   font-size: 11px;
   font-weight: 600;
   font-family: inherit;
-  color: var(--accent-light, #a970ff);
-  background: rgba(145, 71, 255, 0.12);
-  border: 1px solid rgba(145, 71, 255, 0.3);
+  color: var(--accent-light, var(--accent));
+  background: color-mix(in srgb, var(--c-violet-592) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--c-violet-592) 30%, transparent);
   border-radius: 6px;
   cursor: pointer;
   transition: all 0.15s ease;
@@ -56,17 +56,17 @@
 }
 
 .chat-clip-btn:hover:not(:disabled) {
-  background: rgba(145, 71, 255, 0.25);
-  border-color: rgba(145, 71, 255, 0.5);
-  color: #ffffff;
+  background: color-mix(in srgb, var(--c-violet-592) 25%, transparent);
+  border-color: color-mix(in srgb, var(--c-violet-592) 50%, transparent);
+  color: var(--c-white);
   transform: translateY(-1px);
 }
 
 .chat-clip-btn:disabled {
   opacity: 0.45;
   cursor: not-allowed;
-  background: rgba(255, 255, 255, 0.03);
-  border-color: var(--border-2, rgba(255, 255, 255, 0.08));
+  background: color-mix(in srgb, var(--c-white) 3%, transparent);
+  border-color: var(--border-2, var(--border-light));
   color: var(--text-muted);
 }
 
@@ -94,7 +94,7 @@
   margin-top: 0;
 }
 .chat-msg-group:hover {
-  background: rgba(255, 255, 255, 0.02);
+  background: color-mix(in srgb, var(--c-white) 2%, transparent);
 }
 
 /* Avatar reutilizable (UserAvatar) */
@@ -107,7 +107,7 @@
   overflow: hidden;
   position: relative;
   font-weight: 700;
-  color: #fff;
+  color: var(--c-white);
 }
 .user-avatar img {
   width: 100%;
@@ -211,7 +211,7 @@
   animation: msg-in 0.22s cubic-bezier(0.16, 1, 0.3, 1);
 }
 .chat-msg-cont:hover {
-  background: rgba(255, 255, 255, 0.02);
+  background: color-mix(in srgb, var(--c-white) 2%, transparent);
 }
 
 /* Hora visible solo en hover (estilo Discord) */
@@ -363,24 +363,24 @@
   white-space: nowrap;
 }
 .badge-moderator {
-  background: rgba(46, 125, 50, 0.15);
-  color: #4caf50;
-  border: 1px solid rgba(46, 125, 50, 0.3);
+  background: color-mix(in srgb, var(--c-green-523) 15%, transparent);
+  color: var(--c-green-673);
+  border: 1px solid color-mix(in srgb, var(--c-green-523) 30%, transparent);
 }
 .badge-vip {
-  background: rgba(236, 64, 122, 0.15);
-  color: #ec407a;
-  border: 1px solid rgba(236, 64, 122, 0.3);
+  background: color-mix(in srgb, var(--c-pink-639) 15%, transparent);
+  color: var(--c-pink-639);
+  border: 1px solid color-mix(in srgb, var(--c-pink-639) 30%, transparent);
 }
 .badge-subscriber {
-  background: rgba(30, 136, 229, 0.15);
-  color: #2196f3;
-  border: 1px solid rgba(30, 136, 229, 0.3);
+  background: color-mix(in srgb, var(--c-blue-618) 15%, transparent);
+  color: var(--c-blue-658);
+  border: 1px solid color-mix(in srgb, var(--c-blue-618) 30%, transparent);
 }
 .badge-banned {
-  background: rgba(244, 63, 94, 0.15);
-  color: #f43f5e;
-  border: 1px solid rgba(244, 63, 94, 0.3);
+  background: color-mix(in srgb, var(--c-rose-645) 15%, transparent);
+  color: var(--c-rose-645);
+  border: 1px solid color-mix(in srgb, var(--c-rose-645) 30%, transparent);
 }
 
 .irc-user-bottom {
@@ -418,7 +418,7 @@
   transform: translateX(-50%);
   background: linear-gradient(180deg, var(--accent) 0%, var(--accent-dim) 100%);
   border: 1px solid var(--accent);
-  color: #fff;
+  color: var(--c-white);
   border-radius: 99px;
   padding: 8px 16px;
   font-size: 12px;
@@ -427,7 +427,7 @@
   align-items: center;
   gap: 6px;
   cursor: pointer;
-  box-shadow: 0 4px 16px rgba(155, 92, 255, 0.35);
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--c-violet-628) 35%, transparent);
   animation: button-in 0.22s cubic-bezier(0.16, 1, 0.3, 1);
   transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
   z-index: var(--z-floating);
@@ -440,12 +440,12 @@
   outline-offset: var(--focus-offset);
 }
 .scroll-bottom-btn:hover {
-  box-shadow: 0 6px 20px rgba(155, 92, 255, 0.45);
+  box-shadow: 0 6px 20px color-mix(in srgb, var(--c-violet-628) 45%, transparent);
   transform: translateX(-50%) translateY(-1px);
 }
 .scroll-bottom-btn:active {
   transform: translateX(-50%) scale(0.96);
-  box-shadow: 0 2px 8px rgba(155, 92, 255, 0.3);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--c-violet-628) 30%, transparent);
 }
 
 @keyframes button-in {
@@ -470,11 +470,11 @@
   border-left: 3px solid var(--border);
   padding: 6px 20px 6px 17px; /* 20px padding original - 3px del borde */
   margin: 4px 0;
-  background: rgba(255, 255, 255, 0.015);
+  background: color-mix(in srgb, var(--c-white) 1.5%, transparent);
   min-width: 0;
 }
 .chat-msg.is-system:hover {
-  background: rgba(255, 255, 255, 0.02);
+  background: color-mix(in srgb, var(--c-white) 2%, transparent);
 }
 
 .chat-msg.is-system .chat-time {
@@ -507,11 +507,11 @@
 
 .chat-msg.is-system .sys-text strong {
   font-weight: 700;
-  color: #fff;
+  color: var(--c-white);
 }
 
 .chat-msg.is-system .sys-text a {
-  color: var(--accent-light, #a970ff);
+  color: var(--accent-light, var(--accent));
   text-decoration: underline;
   text-underline-offset: 2px;
   word-break: break-all;
@@ -520,7 +520,7 @@
 }
 
 .chat-msg.is-system .sys-text a:hover {
-  color: #ffffff;
+  color: var(--c-white);
 }
 
 /* Colores de Alertas en Chat */
@@ -528,7 +528,7 @@
 /* 1. Raid */
 .chat-msg.is-system.sys-raid {
   border-left-color: var(--alert-raid);
-  background: rgba(213, 63, 140, 0.05);
+  background: color-mix(in srgb, var(--c-pink-607) 5%, transparent);
 }
 .chat-msg.is-system.sys-raid .sys-icon {
   color: var(--alert-raid-icon);
@@ -539,7 +539,7 @@
 .chat-msg.is-system.sys-sub-gift,
 .chat-msg.is-system.sys-sub-resub {
   border-left-color: var(--alert-sub);
-  background: rgba(56, 161, 105, 0.05);
+  background: color-mix(in srgb, var(--c-green-634) 5%, transparent);
 }
 .chat-msg.is-system.sys-sub .sys-icon,
 .chat-msg.is-system.sys-sub-gift .sys-icon,
@@ -550,7 +550,7 @@
 /* 3. Cheers */
 .chat-msg.is-system.sys-cheer {
   border-left-color: var(--alert-cheer);
-  background: rgba(236, 201, 75, 0.05);
+  background: color-mix(in srgb, var(--c-yellow-844) 5%, transparent);
 }
 .chat-msg.is-system.sys-cheer .sys-icon {
   color: var(--alert-cheer-icon);
@@ -559,7 +559,7 @@
 /* 4. Puntos */
 .chat-msg.is-system.sys-points {
   border-left-color: var(--alert-points);
-  background: rgba(0, 181, 216, 0.05);
+  background: color-mix(in srgb, var(--c-sky-714) 5%, transparent);
 }
 .chat-msg.is-system.sys-points .sys-icon {
   color: var(--alert-points-icon);
@@ -568,7 +568,7 @@
 /* 5. Predicciones */
 .chat-msg.is-system.sys-prediction {
   border-left-color: var(--alert-prediction);
-  background: rgba(128, 90, 213, 0.05);
+  background: color-mix(in srgb, var(--c-violet-569) 5%, transparent);
 }
 .chat-msg.is-system.sys-prediction .sys-icon {
   color: var(--alert-prediction-icon);
@@ -577,7 +577,7 @@
 /* 6. Moderación */
 .chat-msg.is-system.sys-mod {
   border-left-color: var(--alert-mod);
-  background: rgba(229, 62, 62, 0.05);
+  background: color-mix(in srgb, var(--c-red-614) 5%, transparent);
 }
 .chat-msg.is-system.sys-mod .sys-icon {
   color: var(--alert-mod-icon);
@@ -585,7 +585,7 @@
 
 .chat-msg.is-system.sys-mod-green {
   border-left-color: var(--alert-sub);
-  background: rgba(56, 161, 105, 0.05);
+  background: color-mix(in srgb, var(--c-green-634) 5%, transparent);
 }
 .chat-msg.is-system.sys-mod-green .sys-icon {
   color: var(--alert-sub-icon);
@@ -627,7 +627,7 @@
 .chat-select-field .custom-select-trigger:focus {
   border-color: var(--accent);
   box-shadow: 0 0 0 2px var(--accent-glow);
-  background: rgba(26, 22, 36, 0.7);
+  background: color-mix(in srgb, var(--surface2-solid) 70%, transparent);
 }
 
 .chat-select-field .custom-select-dropdown {
@@ -673,7 +673,7 @@
 .chat-send-btn {
   background: linear-gradient(180deg, var(--accent) 0%, var(--accent-dim) 100%);
   border: 1px solid var(--accent);
-  color: #fff;
+  color: var(--c-white);
   border-radius: var(--radius-xs);
   padding: 0 16px;
   cursor: pointer;
@@ -686,7 +686,7 @@
 }
 
 .chat-send-btn:hover:not(:disabled) {
-  box-shadow: 0 4px 12px rgba(155, 92, 255, 0.25);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--c-violet-628) 25%, transparent);
   filter: brightness(1.15);
 }
 
@@ -817,7 +817,7 @@
 /* ── Estilos de desconexión del IRC ── */
 
 .irc-status-warning {
-  color: #f87171;
+  color: var(--danger);
   font-size: 13px;
   animation: pulse-red 2s infinite ease-in-out;
   display: inline-flex;
@@ -827,8 +827,8 @@
 .irc-disconnect-alert {
   margin: 12px;
   padding: 12px 8px;
-  background: rgba(239, 68, 68, 0.06);
-  border: 1px solid rgba(239, 68, 68, 0.18);
+  background: color-mix(in srgb, var(--c-red-637) 6%, transparent);
+  border: 1px solid color-mix(in srgb, var(--c-red-637) 18%, transparent);
   border-radius: 8px;
   display: flex;
   flex-direction: column;
@@ -838,14 +838,14 @@
 }
 
 .irc-disconnect-alert .alert-icon {
-  color: #f87171;
+  color: var(--danger);
   font-size: 1.4rem;
   margin-bottom: 2px;
   animation: pulse-red 2s infinite ease-in-out;
 }
 
 .irc-disconnect-alert .alert-title {
-  color: #f87171;
+  color: var(--danger);
   font-size: 11px;
   font-weight: 700;
   text-transform: uppercase;
@@ -1000,7 +1000,7 @@
   -webkit-appearance: none;
   width: 42px;
   height: 24px;
-  background: rgba(255, 255, 255, 0.06);
+  background: color-mix(in srgb, var(--c-white) 6%, transparent);
   border: 1px solid var(--border-light);
   border-radius: 12px;
   position: relative;
@@ -1030,7 +1030,7 @@
 
 .display-menu-toggle:checked::before {
   transform: translateX(18px);
-  background: #fff;
+  background: var(--c-white);
 }
 
 .display-menu-toggle:focus-visible {
@@ -1047,7 +1047,7 @@
   min-width: 190px;
   box-shadow:
     var(--shadow-lg),
-    0 0 20px rgba(0, 0, 0, 0.5);
+    0 0 20px color-mix(in srgb, var(--c-black) 50%, transparent);
   animation: fade-in 0.15s ease-out;
   overflow-wrap: break-word;
 }
@@ -1083,6 +1083,6 @@
 }
 
 .context-menu-item.is-danger:hover {
-  background: rgba(248, 113, 113, 0.12);
-  color: #f87171;
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  color: var(--danger);
 }

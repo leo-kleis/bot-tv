@@ -154,8 +154,8 @@
 }
 
 .analytics-card.status-live {
-  border-color: rgba(239, 68, 68, 0.35);
-  box-shadow: 0 0 12px rgba(239, 68, 68, 0.1);
+  border-color: color-mix(in srgb, var(--c-red-637) 35%, transparent);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--c-red-637) 10%, transparent);
 }
 
 .analytics-card-header {
@@ -197,27 +197,27 @@
 }
 
 .analytics-card-icon.icon-accent {
-  color: #c084fc;
-  background: rgba(192, 132, 252, 0.12);
-  border-color: rgba(192, 132, 252, 0.25);
+  color: var(--alert-prediction);
+  background: color-mix(in srgb, var(--alert-prediction) 12%, transparent);
+  border-color: color-mix(in srgb, var(--alert-prediction) 25%, transparent);
 }
 
 .analytics-card-icon.icon-events {
   color: var(--warning);
-  background: rgba(251, 191, 36, 0.12);
-  border-color: rgba(251, 191, 36, 0.25);
+  background: color-mix(in srgb, var(--warning) 12%, transparent);
+  border-color: color-mix(in srgb, var(--warning) 25%, transparent);
 }
 
 .analytics-card-icon.icon-growth {
   color: var(--online);
-  background: rgba(52, 211, 153, 0.12);
-  border-color: rgba(52, 211, 153, 0.25);
+  background: color-mix(in srgb, var(--online) 12%, transparent);
+  border-color: color-mix(in srgb, var(--online) 25%, transparent);
 }
 
 .analytics-card-icon.icon-danger {
   color: var(--danger);
-  background: rgba(248, 113, 113, 0.12);
-  border-color: rgba(248, 113, 113, 0.3);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  border-color: color-mix(in srgb, var(--danger) 30%, transparent);
 }
 
 .analytics-card-body {
@@ -308,13 +308,13 @@
 }
 
 .status-indicator-badge.live {
-  background: rgba(239, 68, 68, 0.2);
-  color: #f87171;
-  border: 1px solid rgba(239, 68, 68, 0.4);
+  background: color-mix(in srgb, var(--c-red-637) 20%, transparent);
+  color: var(--danger);
+  border: 1px solid color-mix(in srgb, var(--c-red-637) 40%, transparent);
 }
 
 .status-indicator-badge.offline {
-  background: rgba(147, 142, 165, 0.15);
+  background: color-mix(in srgb, var(--text-muted) 15%, transparent);
   color: var(--text-muted);
   border: 1px solid var(--border-light);
 }
@@ -390,11 +390,11 @@
 }
 
 .chart-icon.icon-accent {
-  color: #c084fc;
+  color: var(--alert-prediction);
 }
 
 .chart-icon.icon-gold {
-  color: #fbbf24;
+  color: var(--warning);
 }
 
 .chart-icon.icon-growth {
@@ -402,7 +402,7 @@
 }
 
 .chart-icon.icon-events {
-  color: #f59e0b;
+  color: var(--c-amber-769);
 }
 
 .analytics-chart-title {
@@ -678,8 +678,8 @@
 .analytics-drawer-error {
   margin: 12px;
   padding: 12px 14px;
-  background: rgba(248, 113, 113, 0.12);
-  border: 1px solid rgba(248, 113, 113, 0.35);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--danger) 35%, transparent);
   border-radius: var(--radius-xs);
   color: var(--danger);
   font-size: 13px;
@@ -756,14 +756,14 @@ li.analytics-follower-item {
 
 .analytics-follower-badge.is-follow {
   color: var(--online);
-  background: rgba(52, 211, 153, 0.12);
-  border-color: rgba(52, 211, 153, 0.3);
+  background: color-mix(in srgb, var(--online) 12%, transparent);
+  border-color: color-mix(in srgb, var(--online) 30%, transparent);
 }
 
 .analytics-follower-badge.is-unfollow {
   color: var(--danger);
-  background: rgba(248, 113, 113, 0.12);
-  border-color: rgba(248, 113, 113, 0.3);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  border-color: color-mix(in srgb, var(--danger) 30%, transparent);
 }
 
 .analytics-follower-time {
@@ -863,15 +863,15 @@ li.analytics-follower-item {
 .analytics-empty-btn:hover {
   background: var(--accent-dim);
   border-color: var(--accent);
-  color: #ffffff;
+  color: var(--c-white);
 }
 
 .analytics-error-banner {
   display: flex;
   align-items: center;
   gap: 10px;
-  background: rgba(248, 113, 113, 0.12);
-  border: 1px solid rgba(248, 113, 113, 0.35);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--danger) 35%, transparent);
   border-radius: var(--radius-xs);
   padding: 10px 14px;
   color: var(--danger);
@@ -896,7 +896,7 @@ li.analytics-follower-item {
 
 .analytics-retry-btn:hover {
   background: var(--danger);
-  color: #ffffff;
+  color: var(--c-white);
 }
 
 /* --------------------------------------------------------------------------

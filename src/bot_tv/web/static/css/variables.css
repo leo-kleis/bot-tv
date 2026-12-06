@@ -54,6 +54,56 @@
   --alert-prediction-icon: #d8b4fe;
   --alert-mod: #f87171;
   --alert-mod-icon: #fca5a5;
+  /* Paleta base: colores que antes estaban escritos a mano en estilos y gráficos.
+     Úsalos con var() o color-mix(in srgb, var(--c-...) N%, transparent). */
+  --c-pink-607: #d53f8c;
+  --c-pink-639: #ec407a;
+  --c-pink-725: #f472b6;
+  --c-rose-645: #f43f5e;
+  --c-red-614: #e53e3e;
+  --c-red-637: #ef4444;
+  --c-orange-758: #fb923c;
+  --c-amber-769: #f59e0b;
+  --c-yellow-844: #ecc94b;
+  --c-green-523: #2e7d32;
+  --c-green-634: #38a169;
+  --c-green-673: #4caf50;
+  --c-green-723: #22c55e;
+  --c-emerald-696: #10b981;
+  --c-teal-785: #2dd4bf;
+  --c-sky-714: #00b5d8;
+  --c-blue-618: #1e88e5;
+  --c-blue-658: #2196f3;
+  --c-blue-714: #60a5fa;
+  --c-indigo-680: #818cf8;
+  --c-violet-179: #120f1c;
+  --c-violet-197: #161320;
+  --c-violet-200: #17141e;
+  --c-violet-204: #181423;
+  --c-violet-217: #1a1823;
+  --c-violet-228: #1e1a26;
+  --c-violet-248: #231e2d;
+  --c-violet-263: #25232d;
+  --c-violet-547: #8348d6;
+  --c-violet-569: #805ad5;
+  --c-violet-578: #8257e5;
+  --c-violet-591: #9146ff;
+  --c-violet-592: #9147ff;
+  --c-violet-628: #9b5cff;
+  --c-violet-672: #ab70ff;
+  --c-violet-709: #a78bfa;
+  --c-violet-720: #a5a1b8;
+  --c-purple-286: #2d263a;
+  --c-purple-749: #bf94ff;
+  --c-fuchsia-577: #9b59b6;
+  --c-fuchsia-745: #c39bd3;
+  --c-gray-103: #040307;
+  --c-gray-126: #07060a;
+  --c-gray-150: #0c0a10;
+  --c-gray-163: #0e0d12;
+  --c-gray-191: #14131a;
+  --c-black: #000000;
+  --c-white: #ffffff;
 
   /* Tokens de Accesibilidad y Foco (WCAG 2.2) */
   --focus-ring: 2px solid var(--accent);

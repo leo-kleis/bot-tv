@@ -1,0 +1,95 @@
+{
+  "css": ["src/bot_tv/web/static/css/variables.css"],
+  "base": "--bg",
+  "pairs": [
+    {
+      "fg": "--text",
+      "bg": [
+        "--bg",
+        "--surface",
+        "--surface-solid",
+        "--surface2",
+        "--surface2-solid",
+        "--surface3",
+        "--accent-glow",
+        "--c-violet-197",
+        "--border-light"
+      ],
+      "use": "text",
+      "note": "Texto principal"
+    },
+    {
+      "fg": "--text-2",
+      "bg": [
+        "--bg",
+        "--surface",
+        "--surface2",
+        "--surface2-solid",
+        "--surface3"
+      ],
+      "use": "text",
+      "note": "Texto secundario"
+    },
+    {
+      "fg": "--text-muted",
+      "bg": [
+        "--bg",
+        "--surface",
+        "--surface-solid",
+        "--surface2",
+        "--surface2-solid",
+        "--surface3"
+      ],
+      "use": "text",
+      "note": "Texto atenuado"
+    },
+    {
+      "fg": "--accent-text",
+      "bg": ["--bg", "--surface2", "--surface3", "--accent-glow"],
+      "use": "text",
+      "note": "Texto de acento"
+    },
+    {
+      "fg": "--accent",
+      "bg": ["--bg", "--surface-solid", "--surface3", "--accent-glow"],
+      "use": "text",
+      "note": "Acento como texto o icono"
+    },
+    {
+      "fg": "--c-white",
+      "bg": ["--accent", "--accent-dim", "--danger"],
+      "use": "text",
+      "note": "Texto sobre botones de color"
+    },
+    {
+      "fg": "--danger",
+      "bg": ["--bg", "--surface-solid", "--surface2-solid"],
+      "use": "text",
+      "note": "Error"
+    },
+    {
+      "fg": "--warning",
+      "bg": ["--bg", "--surface-solid", "--surface2-solid"],
+      "use": "text",
+      "note": "Advertencia"
+    },
+    {
+      "fg": "--success",
+      "bg": ["--bg", "--surface-solid", "--surface2-solid"],
+      "use": "text",
+      "note": "Éxito y en línea"
+    },
+    {
+      "fg": "--offline",
+      "bg": ["--bg", "--surface-solid"],
+      "use": "ui",
+      "note": "Indicador desconectado"
+    },
+    {
+      "fg": "--accent",
+      "bg": ["--bg", "--surface-solid", "--surface2-solid"],
+      "use": "ui",
+      "note": "Anillo de foco (--focus-ring)"
+    }
+  ]
+}

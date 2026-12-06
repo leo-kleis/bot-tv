@@ -17,10 +17,10 @@
   align-items: flex-start;
   gap: 12px;
   padding: 14px 16px;
-  background: rgba(20, 19, 26, 0.97);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: color-mix(in srgb, var(--c-gray-191) 97%, transparent);
+  border: 1px solid var(--border-light);
   border-radius: 12px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 10px 30px color-mix(in srgb, var(--c-black) 50%, transparent);
   pointer-events: auto;
   animation: toast-slide-in 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
   position: relative;
@@ -108,7 +108,7 @@
 
 .toast-close:hover {
   color: var(--text);
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--border-light);
 }
 
 /* Colores específicos de Alertas */
@@ -118,7 +118,7 @@
   background: var(--alert-raid);
 }
 .toast-card.toast-raid .toast-icon {
-  background: rgba(213, 63, 140, 0.15);
+  background: color-mix(in srgb, var(--c-pink-607) 15%, transparent);
   color: var(--alert-raid-icon);
 }
 
@@ -131,7 +131,7 @@
 .toast-card.toast-sub .toast-icon,
 .toast-card.toast-sub-gift .toast-icon,
 .toast-card.toast-sub-resub .toast-icon {
-  background: rgba(56, 161, 105, 0.15);
+  background: color-mix(in srgb, var(--c-green-634) 15%, transparent);
   color: var(--alert-sub-icon);
 }
 
@@ -140,7 +140,7 @@
   background: var(--alert-cheer);
 }
 .toast-card.toast-cheer .toast-icon {
-  background: rgba(236, 201, 75, 0.15);
+  background: color-mix(in srgb, var(--c-yellow-844) 15%, transparent);
   color: var(--alert-cheer-icon);
 }
 
@@ -149,7 +149,7 @@
   background: var(--alert-points);
 }
 .toast-card.toast-points .toast-icon {
-  background: rgba(0, 181, 216, 0.15);
+  background: color-mix(in srgb, var(--c-sky-714) 15%, transparent);
   color: var(--alert-points-icon);
 }
 
@@ -158,7 +158,7 @@
   background: var(--alert-prediction);
 }
 .toast-card.toast-prediction .toast-icon {
-  background: rgba(128, 90, 213, 0.15);
+  background: color-mix(in srgb, var(--c-violet-569) 15%, transparent);
   color: var(--alert-prediction-icon);
 }
 
@@ -167,7 +167,7 @@
   background: var(--alert-mod);
 }
 .toast-card.toast-mod .toast-icon {
-  background: rgba(229, 62, 62, 0.15);
+  background: color-mix(in srgb, var(--c-red-614) 15%, transparent);
   color: var(--alert-mod-icon);
 }
 
@@ -175,7 +175,7 @@
   background: var(--alert-sub);
 }
 .toast-card.toast-mod-green .toast-icon {
-  background: rgba(56, 161, 105, 0.15);
+  background: color-mix(in srgb, var(--c-green-634) 15%, transparent);
   color: var(--alert-sub-icon);
 }
 

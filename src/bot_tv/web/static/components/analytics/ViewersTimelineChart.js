@@ -1,6 +1,12 @@
 import { html, useEffect, useRef, useMemo } from 'preact-setup';
 import { Chart } from 'chart.js';
-import { getChartTheme, createAreaGradient, getBaseChartOptions } from './chartTheme.js';
+import {
+  getChartTheme,
+  createAreaGradient,
+  getBaseChartOptions,
+  cssVar,
+  cssVarAlpha,
+} from './chartTheme.js';
 
 /**
  * @param {string | null | undefined} isoStr
@@ -124,8 +130,8 @@ export function ViewersTimelineChart({ data = [], session = null }) {
     const theme = getChartTheme();
     const areaGradient = createAreaGradient(
       ctx,
-      'rgba(169, 112, 255, 0.35)',
-      'rgba(169, 112, 255, 0.01)',
+      cssVarAlpha('--accent', 0.35),
+      cssVarAlpha('--accent', 0.01),
       240
     );
 
@@ -202,7 +208,7 @@ export function ViewersTimelineChart({ data = [], session = null }) {
             pointHoverRadius: 6,
             pointHoverBorderWidth: 2,
             pointBackgroundColor: theme.primary,
-            pointBorderColor: '#ffffff',
+            pointBorderColor: cssVar('--c-white'),
             pointBorderWidth: 1.5,
           },
         ],

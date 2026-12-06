@@ -86,37 +86,6 @@
       ],
       "reason": "Tipografía Outfit y tamaños propios (piso de 11 px) en los estilos y componentes existentes.",
       "decision": "2026-12-05 · Se conserva la identidad visual propia de bot-tv"
-    },
-    {
-      "rules": [
-        "FND-001"
-      ],
-      "paths": [
-        "src/bot_tv/web/static/components/analytics/ChatActivityChart.js",
-        "src/bot_tv/web/static/components/analytics/StreamEventsChart.js",
-        "src/bot_tv/web/static/components/analytics/TopChattersChart.js",
-        "src/bot_tv/web/static/components/analytics/ViewersTimelineChart.js",
-        "src/bot_tv/web/static/components/analytics/chartTheme.js",
-        "src/bot_tv/web/static/css/actions.css",
-        "src/bot_tv/web/static/css/agent.css",
-        "src/bot_tv/web/static/css/analytics.css",
-        "src/bot_tv/web/static/css/buttons.css",
-        "src/bot_tv/web/static/css/chat.css",
-        "src/bot_tv/web/static/css/connection-indicator.css",
-        "src/bot_tv/web/static/css/followers.css",
-        "src/bot_tv/web/static/css/forms.css",
-        "src/bot_tv/web/static/css/header.css",
-        "src/bot_tv/web/static/css/history.css",
-        "src/bot_tv/web/static/css/modals.css",
-        "src/bot_tv/web/static/css/responsive.css",
-        "src/bot_tv/web/static/css/stream.css",
-        "src/bot_tv/web/static/css/tabs.css",
-        "src/bot_tv/web/static/css/toasts.css",
-        "src/bot_tv/web/static/css/tooltip.css",
-        "src/bot_tv/web/static/index.html"
-      ],
-      "reason": "Colores literales anteriores a la adopción del plugin: deuda, no hallazgo. Los archivos nuevos usan los tokens de variables.css.",
-      "decision": "2026-12-05 · Se conserva la identidad visual propia de bot-tv"
     }
   ]
 }

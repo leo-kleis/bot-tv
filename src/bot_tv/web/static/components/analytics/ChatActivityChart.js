@@ -1,7 +1,7 @@
 import { html, useEffect, useRef, useMemo } from 'preact-setup';
 import { Chart } from 'chart.js';
 import { CustomSelect } from '/static/components/CustomSelect.js';
-import { getChartTheme, getBaseChartOptions } from './chartTheme.js';
+import { getChartTheme, getBaseChartOptions, cssVarAlpha } from './chartTheme.js';
 
 const INTERVAL_OPTIONS = [
   { value: '5', label: '5 min' },
@@ -221,7 +221,7 @@ export function ChatActivityChart({ data = [], interval = 5, onIntervalChange, o
           {
             label: 'Mensajes',
             data: counts,
-            backgroundColor: 'rgba(169, 112, 255, 0.65)',
+            backgroundColor: cssVarAlpha('--accent', 0.65),
             hoverBackgroundColor: theme.primary,
             borderColor: theme.primary,
             borderWidth: 1,

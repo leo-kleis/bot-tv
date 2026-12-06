@@ -1,16 +1,17 @@
 import { html, useState, useEffect, useRef, useMemo, useCallback } from 'preact-setup';
 import { Chart } from 'chart.js';
-import { getChartTheme, getBaseChartOptions, formatShortDateTime } from './chartTheme.js';
+import { getChartTheme, getBaseChartOptions, formatShortDateTime, cssVar } from './chartTheme.js';
 
+/** Variables de variables.css para las recompensas; se leen al dibujar. */
 const REWARD_PALETTE = [
-  '#38bdf8',
-  '#2dd4bf',
-  '#60a5fa',
-  '#818cf8',
-  '#f472b6',
-  '#fb923c',
-  '#34d399',
-  '#a78bfa',
+  '--alert-points',
+  '--c-teal-785',
+  '--c-blue-714',
+  '--c-indigo-680',
+  '--c-pink-725',
+  '--c-orange-758',
+  '--online',
+  '--c-violet-709',
 ];
 
 /** @type {Record<string, string>} */
@@ -242,7 +243,7 @@ export function StreamEventsChart({ data = null, session = null }) {
 
       let color = semanticColors[eventType];
       if (!color) {
-        color = REWARD_PALETTE[rewardIdx % REWARD_PALETTE.length];
+        color = cssVar(REWARD_PALETTE[rewardIdx % REWARD_PALETTE.length]);
         rewardIdx += 1;
       }
 
