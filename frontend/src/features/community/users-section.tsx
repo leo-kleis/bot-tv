@@ -22,7 +22,7 @@ export function UsersSection() {
     <Section
       icon={Users}
       title="Usuarios y seguidores"
-      className="border-t border-line-soft pt-6 short:pt-4"
+      className="border-t border-line-soft pt-6 [--appear-from:3] short:pt-4"
       aside={
         query.data &&
         list.total > 0 && (

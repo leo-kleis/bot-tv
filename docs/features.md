@@ -31,7 +31,7 @@ A partir de la versión **`1.0.0-beta.1`**, el proyecto unifica toda su operaci�
 - **React 19 + TypeScript + Tailwind, empaquetado con Vite 8** (código en `frontend/`):
   - Compila hacia `src/bot_tv/web/dist/` mediante `pnpm run build`.
   - **Una dirección por vista**: `/chat`, `/stream`, `/analiticas`, `/comunidad`, `/agente` y `/configuracion`. El servidor entrega la app en cualquiera de ellas, así que recargar conserva la vista.
-  - **División de Código**: cada vista se descarga al abrirla. La carga inicial trae el marco y Stream, que comparte con la cabecera la ventana de edición; el resto llega por separado, y los gráficos solo con Analíticas.
+  - **División de Código**: cada vista viene en su propio archivo. La carga inicial trae el marco, la vista abierta y Stream, que comparte con la cabecera la ventana de edición; las demás se descargan dos segundos después, para que cambiar entre ellas no espere a la red.
   - **Navegadores**: los que admite Tailwind 4 (Safari 16.4, Chrome 111 y Firefox 128, o posteriores).
   - **Versionado de la PWA**: `frontend/vite.config.ts` copia `frontend/public/` y escribe la versión en `sw.js`.
   - **Entorno de Desarrollo Rápido (`pnpm dev`)**: Vite Dev Server opera en el puerto `5173` con Hot Module Replacement (HMR) y reenvía transparentemente peticiones `/api` y `/ws` al backend en el puerto `8080`.

@@ -90,6 +90,17 @@ Construida el 2026-12-23 en `frontend/src/features/settings/`.
 
 La entrada más reciente va primero (`GOV-005`).
 
+### 2026-12-23 · Movimiento de paneles y pestañas
+
+Pedido por: leo-kleis.
+
+| Qué cambió | Reglas | Por qué |
+|---|---|---|
+| El panel lateral entra deslizándose desde la derecha, sólido, y sale por el mismo lado (`ui/sheet.tsx`) | `MOT-009`, `MOT-020` | Usaba el giro de las ventanas centrales: no parecía venir del borde donde queda |
+| Al cambiar de vista, la anterior se oscurece en 130 ms y las piezas de la nueva se aclaran una tras otra, 35 ms entre cada una, dentro de medio segundo (`appear-*` y `appear-children` en `index.css`) | Desviación de `MOT-001` y `MOT-005` | Pedido: que se note el cambio y que cada pieza aparezca con intención |
+| La pestaña elegida y el engranaje cambian de color en 300 ms | Desviación de `MOT-005` | Pedido: que la pestaña se aclare de a poco |
+| Las demás vistas se descargan con la app ya abierta | `FLU-001` | Sin eso, el cambio esperaría a la red la primera vez |
+
 ### 2026-12-23 · Configuración
 
 Pedido por: leo-kleis.

@@ -20,8 +20,9 @@ function SheetPortal({ ...props }: React.ComponentProps<typeof SheetPrimitive.Po
 }
 
 // The sheet slides in over --duration-slow and out over --duration-moderate, its overlay in step
-// (MOT-020), not in Animate UI's 400 ms on a curve of its own. Under reduced motion it
-// only fades.
+// (MOT-020), not in Animate UI's 400 ms on a curve of its own. The panel stays opaque while it
+// moves (`motion-safe:opacity-100!`): the library's fade would mix its text with the page. Under
+// reduced motion it only fades.
 const SHEET_OVERLAY_TRANSITION = {
   duration: MOTION_DURATION_MS.slow / 1000,
   ease: [...MOTION_EASE.enter],
@@ -77,10 +78,12 @@ function SheetContent({
       <SheetOverlay />
       <SheetPrimitive.Content
         data-slot="sheet-content"
+        // Con el lado, entra deslizándose desde ahí; sin él, gira como una ventana central.
+        data-side="right"
         transition={transition}
         exitTransition={exitTransition}
         className={cn(
-          'fixed inset-y-0 right-0 z-50 flex h-full flex-col border-l bg-popover bg-clip-padding text-body text-popover-foreground shadow-lg filter-none! outline-none',
+          'fixed inset-y-0 right-0 z-50 flex h-full flex-col border-l bg-popover bg-clip-padding text-body text-popover-foreground shadow-lg outline-none motion-safe:opacity-100!',
           size === 'narrow'
             ? // Bajo la cabecera, donde se muestran los avisos.
               'top-(--header-height) h-auto w-67.5 rounded-tl-xl border-t tablet:top-[calc(var(--header-height)+var(--tabs-height))]'

@@ -9,7 +9,11 @@ const WIDE_CHART_INDEXES = new Set([0, 3]);
 /** La forma del contenido mientras llega: cinco cifras y cuatro gráficos. */
 export function AnalyticsSkeleton() {
   return (
-    <div role="status" aria-label="Cargando analíticas" className="flex w-full flex-col gap-4">
+    <div
+      role="status"
+      aria-label="Cargando analíticas"
+      className="flex w-full appear-1 flex-col gap-4"
+    >
       <div className={FIGURES_GRID_CLASS}>
         {Array.from({ length: FIGURE_COUNT }, (_, index) => (
           <div

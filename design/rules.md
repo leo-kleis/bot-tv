@@ -59,5 +59,6 @@ Cada vista vive en `frontend/src/features/<nombre>/` y exporta `View` en su `ind
 ## 7. Movimiento y preferencias del sistema
 
 - Nada se anima en reposo (`FLU-019`): en vivo o sin conexión se muestran fijos, con texto y color. La animación continua queda para lo que está cargando.
+- Una vista nueva escalona sus bloques con `appear-children` en el contenedor, o `appear-N` en un bloque suelto: hasta seis lugares, nunca filas ni mensajes.
 - `prefers-reduced-motion` ya está resuelto en `index.css` y en las piezas. No agregues animaciones en JavaScript sin respetarlo.
 - El texto se puede seleccionar. `select-none` solo en botones, pestañas y contadores.

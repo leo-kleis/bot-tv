@@ -22,7 +22,7 @@ export function ChatView() {
 
   return (
     <div className="flex h-full">
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 appear-children flex-col">
         <ChatHeader />
         <MessageFeed channelId={channel?.user_id ?? ''} onOpenProfile={setProfile} />
         <ChatComposer accounts={accounts} defaultSender={channel} />

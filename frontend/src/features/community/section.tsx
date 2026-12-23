@@ -26,7 +26,7 @@ export function Section({
   return (
     <section
       className={cn(
-        'mb-3 border-b border-border pb-6 last:mb-0 last:border-b-0 last:pb-0 short:mb-2 short:pb-4 slim:mb-2 slim:pb-4',
+        'mb-3 appear-children border-b border-border pb-6 last:mb-0 last:border-b-0 last:pb-0 short:mb-2 short:pb-4 slim:mb-2 slim:pb-4',
         className
       )}
     >

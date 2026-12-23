@@ -125,7 +125,7 @@ export function ChannelUsersPanel({
     return (
       <aside
         aria-labelledby="en-canal"
-        className="flex h-full w-67.5 shrink-0 flex-col border-l bg-popover"
+        className="flex h-full w-67.5 shrink-0 appear-3 flex-col border-l bg-popover"
       >
         <div className="flex h-10 shrink-0 items-center justify-between border-b border-line-soft px-4">
           <h2 id="en-canal" className="text-label text-muted-foreground">

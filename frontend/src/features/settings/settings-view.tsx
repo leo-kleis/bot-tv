@@ -113,13 +113,13 @@ export function SettingsView() {
       {/* El título de la vista ya lo da el marco (h1); esto es para quien ve la pantalla. */}
       <p
         aria-hidden="true"
-        className="flex min-h-10 shrink-0 items-center gap-2 border-b border-line-soft bg-panel px-4 py-2.5 text-h4 font-bold short:min-h-8 short:px-3 short:py-1.5"
+        className="flex min-h-10 shrink-0 appear-0 items-center gap-2 border-b border-line-soft bg-panel px-4 py-2.5 text-h4 font-bold short:min-h-8 short:px-3 short:py-1.5"
       >
         <Settings className="size-4.5 shrink-0" />
         Configuración
       </p>
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto h-full max-w-180 px-5 py-6 phone:px-4 phone:py-4 short:px-4 short:py-3 slim:px-3">
+        <div className="mx-auto h-full max-w-180 appear-children px-5 py-6 [--appear-from:1] phone:px-4 phone:py-4 short:px-4 short:py-3 slim:px-3">
           <SettingsContent result={result} />
         </div>
       </div>

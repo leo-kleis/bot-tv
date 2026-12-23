@@ -29,7 +29,7 @@ export function StreamView() {
         title={`Directo de ${channel} en Twitch`}
         allow="autoplay; fullscreen"
         // `scheme-light`: con el modo oscuro de la app, el navegador pinta de blanco lo que carga.
-        className="aspect-video w-[min(100cqw,1000px,100cqh*16/9)] shrink-0 rounded-xl border bg-background scheme-light shadow-lg"
+        className="aspect-video w-[min(100cqw,1000px,100cqh*16/9)] shrink-0 appear-1 rounded-xl border bg-background scheme-light shadow-lg"
       />
     </div>
   );

@@ -28,6 +28,9 @@ export function View() {
   const [chosenId, setChosenId] = useState('');
   const [chatInterval, setChatInterval] = useState<ChatInterval>(CHAT_INTERVALS[0]);
   const panels = usePanels();
+  const [wasLoaded] = useState(
+    () => queryClient.getQueryData(streamSessionsQuery().queryKey) !== undefined
+  );
 
   const sessionsQuery = useQuery({
     ...streamSessionsQuery(),
@@ -73,6 +76,8 @@ export function View() {
     return (
       <Content
         key={streamId}
+        // Elegir otro directo cambia los datos en su lugar, sin repetir la entrada.
+        entrance={chosenId !== '' ? 'none' : wasLoaded ? 'opening' : 'loaded'}
         overview={overview}
         session={session}
         streamId={streamId}

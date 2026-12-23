@@ -10,7 +10,11 @@ import { useScreen } from '@/hooks/use-screen';
 import { PATHS } from '@/lib/paths';
 import { dispatch, useLive } from '@/live';
 
+import { preloadViews } from './views';
+
 const TOOLTIP_DELAY_MS = 350;
+/** Deja pasar primero lo que necesita la vista abierta. */
+const PRELOAD_DELAY_MS = 2000;
 
 /** Nombre de la vista abierta, que cada ruta declara en `handle`. */
 function useViewTitle(): string {
@@ -76,6 +80,10 @@ export function AppShell() {
   useClipShortcut();
   useOpenSettingsFirst(pathname);
   useRefreshWhenBotStarts();
+  useEffect(() => {
+    const timer = window.setTimeout(preloadViews, PRELOAD_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     document.title = title ? `${title} – bot-tv` : 'bot-tv';
@@ -90,9 +98,11 @@ export function AppShell() {
         <MainTabs />
         <main className="min-h-0 [grid-area:view]">
           <h1 className="sr-only">{title}</h1>
-          <div id="vista" className="h-full">
+          <div id="vista" className="h-full [view-transition-name:vista]">
             <Suspense fallback={<LoadingState>Cargando...</LoadingState>}>
-              <Outlet />
+              <div key={pathname} className="h-full">
+                <Outlet />
+              </div>
             </Suspense>
           </div>
         </main>

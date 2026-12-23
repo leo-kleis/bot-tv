@@ -17,6 +17,7 @@ Aquí quedan solo las desviaciones respecto del plugin.
 | `FND-011` | Se mantienen el relleno en degradado de los botones, los brillos suaves y las superficies translúcidas, limitados a lo que dice "Base de esta app" en el brief |
 | `FND-019` | Solo modo oscuro |
 | `A11Y-019` | Hay tooltips en contadores que no reciben foco. Solo repiten un texto `sr-only`; nunca son la única fuente |
+| `MOT-001`, `MOT-005` | Cambiar de vista tiene transición: la anterior se oscurece y las piezas de la nueva aparecen escalonadas, dentro de medio segundo. Lo pidió leo-kleis. Nada espera: un clic a mitad del cambio se obedece, y elegir otro directo o filtrar no repite la entrada. Con movimiento reducido queda solo el fundido |
 | `FND-018` | La barra de escribir (`Composer`), los avisos (`Toaster`) y la foto de usuario (`UserAvatar`) son propios. `sonner` no muestra los avisos de a uno con los fallos primero, y la foto de la pieza `avatar` pide todas las imágenes a la vez |
 
 - Ya no son desviaciones: `FND-001`, `FND-003`, `FND-020` (iconos lucide), `LAY-005` y `DVZ-008`.

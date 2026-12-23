@@ -75,6 +75,7 @@ interface FiguresProps {
   session: StreamSession | undefined;
   /** Abre el panel con los movimientos de seguidores; sin directo elegido no hay nada que abrir. */
   onOpenFollowers: (() => void) | null;
+  className?: string;
 }
 
 function signed(value: number): string {
@@ -82,13 +83,13 @@ function signed(value: number): string {
 }
 
 /** Las cinco cifras del directo elegido. */
-export function Figures({ overview, session, onOpenFollowers }: FiguresProps) {
+export function Figures({ overview, session, onOpenFollowers, className }: FiguresProps) {
   const isLive = overview.is_live;
   const net = overview.net_followers;
   const peak = overview.peak_viewers ?? session?.peak_viewers ?? null;
 
   return (
-    <div className={FIGURES_GRID_CLASS}>
+    <div className={cn(FIGURES_GRID_CLASS, className)}>
       <Figure
         label="Estado y duración"
         icon={isLive ? RadioTower : Clock}

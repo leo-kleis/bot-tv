@@ -21,7 +21,7 @@ Aplicación Web interactiva (PWA) y Bot de Twitch con integración de Inteligenc
 
 - **Dashboard Web & PWA Unificado**: Panel de administración visual en tiempo real adaptable a escritorio, tablet y móvil con soporte PWA. Incluye vistas de Chat, Stream, Comunidad, Analíticas enfocadas por sesión, Agente conversacional y Configuración, cada una con su dirección.
 - **Cuentas de Twitch desde la app**: El bot y el streamer se conectan en Configuración con el inicio de sesión de Twitch. El servidor abre aunque falten, y el bot se inicia, reintenta y detiene sin afectar a la web.
-- **Frontend en React**: TypeScript estricto, Tailwind y las piezas de `kleis-design-system`, empaquetado con Vite. Cada vista se descarga al abrirla, y hay HMR en desarrollo (`pnpm dev`).
+- **Frontend en React**: TypeScript estricto, Tailwind y las piezas de `kleis-design-system`, empaquetado con Vite. Cada vista viene en su propio archivo y se descarga después de abrir la app, y hay HMR en desarrollo (`pnpm dev`).
 - **Integración Twitch IRC y EventSub**: Conexión nativa con TwitchIO para responder comandos, moderar el chat, crear clips y capturar eventos del canal.
 - **Analíticas de Stream en Tiempo Real**: Seguimiento de sesiones de directo, evolución de espectadores (`viewer_snapshots`), actividad de chat por intervalo, ranking de chatters por sesión, crecimiento diario de seguidores y desglose consolidado de eventos (`stream_events`).
 - **Agente IA Conversacional**: Asistente inteligente integrado alimentado por Google Gemini con _function calling_, sanitización contra _prompt injection_, selector de modelo en línea y límite de contexto configurable en código (`AGENT_CONTEXT_LIMIT`).

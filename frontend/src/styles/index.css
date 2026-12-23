@@ -184,6 +184,17 @@
       transform: translateY(8px);
     }
   }
+  @keyframes block-in {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+  }
+  @keyframes view-out {
+    to {
+      opacity: 0;
+    }
+  }
   @keyframes toast-in {
     from {
       opacity: 0;
@@ -233,10 +244,59 @@
   background-image: linear-gradient(180deg, #2d263a 0%, #1e1a26 100%);
 }
 
+/* Al abrir una vista, la anterior se oscurece y las piezas de la nueva se aclaran una tras otra. Todo
+   termina en medio segundo y nada espera: se puede usar desde el primer instante. Las que se cargan
+   después de mostrar un esqueleto parten sin espera (`[--appear-base:0ms]`). */
+@utility appear-* {
+  animation: block-in 220ms var(--ds-ease-enter) backwards;
+  animation-delay: calc(var(--appear-base, 90ms) + --value(integer) * 35ms);
+}
+/* Lo mismo para cada hijo, desde el lugar que diga `[--appear-from:N]`. */
+@utility appear-children {
+  & > * {
+    --appear-place: 4;
+    animation: block-in 220ms var(--ds-ease-enter) backwards;
+    animation-delay: calc(
+      var(--appear-base, 90ms) + (var(--appear-from, 0) + var(--appear-place)) * 35ms
+    );
+  }
+  & > :nth-child(1) {
+    --appear-place: 0;
+  }
+  & > :nth-child(2) {
+    --appear-place: 1;
+  }
+  & > :nth-child(3) {
+    --appear-place: 2;
+  }
+  & > :nth-child(4) {
+    --appear-place: 3;
+  }
+}
+
 /* Texto del chat y del agente, en el tamaño elegido por la persona. */
 @utility text-reading {
   font-size: var(--reading-size);
   line-height: 1.5;
+}
+
+/* Solo cambia la vista: la cabecera y la barra siguen vivas y responden durante el cambio. */
+:root {
+  view-transition-name: none;
+}
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-group(vista) {
+  animation: none;
+}
+::view-transition-old(vista) {
+  animation: view-out 130ms var(--ds-ease-exit) both;
+  mix-blend-mode: normal;
+}
+::view-transition-new(vista) {
+  animation: none;
+  mix-blend-mode: normal;
 }
 
 @layer base {
@@ -270,6 +330,7 @@
     *,
     *::before,
     *::after {
+      animation-delay: 0ms !important;
       animation-duration: 0.01ms !important;
       animation-iteration-count: 1 !important;
       transition: none !important;

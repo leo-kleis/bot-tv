@@ -11,8 +11,11 @@ export function BotGate() {
   if (state === 'unknown' || state === 'running') return <Outlet />;
   if (state === 'starting') return <LoadingState>Iniciando el bot...</LoadingState>;
   return (
-    <EmptyState icon={state === 'failed' ? CircleX : CirclePause}>
-      {message ?? 'El bot no está en marcha.'} <Link to={PATHS.settings}>Ir a Configuración</Link>
+    <EmptyState icon={state === 'failed' ? CircleX : CirclePause} className="appear-1">
+      {message ?? 'El bot no está en marcha.'}{' '}
+      <Link to={PATHS.settings} viewTransition>
+        Ir a Configuración
+      </Link>
     </EmptyState>
   );
 }

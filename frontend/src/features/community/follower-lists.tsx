@@ -42,7 +42,7 @@ export function FollowerLists() {
   if (newLabels.length === 0 && lostLabels.length === 0) return null;
 
   return (
-    <div className="flex min-w-0 flex-1 flex-col gap-6 phone:gap-4 short:gap-4">
+    <div className="flex min-w-0 flex-1 flex-col gap-6 [--appear-from:2] phone:gap-4 short:gap-4">
       {newLabels.length > 0 && (
         <Section
           icon={UserPlus}

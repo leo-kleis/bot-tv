@@ -112,7 +112,7 @@ function PeopleBadge() {
           isPanelOpen && 'border-ring bg-ring/15 text-highlight'
         )}
         onClick={() => {
-          if (!isChat) void navigate(PATHS.chat);
+          if (!isChat) void navigate(PATHS.chat, { viewTransition: true });
           if (!isDesktop) setUsersPanelOpen(true);
         }}
       >
@@ -148,10 +148,11 @@ function SettingsLink() {
       <Link
         to={PATHS.settings}
         replace={isOpen}
+        viewTransition={!isOpen}
         aria-label={needsAttention ? 'Configuración, el bot necesita atención' : 'Configuración'}
         aria-current={isOpen ? 'page' : undefined}
         className={cn(
-          'relative grid size-9 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground slim:-mr-1.5',
+          'relative grid size-9 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors duration-(--duration-slow) hover:bg-accent hover:text-foreground slim:-mr-1.5',
           isOpen && 'bg-ring/15 text-highlight'
         )}
       >

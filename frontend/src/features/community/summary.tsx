@@ -69,7 +69,7 @@ export function Summary() {
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-6 phone:gap-4 short:gap-4">
       <Section icon={ChartColumn} title="Resumen">
-        <div className="flex gap-3 @max-[450px]:gap-2 short:gap-2">
+        <div className="flex appear-children gap-3 [--appear-from:1] @max-[450px]:gap-2 short:gap-2">
           <Stat value={lastSync ? formatNumber(lastSync.total) : NO_VALUE} label="Total" />
           <Stat value={newCount || NO_VALUE} label="Nuevos" className="text-success" />
           <Stat value={lostCount || NO_VALUE} label="Perdidos" className="text-destructive" />

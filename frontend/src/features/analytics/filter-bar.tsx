@@ -32,7 +32,7 @@ export function FilterBar({ sessions, value, onChange, onRefresh, refreshing }: 
   return (
     <div
       className={cn(
-        'flex shrink-0 flex-wrap items-center gap-3 border-b border-line bg-panel px-4 py-3',
+        'flex shrink-0 appear-0 flex-wrap items-center gap-3 border-b border-line bg-panel px-4 py-3',
         'phone:gap-2.5 phone:px-3 phone:py-2.5 tablet:gap-2.5 tablet:px-3.5 tablet:py-2.5 short:gap-2 short:px-3 short:py-1.5'
       )}
     >

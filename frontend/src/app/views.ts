@@ -1,15 +1,25 @@
 import { lazy } from 'react';
 
-// Cada vista se descarga la primera vez que se abre. Stream va con el marco: comparte su ventana de
-// edición, que se abre desde la cabecera.
+// Cada vista viene en su propio archivo. Stream va con el marco: comparte su ventana de edición, que
+// se abre desde la cabecera.
 export { View as Stream } from '@/features/stream';
 
-export const Chat = lazy(async () => ({ default: (await import('@/features/chat')).View }));
-export const Analytics = lazy(async () => ({
-  default: (await import('@/features/analytics')).View,
-}));
-export const Community = lazy(async () => ({
-  default: (await import('@/features/community')).View,
-}));
-export const Settings = lazy(async () => ({ default: (await import('@/features/settings')).View }));
-export const Agent = lazy(async () => ({ default: (await import('@/features/agent')).View }));
+const chat = () => import('@/features/chat');
+const analytics = () => import('@/features/analytics');
+const community = () => import('@/features/community');
+const settings = () => import('@/features/settings');
+const agent = () => import('@/features/agent');
+
+export const Chat = lazy(async () => ({ default: (await chat()).View }));
+export const Analytics = lazy(async () => ({ default: (await analytics()).View }));
+export const Community = lazy(async () => ({ default: (await community()).View }));
+export const Settings = lazy(async () => ({ default: (await settings()).View }));
+export const Agent = lazy(async () => ({ default: (await agent()).View }));
+
+/** Descarga las demás vistas con la app ya abierta, para que cambiar entre ellas no espere a la red. */
+export function preloadViews(): void {
+  for (const load of [chat, community, agent, settings, analytics]) {
+    // Si falla no pasa nada: se vuelve a pedir al abrir la vista.
+    load().catch(() => undefined);
+  }
+}

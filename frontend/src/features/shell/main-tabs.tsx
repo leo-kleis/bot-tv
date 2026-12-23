@@ -55,7 +55,7 @@ export function MainTabs() {
     if (!target) return;
     event.preventDefault();
     links.current.get(target.path)?.focus();
-    void navigate(target.path);
+    void navigate(target.path, { viewTransition: true });
   }
 
   return (
@@ -79,7 +79,7 @@ export function MainTabs() {
               <Icon
                 aria-hidden="true"
                 className={cn(
-                  'size-5.5 short:size-5 slim:size-5',
+                  'size-5.5 transition-[color,translate] duration-(--duration-slow) short:size-5 slim:size-5',
                   isActive && '-translate-y-px text-ring'
                 )}
               />
@@ -95,9 +95,9 @@ export function MainTabs() {
             </>
           );
           const className = cn(
-            'relative flex min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 py-2 text-muted-foreground -outline-offset-2 transition-[color,transform] select-none short:flex-none short:py-2.5 slim:gap-0.5 slim:px-0.5 slim:py-1.5',
-            'after:absolute after:inset-x-1/4 after:bottom-0 after:h-0.75 after:rounded-t-sm after:bg-ring after:opacity-0 after:transition-opacity short:after:inset-x-auto short:after:inset-y-1/5 short:after:right-0 short:after:h-auto short:after:w-0.75 short:after:rounded-t-none short:after:rounded-l-sm',
-            isActive && 'text-highlight after:opacity-100',
+            'relative flex min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 py-2 text-muted-foreground -outline-offset-2 transition-[color,scale] [transition-duration:var(--duration-slow),var(--duration-fast)] select-none short:flex-none short:py-2.5 slim:gap-0.5 slim:px-0.5 slim:py-1.5',
+            'after:absolute after:inset-x-1/4 after:bottom-0 after:h-0.75 after:scale-x-50 after:rounded-t-sm after:bg-ring after:opacity-0 after:transition-[opacity,scale] after:duration-(--duration-slow) short:after:inset-x-auto short:after:inset-y-1/5 short:after:right-0 short:after:h-auto short:after:w-0.75 short:after:rounded-t-none short:after:rounded-l-sm',
+            isActive && 'text-highlight after:scale-x-100 after:opacity-100',
             blocked ? 'cursor-not-allowed opacity-30' : 'active:scale-[0.96]'
           );
 
@@ -126,6 +126,7 @@ export function MainTabs() {
               to={tab.path}
               // Volver a la vista abierta no agrega otra entrada para el botón atrás.
               replace={isActive}
+              viewTransition={!isActive}
               role="tab"
               aria-selected={isActive}
               aria-controls="vista"

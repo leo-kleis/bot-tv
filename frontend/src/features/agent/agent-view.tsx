@@ -53,7 +53,7 @@ export function AgentView() {
   });
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex h-full appear-children flex-col">
       <div className="flex min-h-10 shrink-0 items-center justify-between gap-2 border-b border-line-soft bg-panel px-4 py-2.5 max-[340px]:gap-1.5 max-[340px]:px-2.5 short:min-h-8 short:px-3 short:py-1.5">
         <h2 className="flex min-w-0 items-center gap-2 text-h4 font-bold">
           <Bot aria-hidden="true" className="size-4.5 shrink-0 max-[340px]:hidden" />
