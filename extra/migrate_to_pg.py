@@ -23,9 +23,9 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
+from bot_tv.config import load_server_config  # noqa: E402
 from bot_tv.database.connection import create_pg_pool  # noqa: E402
 from bot_tv.database.repositories.base import to_utc_datetime  # noqa: E402
-from bot_tv.utils.env import DIRECT_URL  # noqa: E402
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
 LOGGER = logging.getLogger(__name__)
@@ -172,8 +172,9 @@ async def main() -> None:
     if not TOKEN_DB_PATH.exists():
         LOGGER.error("No se encontró %s", TOKEN_DB_PATH)
         return
-    if not DIRECT_URL:
-        LOGGER.error("DIRECT_URL no está configurado en .env")
+    config = load_server_config()
+    if config is None:
+        LOGGER.error("Este servidor no está instalado.")
         return
 
     LOGGER.info("Leyendo datos de SQLite...")
@@ -196,7 +197,7 @@ async def main() -> None:
     )
 
     LOGGER.info("Conectando a PostgreSQL...")
-    pool = await create_pg_pool(direct=True)
+    pool = await create_pg_pool(config.database_url)
     try:
         async with pool.acquire() as conn, conn.transaction():
             n_users = await migrate_users(conn, users)

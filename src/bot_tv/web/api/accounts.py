@@ -27,7 +27,7 @@ from bot_tv.auth.twitch_login import (
 )
 from bot_tv.events import BotState
 from bot_tv.runtime import APP_CREDENTIALS_MISSING_MSG, BotRuntime
-from bot_tv.utils.env import CLIENT_ID, CLIENT_SECRET, IS_PRODUCTION, WEB_ACCESS_TOKEN
+from bot_tv.utils.env import IS_PRODUCTION, WEB_ACCESS_TOKEN
 from bot_tv.web.api.helpers import _err, _ok, get_runtime
 
 if TYPE_CHECKING:
@@ -50,9 +50,9 @@ def _redirect_uri(request: Request) -> str:
     return f"{request.url.scheme}://{request.url.netloc}{CALLBACK_PATH}"
 
 
-def _blocked_reason() -> str | None:
+def _blocked_reason(runtime: BotRuntime) -> str | None:
     """Por qué no se pueden cambiar las cuentas en este servidor."""
-    if not CLIENT_ID or not CLIENT_SECRET:
+    if runtime.settings.twitch_app is None:
         return APP_CREDENTIALS_MISSING_MSG
     if IS_PRODUCTION and not WEB_ACCESS_TOKEN.strip():
         return OPEN_PANEL_MSG
@@ -86,7 +86,7 @@ async def endpoint_get_accounts(request: Request) -> Response:
             "accounts": items,
             "bot": {"state": runtime.status.state, "message": runtime.status.message},
             "redirect_uri": _redirect_uri(request),
-            "blocked_reason": _blocked_reason(),
+            "blocked_reason": _blocked_reason(runtime),
         }
     )
 
@@ -96,11 +96,13 @@ async def endpoint_connect_account(request: Request) -> Response:
     role = _requested_role(request)
     if role is None:
         return _err("Cuenta desconocida.", status=404)
-    if reason := _blocked_reason():
-        return _err(reason, status=403)
+    runtime = get_runtime(request)
+    twitch_app = runtime.settings.twitch_app
+    if (reason := _blocked_reason(runtime)) or twitch_app is None:
+        return _err(reason or APP_CREDENTIALS_MISSING_MSG, status=403)
 
     attempt = LoginAttempt.create(role, _redirect_uri(request))
-    response = _ok({"url": attempt.authorize_url})
+    response = _ok({"url": attempt.authorize_url(twitch_app)})
     response.set_cookie(
         ATTEMPT_COOKIE,
         attempt.seal(),
@@ -145,8 +147,9 @@ async def endpoint_twitch_callback(request: Request) -> Response:
     runtime = get_runtime(request)
     params = request.query_params
     role: AccountRole | None = None
+    twitch_app = runtime.settings.twitch_app
     try:
-        if _blocked_reason():
+        if _blocked_reason(runtime) or twitch_app is None:
             raise LoginError(LoginResult.FAILED)
         attempt = LoginAttempt.open(request.cookies.get(ATTEMPT_COOKIE, ""))
         role = attempt.role
@@ -156,7 +159,7 @@ async def endpoint_twitch_callback(request: Request) -> Response:
         if "error" in params or not params.get("code"):
             LOGGER.error("Twitch no completó el inicio de sesión.")
             raise LoginError(LoginResult.FAILED)
-        issued = await finish_login(attempt, params["code"])
+        issued = await finish_login(twitch_app, attempt, params["code"])
         try:
             await runtime.token_repo.save_account(
                 issued.account, issued.token, issued.refresh
@@ -179,17 +182,18 @@ async def endpoint_disconnect_account(request: Request) -> Response:
     role = _requested_role(request)
     if role is None:
         return _err("Cuenta desconocida.", status=404)
-    if reason := _blocked_reason():
-        return _err(reason, status=403)
-
     runtime = get_runtime(request)
+    twitch_app = runtime.settings.twitch_app
+    if (reason := _blocked_reason(runtime)) or twitch_app is None:
+        return _err(reason or APP_CREDENTIALS_MISSING_MSG, status=403)
+
     # Al salir, el inicio deja dicho en el estado qué falta conectar.
     async with runtime.stopped():
         # Si ya no se pueden descifrar los tokens, no hay con qué retirar el permiso.
         with contextlib.suppress(SessionExpiredError):
             credentials = await runtime.token_repo.get_credentials(role)
             if credentials is not None:
-                await revoke(credentials.token)
+                await revoke(twitch_app, credentials.token)
         await runtime.token_repo.delete_account(role)
         runtime.expired_roles.discard(role)
     LOGGER.info("Cuenta %s desconectada.", ROLE_LABELS[role])

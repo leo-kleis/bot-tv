@@ -29,6 +29,8 @@ from urllib.parse import unquote, urlsplit
 import asyncpg
 from dotenv import dotenv_values
 
+from bot_tv.config import ServerConfigError, format_master_key, read_server_file
+
 ROOT = Path(__file__).resolve().parents[1]
 BACKUPS_DIR = ROOT / "backups"
 COMPOSE_FILE = ROOT / "compose.dev.yml"
@@ -39,8 +41,27 @@ LOCAL_DATABASE = "bot_tv"
 DEFAULT_LOCAL_URL = "postgresql://bot_tv:local@127.0.0.1:54329/bot_tv"
 LOCAL_HOST = "127.0.0.1"
 
-# Los tokens no se copian: con ellos, un arranque local seria el bot real.
-SECRET_TABLE = "tokens"
+# Sus filas no se copian. Con los tokens, un arranque local seria el bot real; y las
+# cuentas, sus sesiones y la auditoria estan cifradas con la clave maestra real.
+PRIVATE_TABLES = (
+    "tokens",
+    "accounts",
+    "account_channels",
+    "account_devices",
+    "account_passkeys",
+    "account_people",
+    "account_secrets",
+    "account_sessions",
+    "alerts",
+    "audit_checkpoint",
+    "audit_log",
+    "forgotten_people",
+    "one_time_links",
+    "server_settings",
+    "sign_in_throttle",
+    "visited_channels",
+    "visited_messages",
+)
 MIGRATIONS_TABLE = "_prisma_migrations"
 
 # Claves de servicios reales que ningun comando local debe recibir desde .env.
@@ -54,6 +75,9 @@ BLANKED_VARIABLES = (
 LOCAL_ENCRYPTION_KEY = base64.urlsafe_b64encode(
     b"bot-tv-local-only-encryption-key"
 ).decode()
+LOCAL_MASTER_KEY = format_master_key(b"bot-tv-local-only-master-key-000")
+# Aparte de la carpeta protegida real, para que nada local la toque.
+LOCAL_HOME = BACKUPS_DIR / "local-home"
 
 # Por tabla: filas totales y filas de relleno (None si la tabla no lleva relleno).
 COUNT_QUERIES: dict[str, tuple[str, str | None]] = {
@@ -118,6 +142,8 @@ def local_environment() -> dict[str, str]:
         "DATABASE_URL": url,
         "DIRECT_URL": url,
         "ENCRYPTION_KEY": LOCAL_ENCRYPTION_KEY,
+        "MASTER_KEY": LOCAL_MASTER_KEY,
+        "BOT_TV_HOME": str(LOCAL_HOME),
         "APP_ENV": "development",
     }
 
@@ -127,10 +153,15 @@ def source_environment() -> dict[str, str]:
 
     Va por el entorno para que la clave no aparezca en ningun comando.
     """
+    try:
+        config = read_server_file()
+    except ServerConfigError as e:
+        raise LocalDbError(str(e)) from None
     values = dotenv_values(ROOT / ".env")
-    url = urlsplit(values.get("DIRECT_URL") or values.get("DATABASE_URL") or "")
+    address = values.get("DIRECT_URL") or values.get("DATABASE_URL") or ""
+    url = urlsplit(config.database_url if config else address)
     if not url.hostname:
-        raise LocalDbError("Falta DIRECT_URL o DATABASE_URL en .env.")
+        raise LocalDbError("No se encontro la direccion de la base real.")
     return {
         "PGHOST": url.hostname,
         "PGPORT": str(url.port or 5432),
@@ -194,7 +225,7 @@ def latest_backup() -> Path:
 
 
 async def backup() -> None:
-    """Copia la estructura y los datos de la base real, sin las filas de tokens."""
+    """Copia la base real, sin las filas de `PRIVATE_TABLES`."""
     BACKUPS_DIR.mkdir(exist_ok=True)
     source = source_environment()
     stamp = datetime.now().astimezone().strftime("%Y%m%d-%H%M%S")
@@ -206,7 +237,7 @@ async def backup() -> None:
         await execute(
             *("docker", "run", "--rm", *forwarded, IMAGE, "pg_dump"),
             *("--schema=public", "--no-owner", "--no-privileges"),
-            f"--exclude-table-data=public.{SECRET_TABLE}",
+            *(f"--exclude-table-data=public.{table}" for table in PRIVATE_TABLES),
             "--format=custom",
             env={**os.environ, **source},
             stdout=partial,
@@ -270,12 +301,12 @@ async def check() -> None:
     url = local_url()
     expected = await backup_counts(latest_backup())
     problems: list[str] = []
-    if expected.get(SECRET_TABLE):
-        problems.append(f"el respaldo contiene filas de {SECRET_TABLE}")
+    if private := [table for table in PRIVATE_TABLES if expected.get(table)]:
+        problems.append(f"el respaldo contiene filas de {', '.join(private)}")
     conn = await asyncpg.connect(url)
     try:
         for table, rows in sorted(expected.items()):
-            if table in (SECRET_TABLE, MIGRATIONS_TABLE):
+            if table in (*PRIVATE_TABLES, MIGRATIONS_TABLE):
                 continue
             if table not in COUNT_QUERIES:
                 problems.append(f"{table}: tabla nueva sin consulta de conteo")

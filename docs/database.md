@@ -118,18 +118,16 @@ Las cuentas de Twitch conectadas desde Configuración, con sus tokens encriptado
 - `username` (TEXT): Nombre de usuario.
 - `token` (TEXT): Access token encriptado.
 - `refresh` (TEXT): Refresh token encriptado.
-- `role` (TEXT, único, opcional): `bot` o `broadcaster`. Hay a lo más una cuenta por rol. Sin rol, la fila es anterior a Configuración y la app la ignora.
+- `account_id` (UUID, FK → `accounts.id`, opcional): Cuenta de la app a la que pertenece.
+- `role` (TEXT, opcional): `bot` o `broadcaster`. Hay a lo más una por rol en cada cuenta de la app. Sin rol, la fila es anterior a Configuración y la app la ignora.
 - `scopes` (TEXT[]): Permisos que dio la cuenta.
 - `connected_at` (TIMESTAMPTZ, opcional): Cuándo se conectó.
 
-#### Cifrado y Rotación de Claves (`MultiFernet`)
+#### Cifrado
 
-El subsistema de seguridad en `src/bot_tv/utils/security.py` opera con un paquete `MultiFernet` que garantiza retrocompatibilidad y migración sin fricciones:
+Los tokens y todo secreto de la base se cifran con `Vault` (`src/bot_tv/config/vault.py`), AES-256-GCM con claves derivadas de la clave maestra del servidor. Cada valor queda atado a su fila y su campo: copiado a otro lugar, no abre.
 
-1. **Clave Primaria (`ENCRYPTION_KEY`)**: Si está definida en `.env`, se utiliza para cifrar todos los tokens nuevos o actualizados.
-2. **Derivación HKDF (`TWITCH_CLIENT_SECRET`)**: Si no se provee `ENCRYPTION_KEY`, se deriva una clave simétrica de 32 bytes mediante HKDF (SHA-256) a partir del secret de Twitch.
-3. **Desencriptación de Respaldo**: Al descifrar, `MultiFernet` prueba la clave primaria y las claves derivadas legacy (HKDF, PBKDF2HMAC con 600.000 iteraciones y SHA-256).
-4. **Cambio de clave**: los tokens guardados con una clave anterior se siguen leyendo, y quedan cifrados con la primaria la próxima vez que Twitch los renueva. Si ninguna clave los descifra, Configuración pide conectar la cuenta de nuevo.
+La clave maestra y la dirección de la base no están en la base ni en el código. En Windows viven cifradas en `~/.bot-tv/server.json`, que solo abre la misma cuenta de Windows; en un hosting son las variables `MASTER_KEY` y `DATABASE_URL`. Lo que cifró una versión anterior de la app se convierte solo al iniciar.
 
 ### Tabla: `app_settings`
 
@@ -146,7 +144,36 @@ Historial de consumo y bloqueos de cuota del modelo LLM (Google Gemini).
 - `model` (TEXT): Nombre del modelo consumido.
 - `timestamp` (DOUBLE PRECISION): Fecha y hora en formato Unix epoch.
 - `type` (TEXT): Tipo de registro (`request` o `block_<segundos>`).
+- `account_id` (UUID, FK → `accounts.id`, opcional): Cuenta que consultó.
 - **Índice:** `idx_api_consumption_ts` (`timestamp`).
+
+### Cuentas de la app
+
+Todo lo de una cuenta se borra con ella (`ON DELETE CASCADE`), y las relaciones incluyen la cuenta: la base rechaza, por ejemplo, una sesión con el dispositivo de otra persona.
+
+| Tabla | Qué guarda |
+|---|---|
+| `accounts` | Correo (siempre en minúsculas), contraseña (Argon2id), refuerzos, preferencias y si es el dueño. Hay un solo dueño |
+| `account_channels` | Canales que la cuenta demostró que son suyos. Uno solo es el que se muestra (`is_current`) |
+| `account_sessions`, `account_devices` | Entradas abiertas y navegadores conocidos. De sus claves solo se guarda la huella |
+| `account_passkeys` | Llaves de acceso: solo la parte pública |
+| `account_secrets` | Claves de servicios externos, cifradas |
+| `account_people` | Apodo y marca de bot que cada cuenta puso a una persona. Reemplaza a `users.nickname` y `users.is_bot` |
+| `one_time_links` | Invitaciones, confirmaciones y recuperación. Sirven una vez; solo se guarda la huella |
+| `sign_in_throttle` | Fallos seguidos al entrar, por cuenta y por dirección, sin que se pueda leer cuál |
+| `visited_channels`, `visited_messages` | Chat de otros canales mientras la cuenta los tuvo abiertos. Se borra al vencer |
+| `forgotten_people` | Personas que pidieron no quedar en ese historial |
+
+### Servidor y auditoría
+
+| Tabla | Qué guarda |
+|---|---|
+| `server_settings` | Ajustes de todo el servidor; los secretos, cifrados |
+| `audit_log` | Lo que hace cada cuenta. Un disparador rechaza cambiar una fila, o borrarla antes de `expires_at`, y cada fila lleva un sello calculado con la anterior |
+| `audit_checkpoint` | Hasta dónde se borró la auditoría por vencer |
+| `alerts` | Avisos para quien administra |
+
+Prisma no expresa algunas reglas (índices parciales, `NULLS NOT DISTINCT`, restricciones `CHECK` y el disparador): están escritas a mano al final de `prisma/migrations/20261223200000_add_app_accounts/migration.sql`.
 
 ---
 
@@ -164,17 +191,23 @@ Abre [schema.prisma](../prisma/schema.prisma) y realiza los cambios en los model
 pnpm run prisma:deploy
 ```
 
+Usa la base real: la dirección sale de la configuración del servidor (`extra/server_config.py`).
+
 #### B) Crear una nueva migración desde tu terminal local
 
 ```bash
 pnpm run prisma:migrate -- --name <nombre_descriptivo_de_migracion>
 ```
 
+Trabaja sobre la copia local (`extra/local_db.py`), nunca sobre la real: `prisma migrate dev` puede vaciar la base que usa.
+
 #### C) Sincronizar directamente en desarrollo rápido
 
 ```bash
 pnpm run prisma:push
 ```
+
+También sobre la copia local.
 
 ### Paso 3: Sincronizar en la aplicación de Python
 

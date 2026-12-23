@@ -33,12 +33,12 @@ from bot_tv.database import (
 )
 from bot_tv.event_bus import EventBus
 from bot_tv.irc import TwitchIRCClient
-from bot_tv.utils.env import CLIENT_ID, CLIENT_SECRET
 
 if TYPE_CHECKING:
     from twitchio.eventsub import SubscriptionPayload
 
     from bot_tv.agent.client import TalkAgent
+    from bot_tv.config import TwitchApp
 
 LOGGER = logging.getLogger(__name__)
 
@@ -59,6 +59,7 @@ class Bot(commands.Bot):
         self,
         *,
         database: asyncpg.Pool,
+        twitch_app: TwitchApp,
         broadcaster: Account,
         bot_account: Account | None,
         event_bus: EventBus,
@@ -93,8 +94,8 @@ class Bot(commands.Bot):
         self.analytics_repo = AnalyticsRepository(database)
 
         super().__init__(
-            client_id=CLIENT_ID,
-            client_secret=CLIENT_SECRET,
+            client_id=twitch_app.client_id,
+            client_secret=twitch_app.client_secret,
             bot_id=self.account.user_id,
             owner_id=broadcaster.user_id,
             prefix="?",

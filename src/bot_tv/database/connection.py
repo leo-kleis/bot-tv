@@ -4,15 +4,12 @@ import logging
 
 import asyncpg
 
-from bot_tv.utils.env import DATABASE_URL, DIRECT_URL
-
 LOGGER = logging.getLogger(__name__)
 
 _POOL_MIN_SIZE = 2
 _POOL_MAX_SIZE = 10
 _POOL_MAX_QUERIES = 50_000
-_DIRECT_STATEMENT_CACHE_SIZE = 100
-_POOLED_STATEMENT_CACHE_SIZE = 0
+_STATEMENT_CACHE_SIZE = 100
 _CONNECT_TIMEOUT_SECONDS = 10.0
 _COMMAND_TIMEOUT_SECONDS = 30.0
 _MAX_INACTIVE_LIFETIME_SECONDS = 300.0
@@ -22,29 +19,31 @@ class DatabaseConnectionError(Exception):
     """Fallo no recuperable al conectar o inicializar el pool de PostgreSQL."""
 
 
-async def create_pg_pool(*, direct: bool = True) -> asyncpg.Pool:
+class _PooledConnection(asyncpg.Connection):
+    """Conexión que vuelve al pool sin limpiar su sesión.
+
+    asyncpg envía una consulta de limpieza cada vez que se devuelve una conexión, y
+    Prisma Postgres la cobra como otra operación. La app no usa nada de lo que borra:
+    `SET`, `LISTEN`, cursores ni bloqueos de sesión. No los agregues sin quitar esto.
+    """
+
+    def get_reset_query(self) -> str:
+        return ""
+
+
+async def create_pg_pool(database_url: str) -> asyncpg.Pool:
     """Crea y retorna el pool de conexiones para PostgreSQL.
 
-    Usa DIRECT_URL por defecto para conectar de forma directa sin pasar por
-    poolers transaccionales (como PgBouncer), ya que asyncpg gestiona su propio
-    pool y requiere soporte nativo de prepared statements.
+    La dirección debe ser la directa, sin poolers transaccionales (como PgBouncer):
+    asyncpg gestiona su propio pool y necesita prepared statements.
     """
-    url = (DIRECT_URL if direct else DATABASE_URL).strip()
-    if not url:
-        env_var = "DIRECT_URL" if direct else "DATABASE_URL"
-        raise DatabaseConnectionError(
-            f"La variable {env_var} está vacía o no configurada."
-        )
-
-    statement_cache_size = (
-        _DIRECT_STATEMENT_CACHE_SIZE if direct else _POOLED_STATEMENT_CACHE_SIZE
-    )
     pool = await asyncpg.create_pool(
-        url,
+        database_url,
+        connection_class=_PooledConnection,
         min_size=_POOL_MIN_SIZE,
         max_size=_POOL_MAX_SIZE,
         max_queries=_POOL_MAX_QUERIES,
-        statement_cache_size=statement_cache_size,
+        statement_cache_size=_STATEMENT_CACHE_SIZE,
         timeout=_CONNECT_TIMEOUT_SECONDS,
         command_timeout=_COMMAND_TIMEOUT_SECONDS,
         max_inactive_connection_lifetime=_MAX_INACTIVE_LIFETIME_SECONDS,
@@ -56,20 +55,20 @@ async def create_pg_pool(*, direct: bool = True) -> asyncpg.Pool:
     return pool
 
 
-async def init_pg_pool(*, direct: bool = True) -> asyncpg.Pool:
+async def init_pg_pool(database_url: str) -> asyncpg.Pool:
     """Inicializa el pool de conexiones diagnosticando la causa exacta de fallos.
 
     Traduce las excepciones de bajo nivel (driver, red, credenciales) en un
     DatabaseConnectionError con mensaje claro y accionable para los runners.
     """
     try:
-        return await create_pg_pool(direct=direct)
+        return await create_pg_pool(database_url)
     except DatabaseConnectionError:
         raise
     except asyncpg.InvalidPasswordError as exc:
         raise DatabaseConnectionError(
             "Error de autenticación: usuario o contraseña incorrectos "
-            "en la variable de base de datos."
+            "en la dirección de la base de datos."
         ) from exc
     except asyncpg.InvalidCatalogNameError as exc:
         raise DatabaseConnectionError(

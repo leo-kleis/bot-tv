@@ -17,7 +17,19 @@ from typing import Any
 import asyncpg
 import uvicorn
 
-from bot_tv.database import DatabaseConnectionError, init_pg_pool
+from bot_tv.config import (
+    ServerConfigError,
+    ServerSettings,
+    get_vault,
+    init_vault,
+    load_server_config,
+)
+from bot_tv.database import (
+    DatabaseConnectionError,
+    ServerSettingsRepository,
+    TokenRepository,
+    init_pg_pool,
+)
 from bot_tv.event_bus import EventBus
 from bot_tv.runtime import BotRuntime
 from bot_tv.utils.env import (
@@ -39,6 +51,10 @@ from bot_tv.web.server import create_app
 
 LOGGER = logging.getLogger(__name__)
 _DEFAULT_FORWARDED_ALLOW_IPS = "127.0.0.1,::1"
+NOT_INSTALLED_MSG = "Falta la dirección de la base de datos: define DATABASE_URL."
+OUTDATED_DATABASE_MSG = (
+    "A la base de datos le faltan tablas de esta versión: ejecuta `pnpm prisma:deploy`."
+)
 
 
 def _local_certificates() -> tuple[str, str] | None:
@@ -105,7 +121,12 @@ def _create_server(runtime: BotRuntime, event_bus: EventBus) -> uvicorn.Server:
 
 async def _serve(pool: asyncpg.Pool) -> None:
     event_bus = EventBus()
-    runtime = BotRuntime(pool, event_bus)
+    settings = ServerSettings(ServerSettingsRepository(pool), get_vault())
+    await settings.load()
+    # Va después de leer los ajustes: si faltan tablas, no llega a tocar los tokens.
+    await TokenRepository(pool).convert_legacy_tokens()
+    await settings.import_from_environment()
+    runtime = BotRuntime(pool, event_bus, settings)
     server = _create_server(runtime, event_bus)
     await runtime.start()
     try:
@@ -138,7 +159,16 @@ async def _run() -> None:
     )
     await _require_free_port()
     try:
-        pool = await init_pg_pool()
+        config = load_server_config()
+    except ServerConfigError as exc:
+        LOGGER.critical("%s", exc)
+        sys.exit(1)
+    if config is None:
+        LOGGER.critical(NOT_INSTALLED_MSG)
+        sys.exit(1)
+    init_vault(config.master_key)
+    try:
+        pool = await init_pg_pool(config.database_url)
     except DatabaseConnectionError as exc:
         LOGGER.critical("No se pudo conectar a la base de datos PostgreSQL: %s", exc)
         sys.exit(1)
@@ -147,6 +177,9 @@ async def _run() -> None:
     init_http_client()
     try:
         await _serve(pool)
+    except asyncpg.UndefinedTableError:
+        LOGGER.critical(OUTDATED_DATABASE_MSG)
+        sys.exit(1)
     finally:
         await close_http_client()
         await pool.close()

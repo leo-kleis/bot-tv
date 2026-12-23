@@ -16,13 +16,14 @@ from bot_tv.auth import AccountRole, SessionExpiredError
 from bot_tv.bot import Bot
 from bot_tv.database import TokenRepository, UserRepository
 from bot_tv.events import BotState, BotStatusEvent
-from bot_tv.utils.env import CLIENT_ID, CLIENT_SECRET, GEMINI_MODEL
+from bot_tv.utils.env import GEMINI_MODEL
 from bot_tv.utils.network import check_twitch_connection
 
 if TYPE_CHECKING:
     import asyncpg
 
     from bot_tv.auth import Account, AccountCredentials
+    from bot_tv.config import ServerSettings, TwitchApp
     from bot_tv.event_bus import EventBus
 
 LOGGER = logging.getLogger(__name__)
@@ -33,7 +34,7 @@ _MAX_RETRY_SECONDS = 300.0
 _STABLE_RUN_SECONDS = 600.0
 
 APP_CREDENTIALS_MISSING_MSG = (
-    "Faltan TWITCH_CLIENT_ID y TWITCH_CLIENT_SECRET en el servidor."
+    "Falta registrar la aplicación de Twitch en este servidor."
 )
 STOPPED_MSG = "La conexión con tu canal está detenida."
 NO_ACCOUNTS_MSG = "Conecta tu cuenta de Streamer para empezar."
@@ -49,7 +50,10 @@ class CannotStartError(Exception):
 class BotRuntime:
     """Ciclo de vida del bot y del agente. La web lo usa a través de `bot` y `agent`."""
 
-    def __init__(self, database: asyncpg.Pool, event_bus: EventBus) -> None:
+    def __init__(
+        self, database: asyncpg.Pool, event_bus: EventBus, settings: ServerSettings
+    ) -> None:
+        self.settings = settings
         self.database = database
         self.event_bus = event_bus
         self.token_repo = TokenRepository(database)
@@ -150,19 +154,20 @@ class BotRuntime:
 
     async def _load_credentials(
         self,
-    ) -> tuple[AccountCredentials, AccountCredentials | None]:
-        """Cuentas del streamer y del bot. La del bot es opcional."""
-        if not CLIENT_ID or not CLIENT_SECRET:
+    ) -> tuple[TwitchApp, AccountCredentials, AccountCredentials | None]:
+        """La aplicación de Twitch y las cuentas. La del bot es opcional."""
+        twitch_app = self.settings.twitch_app
+        if twitch_app is None:
             raise CannotStartError(APP_CREDENTIALS_MISSING_MSG)
         broadcaster = await self.token_repo.get_credentials(AccountRole.BROADCASTER)
         bot = await self.token_repo.get_credentials(AccountRole.BOT)
         if broadcaster is None:
             raise CannotStartError(NO_ACCOUNTS_MSG if bot is None else ONLY_BOT_MSG)
-        return broadcaster, bot
+        return twitch_app, broadcaster, bot
 
     async def _run(self) -> None:
         """Una ejecución completa del bot: termina cuando este se cierra."""
-        broadcaster, bot_account = await self._load_credentials()
+        twitch_app, broadcaster, bot_account = await self._load_credentials()
         if not await check_twitch_connection():
             raise ConnectionError("No se pudo conectar con Twitch.")
 
@@ -174,6 +179,7 @@ class BotRuntime:
 
         async with Bot(
             database=self.database,
+            twitch_app=twitch_app,
             broadcaster=broadcaster.account,
             bot_account=bot_account.account if bot_account else None,
             event_bus=self.event_bus,

@@ -1,9 +1,9 @@
 from __future__ import annotations
 
 import base64
+import contextlib
 import functools
 import hashlib
-import logging
 import re
 
 from cryptography.fernet import Fernet, InvalidToken, MultiFernet
@@ -12,8 +12,6 @@ from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 
 from bot_tv.utils.env import CLIENT_SECRET, ENCRYPTION_KEY
-
-LOGGER = logging.getLogger(__name__)
 
 _KEY_LENGTH = 32
 _HKDF_SALT = b"bot-tv-token-encryption-hkdf-salt-v1"
@@ -32,6 +30,8 @@ _SECRET_PATTERNS = (
     ),
     re.compile(r"((?:bearer|oauth)[ :]\s*)[\w.~+/=-]{8,}", re.IGNORECASE),
     re.compile(r"(with token: \")[^\"]+", re.IGNORECASE),
+    re.compile(r"(btv1-)[\w=-]{8,}"),
+    re.compile(r"(postgres(?:ql)?://)[^@\s\"']+(?=@)", re.IGNORECASE),
 )
 
 
@@ -67,59 +67,20 @@ def _derive_legacy_fernets(secret: str) -> list[Fernet]:
 
 
 @functools.lru_cache(maxsize=1)
-def _get_fernet_bundle() -> tuple[Fernet, MultiFernet]:
-    """Construye y cachea el Fernet primario y el MultiFernet con respaldos legacy."""
-    secret = CLIENT_SECRET.strip()
-    configured_key = ENCRYPTION_KEY.strip()
-
-    primary: Fernet | None = None
-    if configured_key:
-        try:
-            primary = Fernet(configured_key.encode())
-        except ValueError, TypeError:
-            LOGGER.warning(
-                "ENCRYPTION_KEY no es una clave Fernet válida; "
-                "se usará una clave derivada de TWITCH_CLIENT_SECRET."
-            )
-
-    if primary is not None:
-        fernets: list[Fernet] = [primary]
-        if secret:
-            # Conservar claves derivadas previas para rotar tokens existentes
-            fernets.append(_derive_hkdf_fernet(secret))
-            fernets.extend(_derive_legacy_fernets(secret))
-        return primary, MultiFernet(fernets)
-
-    if not secret:
-        raise RuntimeError("TWITCH_CLIENT_SECRET no está configurado en el entorno.")
-
-    primary = _derive_hkdf_fernet(secret)
-    return primary, MultiFernet([primary, *_derive_legacy_fernets(secret)])
+def _legacy_fernet() -> MultiFernet:
+    """Claves con que cifraba la app antes de la clave maestra, si siguen en `.env`."""
+    fernets: list[Fernet] = []
+    if ENCRYPTION_KEY:
+        with contextlib.suppress(ValueError):
+            fernets.append(Fernet(ENCRYPTION_KEY.encode()))
+    if secret := CLIENT_SECRET.strip():
+        fernets.append(_derive_hkdf_fernet(secret))
+        fernets.extend(_derive_legacy_fernets(secret))
+    if not fernets:
+        raise InvalidToken
+    return MultiFernet(fernets)
 
 
-def get_fernet() -> MultiFernet:
-    """Retorna el MultiFernet cacheado con clave primaria y respaldos legacy."""
-    return _get_fernet_bundle()[1]
-
-
-def encrypt_token(token: str) -> str:
-    """Encripta un token en texto plano usando la clave Fernet primaria."""
-    return get_fernet().encrypt(token.encode()).decode()
-
-
-def decrypt_token(encrypted_token: str) -> str:
-    """Desencripta un token cifrado aceptando clave primaria o respaldos legacy."""
-    return get_fernet().decrypt(encrypted_token.encode()).decode()
-
-
-def decrypt_token_with_rotation(encrypted_token: str) -> tuple[str, str | None]:
-    """Desencripta un token y retorna nuevo ciphertext si usó una clave legacy."""
-    primary, multi = _get_fernet_bundle()
-    token_bytes = encrypted_token.encode()
-    try:
-        plaintext = primary.decrypt(token_bytes).decode()
-    except InvalidToken:
-        plaintext = multi.decrypt(token_bytes).decode()
-        rotated = multi.rotate(token_bytes).decode()
-        return plaintext, rotated
-    return plaintext, None
+def decrypt_legacy(encrypted: str) -> str:
+    """Abre un valor cifrado por una versión anterior; `InvalidToken` si no puede."""
+    return _legacy_fernet().decrypt(encrypted.encode()).decode()

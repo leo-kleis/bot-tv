@@ -89,10 +89,11 @@ export function HistoryList({ messages, hasMore, isLoadingMore, onLoadMore }: Hi
     >
       <TopNotice hasMore={hasMore} isLoadingMore={isLoadingMore} />
       <ul className="min-w-0 flex-1 py-2">
+        {/* Sin `content-visibility`: con altos estimados, lo que se lee salta al cargar los anteriores. */}
         {messages.map(message => (
           <li
             key={message.key}
-            className="flex min-w-0 flex-wrap gap-x-2.5 px-3.5 py-1.25 [contain-intrinsic-size:auto_38px] [content-visibility:auto] hover:bg-secondary short:gap-x-2 short:px-2.5 short:py-0.75"
+            className="flex min-w-0 flex-wrap gap-x-2.5 px-3.5 py-1.25 hover:bg-secondary short:gap-x-2 short:px-2.5 short:py-0.75"
           >
             <time
               dateTime={message.timestamp}

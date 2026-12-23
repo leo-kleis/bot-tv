@@ -2,6 +2,7 @@ import os
 
 from dotenv import load_dotenv
 
+# La dirección de la base y la clave maestra no se leen aquí: ver `bot_tv.config`.
 load_dotenv()
 
 # ==========================================
@@ -19,14 +20,9 @@ CLIENT_ID: str = os.getenv("TWITCH_CLIENT_ID", "")
 CLIENT_SECRET: str = os.getenv("TWITCH_CLIENT_SECRET", "")
 
 # ==========================================
-# Base de Datos PostgreSQL (Prisma Postgres / Prisma Console)
-# ==========================================
-DATABASE_URL: str = os.getenv("DATABASE_URL", "")
-DIRECT_URL: str = os.getenv("DIRECT_URL", DATABASE_URL)
-
-# ==========================================
 # Seguridad y Cifrado
 # ==========================================
+# Solo para abrir lo que cifró una versión anterior: hoy cifra la clave maestra.
 ENCRYPTION_KEY: str = os.getenv("ENCRYPTION_KEY", "").strip()
 
 # ==========================================

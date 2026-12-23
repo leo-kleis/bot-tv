@@ -13,10 +13,10 @@
     "format": "prettier --write \"frontend/**/*.{ts,tsx,js,css,html,json}\" eslint.config.js",
     "format:check": "prettier --check \"frontend/**/*.{ts,tsx,js,css,html,json}\" eslint.config.js",
     "typecheck": "tsc --noEmit && tsc --noEmit -p frontend/tsconfig.json && tsc --noEmit -p frontend/tsconfig.node.json",
-    "prisma:migrate": "prisma migrate dev",
-    "prisma:deploy": "prisma migrate deploy",
-    "prisma:push": "prisma db push",
-    "prisma:status": "prisma migrate status",
+    "prisma:migrate": "uv run python extra/local_db.py run prisma migrate dev",
+    "prisma:deploy": "uv run python extra/server_config.py run prisma migrate deploy",
+    "prisma:push": "uv run python extra/local_db.py run prisma db push",
+    "prisma:status": "uv run python extra/server_config.py run prisma migrate status",
     "release": "release-it --only-version"
   },
   "devDependencies": {
@@ -51,7 +51,6 @@
     "@tanstack/react-query": "5.108.9",
     "class-variance-authority": "0.7.1",
     "cn": "0.5.2",
-    "dotenv": "17.4.2",
     "lucide-react": "1.76.0",
     "pg": "8.22.0",
     "radix-ui": "1.8.1",

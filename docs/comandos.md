@@ -195,9 +195,13 @@ Si marca un valor de ejemplo que no es una clave, agrega `gitleaks:allow` en un 
 
 ## Scripts Utilitarios (`extra/`)
 
-- Valida los scopes configurados para los tokens de Twitch:
+- Ejecuta un comando con la base real, sin escribir su dirección:
   ```bash
-  uv run python extra/check_scopes.py
+  uv run python extra/server_config.py run <comando>
+  ```
+- Dice de dónde sale la configuración del servidor, sin mostrarla:
+  ```bash
+  uv run python extra/server_config.py status
   ```
 - Consulta o verifica IDs de Twitch:
   ```bash

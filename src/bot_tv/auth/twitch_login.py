@@ -13,18 +13,17 @@ import hmac
 import json
 import logging
 import secrets
+import time
 from dataclasses import asdict, dataclass
 from enum import StrEnum
 from typing import Any
 from urllib.parse import urlencode
 
 import httpx
-from cryptography.fernet import InvalidToken
 
 from bot_tv.auth.accounts import REQUIRED_SCOPES, Account, AccountRole
-from bot_tv.utils.env import CLIENT_ID, CLIENT_SECRET
+from bot_tv.config import SealError, TwitchApp, get_vault
 from bot_tv.utils.network import get_http_client
-from bot_tv.utils.security import get_fernet
 
 LOGGER = logging.getLogger(__name__)
 
@@ -35,6 +34,7 @@ REVOKE_URL = "https://id.twitch.tv/oauth2/revoke"
 USERS_URL = "https://api.twitch.tv/helix/users"
 
 ATTEMPT_LIFETIME_SECONDS = 600
+_ATTEMPT_PURPOSE = "login-attempt"
 _STATE_BYTES = 32
 
 
@@ -70,11 +70,10 @@ class LoginAttempt:
     def create(cls, role: AccountRole, redirect_uri: str) -> LoginAttempt:
         return cls(role, redirect_uri, secrets.token_urlsafe(_STATE_BYTES))
 
-    @property
-    def authorize_url(self) -> str:
+    def authorize_url(self, app: TwitchApp) -> str:
         """Página de Twitch a la que va la persona."""
         query = {
-            "client_id": CLIENT_ID,
+            "client_id": app.client_id,
             "redirect_uri": self.redirect_uri,
             "response_type": "code",
             "scope": " ".join(sorted(REQUIRED_SCOPES[self.role])),
@@ -87,17 +86,18 @@ class LoginAttempt:
 
     def seal(self) -> str:
         """Valor cifrado para la cookie."""
-        return get_fernet().encrypt(json.dumps(asdict(self)).encode()).decode()
+        content = {**asdict(self), "created_at": time.time()}
+        return get_vault().seal(_ATTEMPT_PURPOSE, (), json.dumps(content))
 
     @classmethod
     def open(cls, sealed: str) -> LoginAttempt:
         """Lee la cookie. Falla si no está, venció o no la escribió esta app."""
         try:
-            data = json.loads(
-                get_fernet().decrypt(sealed.encode(), ttl=ATTEMPT_LIFETIME_SECONDS)
-            )
+            data = json.loads(get_vault().unseal(_ATTEMPT_PURPOSE, (), sealed))
+            if time.time() - data["created_at"] > ATTEMPT_LIFETIME_SECONDS:
+                raise LoginError(LoginResult.EXPIRED)
             return cls(AccountRole(data["role"]), data["redirect_uri"], data["state"])
-        except InvalidToken, ValueError, KeyError, TypeError:
+        except SealError, ValueError, KeyError, TypeError:
             raise LoginError(LoginResult.EXPIRED) from None
 
     def check_state(self, state: str) -> None:
@@ -137,15 +137,15 @@ async def _request(
     return data
 
 
-async def finish_login(attempt: LoginAttempt, code: str) -> LoginTokens:
+async def finish_login(app: TwitchApp, attempt: LoginAttempt, code: str) -> LoginTokens:
     """Cambia el código por los tokens y averigua de qué cuenta son."""
     issued = await _request(
         "POST",
         EXCHANGE_URL,
         action="el código de inicio de sesión",
         data={
-            "client_id": CLIENT_ID,
-            "client_secret": CLIENT_SECRET,
+            "client_id": app.client_id,
+            "client_secret": app.client_secret,
             "code": code,
             "grant_type": "authorization_code",
             "redirect_uri": attempt.redirect_uri,
@@ -161,7 +161,7 @@ async def finish_login(attempt: LoginAttempt, code: str) -> LoginTokens:
         action="la validación de la cuenta",
         headers={"Authorization": f"OAuth {token}"},
     )
-    if identity.get("client_id") != CLIENT_ID or not identity.get("user_id"):
+    if identity.get("client_id") != app.client_id or not identity.get("user_id"):
         raise LoginError(LoginResult.FAILED)
     account = Account(
         role=attempt.role,
@@ -170,9 +170,9 @@ async def finish_login(attempt: LoginAttempt, code: str) -> LoginTokens:
         scopes=frozenset(identity.get("scopes") or ()),
     )
     if account.missing_scopes:
-        await revoke(token)
+        await revoke(app, token)
         raise LoginError(LoginResult.MISSING_SCOPES)
-    profile = await _fetch_profile(token)
+    profile = await _fetch_profile(app, token)
     return LoginTokens(
         account,
         token,
@@ -182,14 +182,14 @@ async def finish_login(attempt: LoginAttempt, code: str) -> LoginTokens:
     )
 
 
-async def _fetch_profile(token: str) -> dict[str, Any]:
+async def _fetch_profile(app: TwitchApp, token: str) -> dict[str, Any]:
     """Nombre y foto de la cuenta que acaba de entrar; vacío si no se pudo."""
     try:
         answer = await _request(
             "GET",
             USERS_URL,
             action="el perfil de la cuenta",
-            headers={"Authorization": f"Bearer {token}", "Client-Id": CLIENT_ID},
+            headers={"Authorization": f"Bearer {token}", "Client-Id": app.client_id},
         )
     except LoginError:
         return {}
@@ -197,14 +197,14 @@ async def _fetch_profile(token: str) -> dict[str, Any]:
     return users[0] if isinstance(users, list) and users else {}
 
 
-async def revoke(token: str) -> None:
+async def revoke(app: TwitchApp, token: str) -> None:
     """Retira el permiso en Twitch. Si ya no valía, no hay nada que retirar."""
     try:
         await _request(
             "POST",
             REVOKE_URL,
             action="el retiro del permiso",
-            data={"client_id": CLIENT_ID, "token": token},
+            data={"client_id": app.client_id, "token": token},
         )
     except LoginError:
         LOGGER.warning("El permiso anterior puede seguir en tus conexiones de Twitch.")

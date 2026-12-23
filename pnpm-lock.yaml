@@ -29,9 +29,6 @@ importers:
       cn:
         specifier: 0.5.2
         version: 0.5.2
-      dotenv:
-        specifier: 17.4.2
-        version: 17.4.2
       lucide-react:
         specifier: 1.76.0
         version: 1.76.0(@types/react@19.3.4)(react@19.3.1)

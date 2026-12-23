@@ -7,25 +7,26 @@ generator client {
 }
 
 model User {
-  user_id           String        @id @map("user_id")
-  username          String        @map("username")
-  display_name      String?       @map("display_name")
-  nickname          String?       @map("nickname")
-  is_bot            Boolean       @default(false) @map("is_bot")
-  profile_image_url String?       @map("profile_image_url")
+  user_id           String          @id @map("user_id")
+  username          String          @map("username")
+  display_name      String?         @map("display_name")
+  nickname          String?         @map("nickname")
+  is_bot            Boolean         @default(false) @map("is_bot")
+  profile_image_url String?         @map("profile_image_url")
   chat_history      ChatHistory[]
   channel_users     ChannelUser[]
+  account_people    AccountPerson[]
 
   @@index([username], map: "idx_users_username")
   @@map("users")
 }
 
 model ChatHistory {
-  id         String   @id @db.Uuid @map("id")
+  id         String   @id @map("id") @db.Uuid
   channel_id String   @map("channel_id")
   user_id    String   @map("user_id")
   message    String   @map("message")
-  timestamp  DateTime @default(now()) @db.Timestamptz @map("timestamp")
+  timestamp  DateTime @default(now()) @map("timestamp") @db.Timestamptz
   stream_id  String?  @map("stream_id")
 
   user User @relation(fields: [user_id], references: [user_id])
@@ -37,16 +38,16 @@ model ChatHistory {
 }
 
 model StreamSession {
-  stream_id        String           @id @map("stream_id")
-  channel_id       String           @map("channel_id")
-  title            String?          @map("title")
-  category_name    String?          @map("category_name")
-  is_live          Boolean          @default(true) @map("is_live")
-  started_at       DateTime         @db.Timestamptz @map("started_at")
-  ended_at         DateTime?        @db.Timestamptz @map("ended_at")
-  last_seen_at     DateTime         @default(now()) @db.Timestamptz @map("last_seen_at")
-  peak_viewers     Int              @default(0) @map("peak_viewers")
-  close_reason     String?          @map("close_reason")
+  stream_id     String    @id @map("stream_id")
+  channel_id    String    @map("channel_id")
+  title         String?   @map("title")
+  category_name String?   @map("category_name")
+  is_live       Boolean   @default(true) @map("is_live")
+  started_at    DateTime  @map("started_at") @db.Timestamptz
+  ended_at      DateTime? @map("ended_at") @db.Timestamptz
+  last_seen_at  DateTime  @default(now()) @map("last_seen_at") @db.Timestamptz
+  peak_viewers  Int       @default(0) @map("peak_viewers")
+  close_reason  String?   @map("close_reason")
 
   viewer_snapshots ViewerSnapshot[]
   stream_events    StreamEvent[]
@@ -56,27 +57,27 @@ model StreamSession {
 }
 
 model ViewerSnapshot {
-  id           BigInt        @id @default(autoincrement()) @map("id")
-  stream_id    String        @map("stream_id")
-  channel_id   String        @map("channel_id")
-  viewer_count Int           @map("viewer_count")
-  recorded_at  DateTime      @default(now()) @db.Timestamptz @map("recorded_at")
+  id           BigInt   @id @default(autoincrement()) @map("id")
+  stream_id    String   @map("stream_id")
+  channel_id   String   @map("channel_id")
+  viewer_count Int      @map("viewer_count")
+  recorded_at  DateTime @default(now()) @map("recorded_at") @db.Timestamptz
 
-  session      StreamSession @relation(fields: [stream_id], references: [stream_id], onDelete: Cascade)
+  session StreamSession @relation(fields: [stream_id], references: [stream_id], onDelete: Cascade)
 
   @@index([stream_id, recorded_at(sort: Desc)], map: "idx_viewer_snapshots_stream_ts")
   @@map("viewer_snapshots")
 }
 
 model StreamEvent {
-  id          BigInt         @id @default(autoincrement()) @map("id")
-  stream_id   String?        @map("stream_id")
-  channel_id  String         @map("channel_id")
-  event_type  String         @map("event_type")
-  event_data  Json           @default("{}") @map("event_data")
-  timestamp   DateTime       @default(now()) @db.Timestamptz @map("timestamp")
+  id         BigInt   @id @default(autoincrement()) @map("id")
+  stream_id  String?  @map("stream_id")
+  channel_id String   @map("channel_id")
+  event_type String   @map("event_type")
+  event_data Json     @default("{}") @map("event_data")
+  timestamp  DateTime @default(now()) @map("timestamp") @db.Timestamptz
 
-  session     StreamSession? @relation(fields: [stream_id], references: [stream_id], onDelete: SetNull)
+  session StreamSession? @relation(fields: [stream_id], references: [stream_id], onDelete: SetNull)
 
   @@index([stream_id, timestamp(sort: Desc)], map: "idx_stream_events_stream_ts")
   @@index([stream_id, event_type], map: "idx_stream_events_stream_type")
@@ -84,19 +85,18 @@ model StreamEvent {
   @@map("stream_events")
 }
 
-
 model ChannelUser {
   channel_id    String    @map("channel_id")
   user_id       String    @map("user_id")
-  followed_at   DateTime? @db.Timestamptz @map("followed_at")
-  unfollowed_at DateTime? @db.Timestamptz @map("unfollowed_at")
+  followed_at   DateTime? @map("followed_at") @db.Timestamptz
+  unfollowed_at DateTime? @map("unfollowed_at") @db.Timestamptz
 
   // Roles específicos del canal
   is_moderator  Boolean @default(false) @map("is_moderator")
   is_vip        Boolean @default(false) @map("is_vip")
   is_subscriber Boolean @default(false) @map("is_subscriber")
-  sub_tier      String? @map("sub_tier")   // "1000" | "2000" | "3000"
-  gifter_id     String? @map("gifter_id")  // user_id de quien regaló la sub
+  sub_tier      String? @map("sub_tier") // "1000" | "2000" | "3000"
+  gifter_id     String? @map("gifter_id") // user_id de quien regaló la sub
 
   user User @relation(fields: [user_id], references: [user_id])
 
@@ -115,12 +115,17 @@ model AppSettings {
 }
 
 model ApiConsumptionLog {
-  id        BigInt @id @default(autoincrement()) @map("id")
-  model     String @map("model")
-  timestamp Float  @map("timestamp")
-  type      String @map("type")
+  id         BigInt  @id @default(autoincrement()) @map("id")
+  model      String  @map("model")
+  timestamp  Float   @map("timestamp")
+  type       String  @map("type")
+  // Sin cuenta: consumo anterior a las cuentas.
+  account_id String? @map("account_id") @db.Uuid
+
+  account Account? @relation(fields: [account_id], references: [id], onDelete: Cascade)
 
   @@index([timestamp], map: "idx_api_consumption_ts")
+  @@index([account_id, timestamp], map: "idx_api_consumption_account_ts")
   @@map("api_consumption_log")
 }
 
@@ -131,9 +136,310 @@ model Token {
   token        String    @map("token")
   refresh      String    @map("refresh")
   // "bot" | "broadcaster". Sin rol: fila anterior a Configuración, que la app ignora.
-  role         String?   @unique @map("role")
+  role         String?   @map("role")
   scopes       String[]  @default([]) @map("scopes")
-  connected_at DateTime? @db.Timestamptz @map("connected_at")
+  connected_at DateTime? @map("connected_at") @db.Timestamptz
+  // Sin cuenta: conectada antes de que existieran las cuentas de la app.
+  account_id   String?   @map("account_id") @db.Uuid
 
+  account Account? @relation(fields: [account_id], references: [id], onDelete: Cascade)
+
+  // Una sola por rol en cada cuenta. En la base, sin cuenta también cuenta como una.
+  @@unique([account_id, role], map: "tokens_account_role_key")
   @@map("tokens")
+}
+
+// ── Cuentas de la app ──────────────────────────────────────────────────────
+
+// Una persona que entra a la app. Todo lo suyo se borra con ella.
+model Account {
+  id                     String    @id @default(dbgenerated("gen_random_uuid()")) @map("id") @db.Uuid
+  // Con este número aparece en la auditoría, también después de borrada.
+  number                 Int       @unique @default(autoincrement()) @map("number")
+  // Siempre en minúsculas.
+  email                  String    @unique @map("email")
+  email_verified_at      DateTime? @map("email_verified_at") @db.Timestamptz
+  name                   String    @map("name")
+  is_owner               Boolean   @default(false) @map("is_owner")
+  // "active" | "suspended"
+  status                 String    @default("active") @map("status")
+  // Argon2id. Vacía si solo entra con Twitch o llave.
+  password_hash          String?   @map("password_hash")
+  password_changed_at    DateTime? @map("password_changed_at") @db.Timestamptz
+  // Refuerzos opcionales.
+  only_strong_sign_in    Boolean   @default(false) @map("only_strong_sign_in")
+  code_on_new_device     Boolean   @default(false) @map("code_on_new_device")
+  // Versión del aviso de privacidad que aceptó.
+  privacy_version        String?   @map("privacy_version")
+  privacy_accepted_at    DateTime? @map("privacy_accepted_at") @db.Timestamptz
+  // Clave propia, cifrada, de sus direcciones y dispositivos en la auditoría. Al borrar la
+  // cuenta se pierde, y con ella esos datos.
+  audit_key              String    @map("audit_key")
+  // Preferencias
+  text_size              Float?    @map("text_size")
+  hide_bots              Boolean   @default(false) @map("hide_bots")
+  agent_model            String?   @map("agent_model")
+  save_visited_chats     Boolean   @default(true) @map("save_visited_chats")
+  visited_retention_days Int       @default(30) @map("visited_retention_days")
+  created_at             DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  channels         AccountChannel[]
+  tokens           Token[]
+  sessions         AccountSession[]
+  devices          AccountDevice[]
+  passkeys         AccountPasskey[]
+  secrets          AccountSecret[]
+  links            OneTimeLink[]
+  people           AccountPerson[]
+  forgotten_people ForgottenPerson[]
+  visited_channels VisitedChannel[]
+  api_consumption  ApiConsumptionLog[]
+
+  @@map("accounts")
+}
+
+// Canal que una cuenta demostró que es suyo, entrando a Twitch con él. Sus datos (chat,
+// directos, seguidores) son de esa cuenta.
+model AccountChannel {
+  channel_id String   @id @map("channel_id")
+  account_id String   @map("account_id") @db.Uuid
+  // Si la cuenta cambia de canal, el anterior sigue siendo suyo pero deja de mostrarse.
+  is_current Boolean  @default(true) @map("is_current")
+  linked_at  DateTime @default(now()) @map("linked_at") @db.Timestamptz
+
+  account Account @relation(fields: [account_id], references: [id], onDelete: Cascade)
+
+  @@index([account_id], map: "idx_account_channels_account")
+  @@map("account_channels")
+}
+
+// Entrada abierta en un navegador. Solo se guarda la huella de su clave.
+model AccountSession {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @map("id") @db.Uuid
+  account_id   String    @map("account_id") @db.Uuid
+  device_id    String?   @map("device_id") @db.Uuid
+  secret_hash  Bytes     @unique @map("secret_hash")
+  // "password" | "twitch" | "passkey" | "install"
+  method       String    @map("method")
+  address      String    @map("address")
+  created_at   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  last_seen_at DateTime  @default(now()) @map("last_seen_at") @db.Timestamptz
+  expires_at   DateTime  @map("expires_at") @db.Timestamptz
+  // Última vez que confirmó quién es, para los cambios delicados.
+  confirmed_at DateTime? @map("confirmed_at") @db.Timestamptz
+
+  account Account        @relation(fields: [account_id], references: [id], onDelete: Cascade)
+  device  AccountDevice? @relation(fields: [account_id, device_id], references: [account_id, id], onDelete: Cascade)
+
+  @@index([account_id, expires_at], map: "idx_account_sessions_account")
+  @@map("account_sessions")
+}
+
+// Navegador desde el que una cuenta ya entró.
+model AccountDevice {
+  id            String   @default(dbgenerated("gen_random_uuid()")) @map("id") @db.Uuid
+  account_id    String   @map("account_id") @db.Uuid
+  secret_hash   Bytes    @unique @map("secret_hash")
+  // "Chrome en Windows"
+  name          String   @map("name")
+  first_seen_at DateTime @default(now()) @map("first_seen_at") @db.Timestamptz
+  last_seen_at  DateTime @default(now()) @map("last_seen_at") @db.Timestamptz
+
+  account  Account          @relation(fields: [account_id], references: [id], onDelete: Cascade)
+  sessions AccountSession[]
+
+  @@id([account_id, id])
+  @@map("account_devices")
+}
+
+// Llave de acceso (WebAuthn). La parte secreta nunca sale del equipo de la persona.
+model AccountPasskey {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @map("id") @db.Uuid
+  account_id    String    @map("account_id") @db.Uuid
+  credential_id Bytes     @unique @map("credential_id")
+  public_key    Bytes     @map("public_key")
+  sign_count    BigInt    @default(0) @map("sign_count")
+  transports    String[]  @default([]) @map("transports")
+  // Nombre del sitio donde se creó: solo sirve ahí.
+  rp_id         String    @map("rp_id")
+  name          String    @map("name")
+  created_at    DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  last_used_at  DateTime? @map("last_used_at") @db.Timestamptz
+
+  account Account @relation(fields: [account_id], references: [id], onDelete: Cascade)
+
+  @@index([account_id], map: "idx_account_passkeys_account")
+  @@map("account_passkeys")
+}
+
+// Clave de una cuenta para un servicio externo (Gemini), cifrada.
+model AccountSecret {
+  account_id String   @map("account_id") @db.Uuid
+  name       String   @map("name")
+  value      String   @map("value")
+  updated_at DateTime @default(now()) @map("updated_at") @db.Timestamptz
+
+  account Account @relation(fields: [account_id], references: [id], onDelete: Cascade)
+
+  @@id([account_id, name])
+  @@map("account_secrets")
+}
+
+// Enlace o código que sirve una vez: invitación, confirmar o cambiar el correo, recuperar la
+// contraseña, código de un equipo nuevo. Solo se guarda su huella.
+model OneTimeLink {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @map("id") @db.Uuid
+  kind        String    @map("kind")
+  secret_hash Bytes     @unique @map("secret_hash")
+  // Sin cuenta: invitación, porque todavía no existe.
+  account_id  String?   @map("account_id") @db.Uuid
+  email       String?   @map("email")
+  attempts    Int       @default(0) @map("attempts")
+  created_at  DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  expires_at  DateTime  @map("expires_at") @db.Timestamptz
+  used_at     DateTime? @map("used_at") @db.Timestamptz
+
+  account Account? @relation(fields: [account_id], references: [id], onDelete: Cascade)
+
+  @@index([account_id, kind], map: "idx_one_time_links_account")
+  @@index([expires_at], map: "idx_one_time_links_expires")
+  @@map("one_time_links")
+}
+
+// Fallos seguidos al entrar, por cuenta y por dirección. La clave es una huella: aquí no se lee
+// qué correo ni qué dirección.
+model SignInThrottle {
+  key             Bytes     @id @map("key")
+  failures        Int       @default(0) @map("failures")
+  last_failure_at DateTime  @default(now()) @map("last_failure_at") @db.Timestamptz
+  blocked_until   DateTime? @map("blocked_until") @db.Timestamptz
+
+  @@map("sign_in_throttle")
+}
+
+// Lo que cada cuenta anotó de una persona de Twitch. Nadie más lo ve.
+model AccountPerson {
+  account_id String  @map("account_id") @db.Uuid
+  user_id    String  @map("user_id")
+  nickname   String? @map("nickname")
+  is_bot     Boolean @default(false) @map("is_bot")
+
+  account Account @relation(fields: [account_id], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [user_id], references: [user_id], onDelete: Cascade)
+
+  @@id([account_id, user_id])
+  @@map("account_people")
+}
+
+// ── Chat de otros canales ──────────────────────────────────────────────────
+
+model VisitedChannel {
+  account_id      String   @map("account_id") @db.Uuid
+  channel_id      String   @map("channel_id")
+  username        String   @map("username")
+  display_name    String   @map("display_name")
+  last_visited_at DateTime @default(now()) @map("last_visited_at") @db.Timestamptz
+
+  account  Account          @relation(fields: [account_id], references: [id], onDelete: Cascade)
+  messages VisitedMessage[]
+
+  @@id([account_id, channel_id])
+  @@map("visited_channels")
+}
+
+// Lo que se escribió mientras la cuenta tenía abierto ese canal. Se borra solo al vencer.
+model VisitedMessage {
+  account_id   String   @map("account_id") @db.Uuid
+  id           String   @map("id") @db.Uuid
+  channel_id   String   @map("channel_id")
+  user_id      String   @map("user_id")
+  username     String   @map("username")
+  display_name String   @map("display_name")
+  message      String   @map("message")
+  timestamp    DateTime @default(now()) @map("timestamp") @db.Timestamptz
+
+  channel VisitedChannel @relation(fields: [account_id, channel_id], references: [account_id, channel_id], onDelete: Cascade)
+
+  @@id([account_id, id])
+  @@index([account_id, channel_id, timestamp(sort: Desc)], map: "idx_visited_messages_channel_ts")
+  @@index([account_id, user_id, timestamp(sort: Desc)], map: "idx_visited_messages_user_ts")
+  @@index([timestamp], map: "idx_visited_messages_ts")
+  @@map("visited_messages")
+}
+
+// Persona que pidió no quedar en el historial de una cuenta.
+model ForgottenPerson {
+  account_id String   @map("account_id") @db.Uuid
+  user_id    String   @map("user_id")
+  created_at DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  account Account @relation(fields: [account_id], references: [id], onDelete: Cascade)
+
+  @@id([account_id, user_id])
+  @@map("forgotten_people")
+}
+
+// ── Servidor ───────────────────────────────────────────────────────────────
+
+// Ajustes de todo el servidor. Los secretos van cifrados con la clave maestra.
+model ServerSetting {
+  name       String   @id @map("name")
+  value      String   @map("value")
+  is_secret  Boolean  @default(false) @map("is_secret")
+  updated_at DateTime @default(now()) @map("updated_at") @db.Timestamptz
+
+  @@map("server_settings")
+}
+
+// Todo lo que hacen las cuentas. La base rechaza cambiar una fila, y borrarla antes de que venza.
+// Cada una lleva un sello calculado con la anterior: si alguien altera algo, se nota.
+model AuditEntry {
+  id             BigInt   @id @map("id")
+  at             DateTime @map("at") @db.Timestamptz(6)
+  expires_at     DateTime @map("expires_at") @db.Timestamptz(6)
+  // Número de la cuenta y no su id: la fila sigue aquí cuando la cuenta ya no está.
+  account_number Int?     @map("account_number")
+  category       String   @map("category")
+  action         String   @map("action")
+  target         String?  @map("target")
+  // "started" | "done" | "refused" | "failed"
+  outcome        String   @map("outcome")
+  // Fila donde se anotó que la acción empezaba.
+  started_id     BigInt?  @map("started_id")
+  // Motivo, valor anterior y nuevo. Nunca claves ni el texto de un mensaje.
+  detail         Json     @default("{}") @map("detail")
+  // Dirección, dispositivo y sesión, cifrados con la clave de la cuenta.
+  origin         String?  @map("origin")
+  previous_seal  Bytes    @map("previous_seal")
+  seal           Bytes    @map("seal")
+
+  @@index([at(sort: Desc)], map: "idx_audit_log_at")
+  @@index([account_number, id(sort: Desc)], map: "idx_audit_log_account")
+  @@index([category, id(sort: Desc)], map: "idx_audit_log_category")
+  @@map("audit_log")
+}
+
+// Hasta dónde se borró la auditoría por vencer, con su sello: así un borrado legítimo no parece
+// una alteración.
+model AuditCheckpoint {
+  id      Int    @id @default(1) @map("id")
+  // Última fila borrada, y su sello.
+  last_id BigInt @map("last_id")
+  seal    Bytes  @map("seal")
+  // Sello de esta fila, para que tampoco se pueda cambiar.
+  proof   Bytes  @map("proof")
+
+  @@map("audit_checkpoint")
+}
+
+model Alert {
+  id             BigInt    @id @default(autoincrement()) @map("id")
+  at             DateTime  @default(now()) @map("at") @db.Timestamptz
+  kind           String    @map("kind")
+  account_number Int?      @map("account_number")
+  detail         Json      @default("{}") @map("detail")
+  reviewed_at    DateTime? @map("reviewed_at") @db.Timestamptz
+
+  @@index([reviewed_at, at(sort: Desc)], map: "idx_alerts_pending")
+  @@map("alerts")
 }

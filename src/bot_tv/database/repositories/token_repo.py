@@ -13,10 +13,22 @@ from bot_tv.auth.accounts import (
     AccountRoleConflictError,
     SessionExpiredError,
 )
+from bot_tv.config import SealError, get_vault
+from bot_tv.config.vault import is_sealed
 from bot_tv.database.repositories.base import BaseRepository
-from bot_tv.utils.security import decrypt_token, encrypt_token
+from bot_tv.utils.security import decrypt_legacy
 
 LOGGER = logging.getLogger(__name__)
+
+_SEAL_PURPOSE = "twitch-token"
+
+
+def _seal(user_id: str, field: str, value: str) -> str:
+    return get_vault().seal(_SEAL_PURPOSE, (user_id, field), value)
+
+
+def _unseal(user_id: str, field: str, value: str) -> str:
+    return get_vault().unseal(_SEAL_PURPOSE, (user_id, field), value)
 
 
 def _to_account(row: asyncpg.Record) -> Account:
@@ -34,8 +46,8 @@ class TokenRepository(BaseRepository):
 
     async def save_account(self, account: Account, token: str, refresh: str) -> None:
         """Conecta una cuenta en su rol y reemplaza a la que lo tuviera."""
-        encrypted_token = encrypt_token(token)
-        encrypted_refresh = encrypt_token(refresh)
+        sealed_token = _seal(account.user_id, "token", token)
+        sealed_refresh = _seal(account.user_id, "refresh", refresh)
 
         async def _save(conn: asyncpg.Connection) -> None:
             # Dos conexiones a la vez no deben pisarse; leer sigue permitido.
@@ -67,13 +79,39 @@ class TokenRepository(BaseRepository):
                 """,
                 account.user_id,
                 account.username,
-                encrypted_token,
-                encrypted_refresh,
+                sealed_token,
+                sealed_refresh,
                 account.role,
                 sorted(account.scopes),
             )
 
         await self._with_transaction(_save, "guardar cuenta")
+
+    async def convert_legacy_tokens(self) -> None:
+        """Pasa a la clave maestra lo que cifró una versión anterior de la app.
+
+        Lo que no se pueda abrir queda igual: la cuenta aparece con la sesión vencida.
+        """
+        rows = await self._fetch(
+            "SELECT user_id, token, refresh FROM tokens",
+            context_label="tokens por convertir",
+        )
+        for row in rows:
+            if is_sealed(row["token"]) and is_sealed(row["refresh"]):
+                continue
+            try:
+                token = decrypt_legacy(row["token"])
+                refresh = decrypt_legacy(row["refresh"])
+            except InvalidToken:
+                LOGGER.warning("No se pudo convertir la sesión de una cuenta.")
+                continue
+            await self._execute(
+                "UPDATE tokens SET token = $2, refresh = $3 WHERE user_id = $1",
+                row["user_id"],
+                _seal(row["user_id"], "token", token),
+                _seal(row["user_id"], "refresh", refresh),
+                context_label="convertir tokens",
+            )
 
     async def update_tokens(
         self, user_id: str, token: str, refresh: str, scopes: Collection[str]
@@ -85,8 +123,8 @@ class TokenRepository(BaseRepository):
             WHERE user_id = $1 AND role IS NOT NULL
             """,
             user_id,
-            encrypt_token(token),
-            encrypt_token(refresh),
+            _seal(user_id, "token", token),
+            _seal(user_id, "refresh", refresh),
             sorted(scopes),
             context_label="guardar tokens renovados",
         )
@@ -119,12 +157,12 @@ class TokenRepository(BaseRepository):
         if row is None:
             return None
         try:
-            token = decrypt_token(row["token"])
-            refresh = decrypt_token(row["refresh"])
-        except InvalidToken:
+            token = _unseal(row["user_id"], "token", row["token"])
+            refresh = _unseal(row["user_id"], "refresh", row["refresh"])
+        except SealError:
             LOGGER.error(
-                "Los tokens de %s no se pueden descifrar: cambió ENCRYPTION_KEY o "
-                "TWITCH_CLIENT_SECRET. Hay que conectar la cuenta de nuevo.",
+                "Los tokens de %s no se pueden abrir con la clave maestra de este "
+                "servidor. Hay que conectar la cuenta de nuevo.",
                 row["username"],
             )
             raise SessionExpiredError(role) from None
