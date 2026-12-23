@@ -328,9 +328,9 @@ class TwitchIRCClient:
             ) or usuario
             nickname = user_data.get("nickname") if user_data else None
             role = cache.get_display_role(
-                user_id, self.bot.owner_id or "", self.bot.bot_id
+                user_id, self.bot.owner_id or "", self.bot.separate_bot_id
             )
-            is_bot = (user_id == self.bot.bot_id) or (
+            is_bot = (user_id == self.bot.separate_bot_id) or (
                 cache.is_user_bot(user_id) if user_id else False
             )
             if user_id:
@@ -356,7 +356,7 @@ class TwitchIRCClient:
                 user_id = detail.get("user_id")
                 display_name = detail.get("display_name") or usuario
                 nickname = detail.get("nickname")
-                is_bot = (user_id == self.bot.bot_id) or bool(
+                is_bot = (user_id == self.bot.separate_bot_id) or bool(
                     detail.get("is_bot", False)
                 )
                 is_mod = bool(detail.get("is_moderator", False))
@@ -366,7 +366,7 @@ class TwitchIRCClient:
                 role = _format_detail_role(
                     user_id=user_id,
                     broadcaster_id=channel_id,
-                    bot_id=self.bot.bot_id,
+                    bot_id=self.bot.separate_bot_id,
                     is_bot=is_bot,
                     followed_at=detail.get("followed_at"),
                     unfollowed_at=detail.get("unfollowed_at"),

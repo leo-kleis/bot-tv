@@ -15,6 +15,8 @@
 
 4. **Cuentas de Twitch y ciclo de vida del bot**:
    - Las cuentas (bot y streamer) y sus tokens viven solo en la base de datos, cifrados, y se conectan desde Configuración. Queda prohibido volver a leerlas de `.env` o pedirlas por consola.
+   - La app funciona completa con la cuenta del streamer; la del bot es opcional (`Bot.separate_bot_id`). Los eventos de Twitch se piden con `channel_subscriptions` por una conexión de cada cuenta, no por conductos de la aplicación.
+   - Un permiso nuevo se agrega a `src/bot_tv/auth/scopes.py` solo junto con la función que lo usa.
    - El servidor web abre siempre. El bot lo controla `BotRuntime` (`src/bot_tv/runtime.py`): un endpoint que lo necesite usa `get_bot(request)` o `get_agent(request)`, que responden 503 si no está en marcha.
    - Ningún token, código o secreto puede llegar al navegador ni a los registros.
 

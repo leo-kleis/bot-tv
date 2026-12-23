@@ -61,30 +61,6 @@ class RichColorFormatter(logging.Formatter):
         return redact_secrets(formatted)
 
 
-class ConduitWarningFilter(logging.Filter):
-    """Silencia el warning de 'conduit_id' en twitchio.client."""
-
-    def filter(self, record: logging.LogRecord) -> bool:
-        return not (
-            record.name == "twitchio.client"
-            and record.levelno == logging.WARNING
-            and 'No "conduit_id" was passed' in record.getMessage()
-        )
-
-
-class EventSubReconnectFilter(logging.Filter):
-    """Simplifica el warning de reconexión de conduits a un mensaje legible."""
-
-    def filter(self, record: logging.LogRecord) -> bool:
-        if (
-            record.name == "twitchio.eventsub.websockets"
-            and "needs to close unexpectedly" in str(record.msg)
-        ):
-            record.msg = "Reconectando canal de EventSub/Chat automáticamente."
-            record.args = ()
-        return True
-
-
 def setup_logging(level: int = logging.INFO) -> None:
     """Configura el logging con colores personalizados usando Rich."""
     # Configurar el logger raíz en WARNING para silenciar logs del SDK/terceros
@@ -109,16 +85,3 @@ def setup_logging(level: int = logging.INFO) -> None:
     # Silenciar explícitamente otros loggers de Google SDK
     logging.getLogger("google").setLevel(logging.WARNING)
     logging.getLogger("google.antigravity").setLevel(logging.WARNING)
-
-    # Filtros específicos para logs de twitchio
-    twitchio_client_logger = logging.getLogger("twitchio.client")
-    if not any(
-        isinstance(f, ConduitWarningFilter) for f in twitchio_client_logger.filters
-    ):
-        twitchio_client_logger.addFilter(ConduitWarningFilter())
-
-    twitchio_ws_logger = logging.getLogger("twitchio.eventsub.websockets")
-    if not any(
-        isinstance(f, EventSubReconnectFilter) for f in twitchio_ws_logger.filters
-    ):
-        twitchio_ws_logger.addFilter(EventSubReconnectFilter())

@@ -20,7 +20,7 @@ Aplicación Web interactiva (PWA) y Bot de Twitch con integración de Inteligenc
 ## Características (`v1.0.0-beta.2`)
 
 - **Dashboard Web & PWA Unificado**: Panel de administración visual en tiempo real adaptable a escritorio, tablet y móvil con soporte PWA. Incluye vistas de Chat, Stream, Comunidad, Analíticas enfocadas por sesión, Agente conversacional y Configuración, cada una con su dirección.
-- **Cuentas de Twitch desde la app**: El bot y el streamer se conectan en Configuración con el inicio de sesión de Twitch. El servidor abre aunque falten, y el bot se inicia, reintenta y detiene sin afectar a la web.
+- **Cuentas de Twitch desde la app**: Basta con la del streamer, que se conecta en Configuración con el inicio de sesión de Twitch; la del bot es opcional. El servidor abre aunque falten, y el bot se inicia, reintenta y detiene sin afectar a la web.
 - **Frontend en React**: TypeScript estricto, Tailwind y las piezas de `kleis-design-system`, empaquetado con Vite. Cada vista viene en su propio archivo y se descarga después de abrir la app, y hay HMR en desarrollo (`pnpm dev`).
 - **Integración Twitch IRC y EventSub**: Conexión nativa con TwitchIO para responder comandos, moderar el chat, crear clips y capturar eventos del canal.
 - **Analíticas de Stream en Tiempo Real**: Seguimiento de sesiones de directo, evolución de espectadores (`viewer_snapshots`), actividad de chat por intervalo, ranking de chatters por sesión, crecimiento diario de seguidores y desglose consolidado de eventos (`stream_events`).
@@ -78,16 +78,16 @@ pnpm run prisma:deploy
 La primera vez, la app abre en **Configuración** porque no hay cuentas conectadas.
 
 1. Inicia la app con `uv run bot-tv` y ábrela en el mismo equipo (`localhost:8080`, con `https://` si tienes certificados en `certs/`).
-2. En **Configuración**, copia la **dirección de retorno** y regístrala en la [consola de Twitch](https://dev.twitch.tv/console/apps), en _OAuth Redirect URLs_ de tu aplicación. Tiene que ser idéntica. Twitch exige HTTPS en las direcciones que no son `localhost`, y admite registrar varias: agrega la de cada dirección desde la que quieras conectar cuentas.
-3. Presiona **Conectar** en **Bot** y entra a Twitch con la cuenta del bot.
-4. Presiona **Conectar** en **Streamer** y entra con la cuenta de tu canal.
+2. En **Configuración**, abre **Ayuda**, copia la **dirección de retorno** y regístrala en la [consola de Twitch](https://dev.twitch.tv/console/apps), en _OAuth Redirect URLs_ de tu aplicación. Tiene que ser idéntica. Twitch exige HTTPS en las direcciones que no son `localhost`, y admite registrar varias: agrega la de cada dirección desde la que quieras conectar cuentas.
+3. Presiona **Conectar** en **Streamer** y entra a Twitch con la cuenta de tu canal.
+4. Si quieres que las respuestas y la moderación salgan con otro nombre, presiona **Conectar** en **Bot** y entra con esa cuenta. Tiene que ser moderadora de tu canal.
 
-Con las dos cuentas el bot se inicia solo. Los tokens quedan cifrados en la base de datos y se renuevan sin intervención; si Twitch cierra una sesión, Configuración lo dice y permite conectarla otra vez.
+Con la cuenta del streamer la app ya funciona completa. Los tokens quedan cifrados en la base de datos y se renuevan sin intervención; si Twitch cierra una sesión, Configuración lo dice y permite conectarla otra vez.
 
 #### Si vienes de una versión con `bot-setup`
 
 - Aplica las migraciones (`pnpm run prisma:deploy`) antes de iniciar.
-- Conecta las dos cuentas una vez, como arriba: las filas anteriores no dicen cuál era el bot y se ignoran.
+- Conecta tus cuentas una vez, como arriba: las filas anteriores no dicen cuál era el bot y se ignoran.
 - Quita `BOT_ID`, `OWNER_ID` e `IRC_TOKEN` de tu `.env`: ya no se leen.
 
 ---

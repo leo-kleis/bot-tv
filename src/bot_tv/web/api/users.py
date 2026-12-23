@@ -22,6 +22,7 @@ from bot_tv.web.api.helpers import (
     _parse_body,
     _parse_int_param,
     get_bot,
+    get_runtime,
 )
 
 LOGGER = logging.getLogger(__name__)
@@ -31,6 +32,8 @@ MAX_USER_MESSAGES_LIMIT = 100
 DEFAULT_USERS_PAGE_LIMIT = 50
 DEFAULT_USER_MESSAGES_LIMIT = 50
 ALLOWED_AVATAR_HOST = "static-cdn.jtvnw.net"
+# El navegador recuerda un día dónde está cada foto, en vez de preguntar cada vez.
+AVATAR_CACHE = "private, max-age=86400"
 
 
 async def endpoint_sync_followers(request: Request) -> Response:
@@ -279,8 +282,10 @@ async def endpoint_get_avatar(request: Request) -> Response:
     if not user_id:
         return _err("user_id requerido", 400)
 
-    bot = get_bot(request)
-    url = await bot.user_repo.get_profile_image_url(user_id, cache=bot.ready_user_cache)
+    # Sin el bot también: Configuración muestra las cuentas antes de que arranque.
+    runtime = get_runtime(request)
+    cache = runtime.bot.ready_user_cache if runtime.bot else None
+    url = await runtime.user_repo.get_profile_image_url(user_id, cache=cache)
     if not url:
         return _err("Avatar no encontrado", 404)
 
@@ -312,7 +317,9 @@ async def endpoint_get_avatar(request: Request) -> Response:
         )
         return _err("URL de avatar inválida", 400)
 
-    return RedirectResponse(url=clean_url, status_code=302)
+    return RedirectResponse(
+        url=clean_url, status_code=302, headers={"Cache-Control": AVATAR_CACHE}
+    )
 
 
 async def endpoint_get_user_detail(request: Request) -> Response:

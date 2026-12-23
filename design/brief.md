@@ -55,16 +55,30 @@ La tarea y el contenido de cada pestaña (Chat, Stream, Comunidad, Analíticas, 
 
 Construida el 2026-12-23 en `frontend/src/features/settings/`.
 
-- Tarea: conectar con Twitch la cuenta del bot y la del streamer, y saber si el bot está funcionando
+- Tarea: conectar con Twitch la cuenta del streamer, o también la de un bot, y saber si la app está escuchando el canal
 - Cómo se llega: botón de engranaje en la cabecera, en todas las vistas, y dirección propia (`/configuracion`). Las cinco pestañas no cambian. Un punto ámbar avisa cuando el bot está detenido o con error
 - Plantilla: `settings` del plugin, con el aspecto de bot-tv; el orden de la primera vez viene de `onboarding`
 - Secciones, en este orden:
-  1. **Cuentas de Twitch:** una fila por cuenta (Bot, Streamer) con avatar, nombre y estado. El nombre lo entrega Twitch al conectar; nadie lo escribe. Estados: Conectada, Sin conectar, Faltan permisos o Sesión vencida
-  2. **Estado del bot:** En marcha, Iniciando, Detenido o Con error, con el motivo cuando no está en marcha
-  3. **Aplicación de Twitch:** la dirección de retorno que se registra en la consola de Twitch. Si el servidor no tiene las credenciales de la aplicación, lo dice sobre las cuentas. El secreto y los tokens nunca se muestran
-- Acciones: conectar una cuenta, volver a conectarla, desconectarla (pide confirmación), iniciar el bot, reintentar, copiar la dirección de retorno
+  1. **Cuentas de Twitch:** una fila por cuenta (Streamer y después Bot) con avatar, nombre y estado. El nombre lo entrega Twitch al conectar; nadie lo escribe. Estados: Conectada, Sin conectar, Faltan permisos o Sesión vencida
+  2. **Aviso**, solo si la app no está escuchando el canal: el motivo y "Reintentar". Con todo en orden basta con "Conectada"
+- **Ayuda**, en la barra de la vista: ventana con los tres pasos para conectar, la dirección de retorno que se registra en la consola de Twitch y qué hacer si Twitch la rechaza. Si el servidor no tiene las credenciales de la aplicación, lo dice sobre las cuentas. El secreto y los tokens nunca se muestran
+- Acciones: conectar una cuenta, volver a conectarla, desconectarla (pide confirmación), iniciar, reintentar, abrir la ayuda, copiar la dirección de retorno
 - Primera vez: sin cuentas conectadas, la app abre aquí. Las demás pestañas explican qué falta y llevan a Configuración
 - Al volver de Twitch: la fila muestra el resultado. Si se canceló, venció o falló, dice qué pasó y ofrece intentarlo de nuevo
+- Totales: ninguno
+
+### Entrada
+
+Diseño elegido el 2026-12-23. Todavía no está construida.
+
+- Tarea: entrar a la app con la cuenta propia
+- Plantilla: `auth` del plugin, con el aspecto de bot-tv. Se aparta de su diseño base: dos zonas en vez de una tarjeta al centro
+- Distribución: a la izquierda, la marca, los nombres de las cinco vistas, "Ayuda" y "Privacidad"; a la derecha, el formulario, sin caja. En el teléfono la izquierda queda como una barra con la marca; con el teléfono acostado, como una columna angosta
+- Entrar, en este orden: "Entrar con Twitch" (principal), "Usar llave de acceso" y "Entrar con contraseña", que muestra los campos "Correo o usuario de Twitch" y "Contraseña" en la misma pantalla
+- La contraseña es la de bot-tv y la pantalla lo dice: "La de bot-tv, no la de Twitch."
+- Otras pantallas: crear cuenta (con invitación), confirmar correo, vincular canal, recuperar contraseña, correo enviado y contraseña nueva
+- Avisos: datos incorrectos, junto al formulario y sin decir cuál falló; demasiados intentos, con la hora desde la que se puede volver a probar; sesión vencida, con la vista a la que se vuelve
+- Acciones: entrar con Twitch, con llave o con contraseña, mostrar la contraseña, recuperarla, crear la cuenta, enviar otro correo, vincular Twitch, agregar una llave, dejarlo para más tarde, abrir la ayuda y la privacidad
 - Totales: ninguno
 
 ## Criterios de aceptación
@@ -74,7 +88,7 @@ Construida el 2026-12-23 en `frontend/src/features/settings/`.
 - CA-3: En Chat, se puede responder, borrar un mensaje y abrir el perfil de un usuario sin salir de la vista
 - CA-4: A 320 px de ancho ninguna vista corta texto ni se desplaza hacia los lados
 - CA-5: Paneles, menús y ventanas se cierran con Escape y con el botón atrás, y el foco vuelve a donde estaba
-- CA-6: En Configuración sin cuentas conectadas, Bot y Streamer aparecen "Sin conectar", cada una con su botón "Conectar"
+- CA-6: En Configuración sin cuentas conectadas, Streamer y Bot aparecen "Sin conectar", con el mismo botón "Conectar"
 - CA-7: En Configuración, una cuenta conectada muestra su nombre y "Conectada"; un intento cancelado o fallido dice qué pasó y permite repetirlo
 - CA-8: Configuración nunca muestra un token ni el secreto, y desconectar pide confirmación con el nombre de la cuenta
 
@@ -89,6 +103,14 @@ Construida el 2026-12-23 en `frontend/src/features/settings/`.
 ## Cambios
 
 La entrada más reciente va primero (`GOV-005`).
+
+### 2026-12-23 · Entrada
+
+Pedido por: leo-kleis.
+
+| Qué cambió | Reglas | Por qué |
+|---|---|---|
+| Se define la pantalla de entrada, con dos zonas y Twitch como acción principal | `GOV-004`, `PAT-001`, `PAT-034` | Elegida entre dos diseños |
 
 ### 2026-12-23 · Movimiento de paneles y pestañas
 
@@ -108,6 +130,10 @@ Pedido por: leo-kleis.
 | Qué cambió | Reglas | Por qué |
 |---|---|---|
 | Vista Configuración, con las cuentas de Twitch, el estado del bot y la dirección de retorno | `GOV-004`, `LAY-020` | Pedido: conectar las cuentas desde la app y no con un script |
+| El estado del bot deja de ser una sección: queda un aviso que aparece solo si algo falla | `LAY-020`, `CNT-026` | Pedido: con la cuenta "Conectada" ya se sabe |
+| "Aplicación de Twitch" deja de ser una sección y pasa a la ventana de Ayuda | `LAY-020` | Pedido: solo importa la primera vez, o cuando algo falla |
+| La cuenta Bot es opcional: con el streamer conectado, su botón deja de destacarse | `PAT-001` | Pedido: la app debe funcionar con una sola cuenta |
+| El streamer va primero, y las dos cuentas tienen el mismo botón mientras les falte algo | Desviación de `PAT-001` | Pedido: destacar solo el del bot lo hacía parecer más importante |
 | Engranaje en la cabecera | `PAT-001` | Una sexta pestaña no cabe en el teléfono, y esta vista se usa al empezar o cuando algo falla |
 | Las vistas que necesitan el bot dicen por qué no está y llevan a Configuración | `PAT-004`, `CNT-008` | Antes la app no abría sin cuentas |
 | "Bot" en el panel de conexiones, y sin "LIVE" ni usuarios cuando el bot está detenido | `CNT-008` | Quedaban datos viejos a la vista |

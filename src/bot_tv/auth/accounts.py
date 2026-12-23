@@ -10,15 +10,15 @@ from bot_tv.auth.scopes import BOT_SCOPES, BROADCASTER_SCOPES
 
 
 class AccountRole(StrEnum):
-    """Para qué se usa una cuenta. Hay a lo más una por rol."""
+    """Para qué se usa una cuenta. Hay a lo más una por rol, y se muestran así."""
 
-    BOT = "bot"
     BROADCASTER = "broadcaster"
+    BOT = "bot"
 
 
 ROLE_LABELS: dict[AccountRole, str] = {
-    AccountRole.BOT: "Bot",
     AccountRole.BROADCASTER: "Streamer",
+    AccountRole.BOT: "Bot",
 }
 
 REQUIRED_SCOPES: dict[AccountRole, frozenset[str]] = {

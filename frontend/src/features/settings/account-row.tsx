@@ -29,8 +29,8 @@ import { notify } from '@/live';
 import { ROLE_LABELS } from './login-result';
 
 const PURPOSE: Record<AccountRole, string> = {
-  bot: 'Lee el chat, responde y modera.',
-  broadcaster: 'Es tu canal: directo, seguidores, puntos y suscripciones.',
+  broadcaster: 'Tu canal: chat, directo, seguidores y moderación.',
+  bot: 'Opcional. Responde y modera con su propio nombre.',
 };
 
 interface AccountStatus {
@@ -129,15 +129,15 @@ function DisconnectButton({ account, blocked, onDisconnected }: DisconnectButton
 
 interface AccountRowProps {
   account: TwitchAccount;
-  /** Es el próximo paso: su botón es la acción principal de la pantalla. */
-  isNext: boolean;
+  /** La app ya funciona sin ella: su botón no se destaca. */
+  isOptional: boolean;
   /** El servidor no deja cambiar las cuentas; la razón está escrita sobre la lista. */
   blocked: boolean;
   /** Qué pasó en el último intento, si no se conectó. */
   failure: string | null;
 }
 
-export function AccountRow({ account, isNext, blocked, failure }: AccountRowProps) {
+export function AccountRow({ account, isOptional, blocked, failure }: AccountRowProps) {
   const { role, user_id: userId, username } = account;
   const { icon: StatusIcon, label, tone, advice } = accountStatus(account);
   const { start, isLeaving } = useConnect(role);
@@ -197,7 +197,8 @@ export function AccountRow({ account, isNext, blocked, failure }: AccountRowProp
           )}
           <Button
             ref={connectRef}
-            variant={isNext ? 'default' : 'secondary'}
+            // Destacado mientras haya algo que hacer, igual en las dos cuentas.
+            variant={advice || (!isConnected && !isOptional) ? 'default' : 'secondary'}
             aria-label={`${connectLabel} ${roleLabel}`}
             blocked={blocked || isLeaving}
             className="min-h-9 px-3.5 text-body-sm phone:min-h-11"

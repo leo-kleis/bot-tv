@@ -21,11 +21,12 @@ from bot_tv.auth.twitch_login import (
     LoginAttempt,
     LoginError,
     LoginResult,
+    LoginTokens,
     finish_login,
     revoke,
 )
 from bot_tv.events import BotState
-from bot_tv.runtime import APP_CREDENTIALS_MISSING_MSG
+from bot_tv.runtime import APP_CREDENTIALS_MISSING_MSG, BotRuntime
 from bot_tv.utils.env import CLIENT_ID, CLIENT_SECRET, IS_PRODUCTION, WEB_ACCESS_TOKEN
 from bot_tv.web.api.helpers import _err, _ok, get_runtime
 
@@ -130,6 +131,15 @@ def _back_to_settings(
     return response
 
 
+async def _save_profile(runtime: BotRuntime, issued: LoginTokens) -> None:
+    """Guarda nombre y foto, para mostrarlos aunque el bot no haya arrancado."""
+    account = issued.account
+    users = runtime.user_repo
+    await users.upsert_user(account.user_id, account.username, issued.display_name)
+    if issued.profile_image_url:
+        await users.set_profile_image_url(account.user_id, issued.profile_image_url)
+
+
 async def endpoint_twitch_callback(request: Request) -> Response:
     """Retorno desde Twitch: conecta la cuenta y vuelve a Configuración."""
     runtime = get_runtime(request)
@@ -156,6 +166,7 @@ async def endpoint_twitch_callback(request: Request) -> Response:
     except LoginError as e:
         return _back_to_settings(role, e.result)
 
+    await _save_profile(runtime, issued)
     LOGGER.info("Cuenta %s conectada: %s", ROLE_LABELS[role], issued.account.username)
     runtime.expired_roles.discard(role)
     return _back_to_settings(

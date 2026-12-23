@@ -69,7 +69,8 @@ async def endpoint_get_chat_accounts(request: Request) -> Response:
                 "username": account.username,
                 "type": account.role,
             }
-            for account in (bot.broadcaster, bot.account)
+            for account in (bot.broadcaster, bot.bot_account)
+            if account is not None
         ]
     )
 

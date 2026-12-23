@@ -64,10 +64,10 @@ Para proteger el Dashboard Web frente a accesos no autorizados en entornos de re
 
 ### Cuentas de Twitch
 
-Las cuentas del bot y del streamer se conectan en **Configuración** y quedan cifradas en la base de datos, así que un servidor nuevo que use la misma base (y la misma `ENCRYPTION_KEY` o `TWITCH_CLIENT_SECRET`) ya las tiene.
+Las cuentas del streamer y del bot, que es opcional, se conectan en **Configuración** y quedan cifradas en la base de datos, así que un servidor nuevo que use la misma base (y la misma `ENCRYPTION_KEY` o `TWITCH_CLIENT_SECRET`) ya las tiene.
 
 - En `production`, conectar y desconectar cuentas exige tener `WEB_ACCESS_TOKEN` definido. Sin esa clave, la app lo explica y no lo permite.
-- Registra en la [consola de Twitch](https://dev.twitch.tv/console/apps) la dirección de retorno que muestra Configuración para tu dominio, por ejemplo `https://bot-tv.tu-tailnet.ts.net/api/auth/twitch/callback`. Si el proxy no envía `X-Forwarded-Proto`, la app mostrará `http://` y Twitch la rechazará.
+- Registra en la [consola de Twitch](https://dev.twitch.tv/console/apps) la dirección de retorno que muestra **Ayuda**, en Configuración, para tu dominio, por ejemplo `https://bot-tv.tu-tailnet.ts.net/api/auth/twitch/callback`. Si el proxy no envía `X-Forwarded-Proto`, la app mostrará `http://` y Twitch la rechazará.
 - El intento de inicio de sesión dura 10 minutos y sobrevive a un reinicio del servidor: puede apagarse por inactividad mientras estás en Twitch.
 
 ### Redes de Confianza y Proxies (`FORWARDED_ALLOW_IPS`)

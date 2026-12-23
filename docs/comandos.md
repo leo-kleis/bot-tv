@@ -159,6 +159,21 @@ mise exec -- uv run <comando>
   lefthook uninstall
   ```
 
+## Gitleaks (Claves en el repositorio)
+
+El repositorio es público. Lefthook lo ejecuta antes de cada commit y rechaza el que traiga una clave. La versión está fija en `.mise.toml`.
+
+- Instala la versión del proyecto:
+  ```bash
+  mise install
+  ```
+- Revisa el historial completo, sin mostrar las claves que encuentre:
+  ```bash
+  mise x -- gitleaks git --redact --verbose .
+  ```
+
+Si marca un valor de ejemplo que no es una clave, agrega `gitleaks:allow` en un comentario de esa línea. Si es una clave real, cámbiala en el servicio que la entregó: borrarla del código no basta.
+
 ## Release-it (Gestión de Versiones)
 
 - Incrementa la versión parche, crea el commit, tag de Git y sube los cambios:

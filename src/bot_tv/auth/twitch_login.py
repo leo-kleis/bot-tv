@@ -32,6 +32,7 @@ AUTHORIZE_URL = "https://id.twitch.tv/oauth2/authorize"
 EXCHANGE_URL = "https://id.twitch.tv/oauth2/token"
 VALIDATE_URL = "https://id.twitch.tv/oauth2/validate"
 REVOKE_URL = "https://id.twitch.tv/oauth2/revoke"
+USERS_URL = "https://api.twitch.tv/helix/users"
 
 ATTEMPT_LIFETIME_SECONDS = 600
 _STATE_BYTES = 32
@@ -112,6 +113,9 @@ class LoginTokens:
     account: Account
     token: str
     refresh: str
+    display_name: str
+    # Sin foto si Twitch no la entregó: no impide conectar la cuenta.
+    profile_image_url: str | None
 
 
 async def _request(
@@ -168,7 +172,29 @@ async def finish_login(attempt: LoginAttempt, code: str) -> LoginTokens:
     if account.missing_scopes:
         await revoke(token)
         raise LoginError(LoginResult.MISSING_SCOPES)
-    return LoginTokens(account, token, refresh)
+    profile = await _fetch_profile(token)
+    return LoginTokens(
+        account,
+        token,
+        refresh,
+        display_name=str(profile.get("display_name") or account.username),
+        profile_image_url=profile.get("profile_image_url") or None,
+    )
+
+
+async def _fetch_profile(token: str) -> dict[str, Any]:
+    """Nombre y foto de la cuenta que acaba de entrar; vacío si no se pudo."""
+    try:
+        answer = await _request(
+            "GET",
+            USERS_URL,
+            action="el perfil de la cuenta",
+            headers={"Authorization": f"Bearer {token}", "Client-Id": CLIENT_ID},
+        )
+    except LoginError:
+        return {}
+    users = answer.get("data")
+    return users[0] if isinstance(users, list) and users else {}
 
 
 async def revoke(token: str) -> None:

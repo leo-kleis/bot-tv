@@ -4,6 +4,11 @@
 pre-commit:
   parallel: true
   commands:
+    # ── SECRETOS ──
+    # Rechaza el commit si trae una clave. No la muestra.
+    gitleaks:
+      run: mise x -- gitleaks git --pre-commit --staged --redact --verbose --no-banner
+
     # ── PYTHON (Backend) ──
     ruff-lint:
       glob: '*.py'

@@ -12,6 +12,7 @@ import logging
 import os
 import sys
 from pathlib import Path
+from typing import Any
 
 import asyncpg
 import uvicorn
@@ -113,7 +114,22 @@ async def _serve(pool: asyncpg.Pool) -> None:
         await runtime.stop()
 
 
+def _handle_loop_error(
+    loop: asyncio.AbstractEventLoop, context: dict[str, Any]
+) -> None:
+    """Que el navegador corte una conexión de golpe no es un error de la app.
+
+    Pasa, por ejemplo, al ir a la página de Twitch: en Windows, asyncio falla al cerrar
+    un socket que el otro lado ya cerró (python/cpython#160429).
+    """
+    if isinstance(context.get("exception"), ConnectionResetError):
+        LOGGER.debug("El navegador cortó una conexión.")
+        return
+    loop.default_exception_handler(context)
+
+
 async def _run() -> None:
+    asyncio.get_running_loop().set_exception_handler(_handle_loop_error)
     LOGGER.info(
         "Iniciando bot-tv | Entorno: %s (max_ws=%d, idle=%ds)",
         APP_ENV.upper(),

@@ -12,9 +12,9 @@ from typing import TYPE_CHECKING
 import twitchio
 
 from bot_tv.agent import TalkAgent
-from bot_tv.auth import ROLE_LABELS, AccountRole, SessionExpiredError
+from bot_tv.auth import AccountRole, SessionExpiredError
 from bot_tv.bot import Bot
-from bot_tv.database import TokenRepository
+from bot_tv.database import TokenRepository, UserRepository
 from bot_tv.events import BotState, BotStatusEvent
 from bot_tv.utils.env import CLIENT_ID, CLIENT_SECRET, GEMINI_MODEL
 from bot_tv.utils.network import check_twitch_connection
@@ -35,7 +35,11 @@ _STABLE_RUN_SECONDS = 600.0
 APP_CREDENTIALS_MISSING_MSG = (
     "Faltan TWITCH_CLIENT_ID y TWITCH_CLIENT_SECRET en el servidor."
 )
-STOPPED_MSG = "El bot está detenido."
+STOPPED_MSG = "La conexión con tu canal está detenida."
+NO_ACCOUNTS_MSG = "Conecta tu cuenta de Streamer para empezar."
+ONLY_BOT_MSG = (
+    "La cuenta Bot sola no tiene un canal que mostrar. Conecta la de Streamer."
+)
 
 
 class CannotStartError(Exception):
@@ -49,6 +53,7 @@ class BotRuntime:
         self.database = database
         self.event_bus = event_bus
         self.token_repo = TokenRepository(database)
+        self.user_repo = UserRepository(database)
         self.status = BotStatusEvent(state=BotState.STOPPED, message=STOPPED_MSG)
         self.bot: Bot | None = None
         self.agent: TalkAgent | None = None
@@ -143,30 +148,25 @@ class BotRuntime:
             await asyncio.sleep(delay)
             delay = min(delay * 2, _MAX_RETRY_SECONDS)
 
-    async def _load_credentials(self) -> tuple[AccountCredentials, AccountCredentials]:
+    async def _load_credentials(
+        self,
+    ) -> tuple[AccountCredentials, AccountCredentials | None]:
+        """Cuentas del streamer y del bot. La del bot es opcional."""
         if not CLIENT_ID or not CLIENT_SECRET:
             raise CannotStartError(APP_CREDENTIALS_MISSING_MSG)
-        bot = await self.token_repo.get_credentials(AccountRole.BOT)
         broadcaster = await self.token_repo.get_credentials(AccountRole.BROADCASTER)
-        if bot is None or broadcaster is None:
-            missing = [
-                ROLE_LABELS[role]
-                for role, item in (
-                    (AccountRole.BOT, bot),
-                    (AccountRole.BROADCASTER, broadcaster),
-                )
-                if item is None
-            ]
-            raise CannotStartError(f"Falta conectar {_join_accounts(missing)}.")
-        return bot, broadcaster
+        bot = await self.token_repo.get_credentials(AccountRole.BOT)
+        if broadcaster is None:
+            raise CannotStartError(NO_ACCOUNTS_MSG if bot is None else ONLY_BOT_MSG)
+        return broadcaster, bot
 
     async def _run(self) -> None:
         """Una ejecución completa del bot: termina cuando este se cierra."""
-        bot_credentials, broadcaster_credentials = await self._load_credentials()
+        broadcaster, bot_account = await self._load_credentials()
         if not await check_twitch_connection():
             raise ConnectionError("No se pudo conectar con Twitch.")
 
-        channel_id = broadcaster_credentials.account.user_id
+        channel_id = broadcaster.account.user_id
         if self._channel_id not in (None, channel_id):
             # Otro canal: el historial en memoria era del anterior.
             self.event_bus.clear_history()
@@ -174,11 +174,11 @@ class BotRuntime:
 
         async with Bot(
             database=self.database,
-            account=bot_credentials.account,
-            broadcaster=broadcaster_credentials.account,
+            broadcaster=broadcaster.account,
+            bot_account=bot_account.account if bot_account else None,
             event_bus=self.event_bus,
         ) as bot:
-            await bot.load_credentials(bot_credentials, broadcaster_credentials)
+            await bot.load_credentials(*filter(None, (broadcaster, bot_account)))
             self.expired_roles.clear()
 
             agent = TalkAgent(bot, model=GEMINI_MODEL)
@@ -202,11 +202,6 @@ class BotRuntime:
         await self._set_status(BotState.RUNNING)
 
 
-def _join_accounts(labels: list[str]) -> str:
-    names = " y ".join(f"la cuenta {label}" for label in labels)
-    return names
-
-
 def _describe(error: Exception) -> str:
     """Causa de un fallo en palabras, sin datos internos."""
     if isinstance(error, ConnectionError | TimeoutError | OSError):
@@ -215,4 +210,4 @@ def _describe(error: Exception) -> str:
         if error.status in (400, 401, 403):
             return "Twitch rechazó las credenciales de la aplicación."
         return f"Twitch respondió con un error ({error.status})."
-    return "El bot se detuvo por un error inesperado."
+    return "La app dejó de escuchar tu canal por un error inesperado."

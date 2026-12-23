@@ -36,25 +36,33 @@ from bot_tv.irc import TwitchIRCClient
 from bot_tv.utils.env import CLIENT_ID, CLIENT_SECRET
 
 if TYPE_CHECKING:
+    from twitchio.eventsub import SubscriptionPayload
+
     from bot_tv.agent.client import TalkAgent
 
 LOGGER = logging.getLogger(__name__)
 
 
-class Bot(commands.AutoBot):
-    """Bot de Twitch: escucha el canal del streamer con la cuenta del bot."""
+class Bot(commands.Bot):
+    """Escucha y atiende el canal del streamer.
+
+    Usa la cuenta del bot si está conectada; si no, la del mismo streamer. Los eventos
+    llegan por una conexión propia de cada cuenta, no de la aplicación.
+    """
 
     def __init__(
         self,
         *,
         database: asyncpg.Pool,
-        account: Account,
         broadcaster: Account,
+        bot_account: Account | None,
         event_bus: EventBus,
     ) -> None:
         self.database = database
-        self.account = account
         self.broadcaster = broadcaster
+        self.bot_account = bot_account
+        # La cuenta con que la app lee, escribe y modera.
+        self.account = bot_account or broadcaster
         self.event_bus = event_bus
         self._irc_task: asyncio.Task[None] | None = None
         self._preload_task: asyncio.Task[None] | None = None
@@ -76,12 +84,15 @@ class Bot(commands.AutoBot):
         super().__init__(
             client_id=CLIENT_ID,
             client_secret=CLIENT_SECRET,
-            bot_id=account.user_id,
+            bot_id=self.account.user_id,
             owner_id=broadcaster.user_id,
             prefix="?",
-            subscriptions=channel_subscriptions(broadcaster.user_id, account.user_id),
-            force_subscribe=True,
         )
+
+    @property
+    def separate_bot_id(self) -> str | None:
+        """Cuenta del bot, solo si es distinta del streamer."""
+        return self.bot_account.user_id if self.bot_account else None
 
     @property
     def twitch_http(self) -> ManagedHTTPClient:
@@ -117,6 +128,35 @@ class Bot(commands.AutoBot):
         await self.add_component(ClipComponent(self))
         await self.add_component(StreamComponent(self))
         await self.add_component(TwitchEventsComponent(self))
+        await self.listen_to_channel()
+
+    async def listen_to_channel(self) -> None:
+        """Pide los eventos del canal. Sin el chat no hay app; lo demás puede faltar."""
+        pending = channel_subscriptions(self.broadcaster.user_id, self.account.user_id)
+        # El primero de cada cuenta abre su conexión, y los demás la comparten.
+        opened: set[str] = set()
+        rest: list[tuple[SubscriptionPayload, str]] = []
+        for payload, account_id in pending:
+            if account_id in opened:
+                rest.append((payload, account_id))
+                continue
+            opened.add(account_id)
+            await self._subscribe(payload, account_id)
+        results = await asyncio.gather(
+            *(self._subscribe(payload, account_id) for payload, account_id in rest),
+            return_exceptions=True,
+        )
+        for (payload, _), result in zip(rest, results, strict=True):
+            if isinstance(result, twitchio.HTTPException):
+                LOGGER.error(
+                    "Twitch no dejó escuchar %s (HTTP %s).", payload.type, result.status
+                )
+            elif isinstance(result, BaseException):
+                raise result
+
+    async def _subscribe(self, payload: SubscriptionPayload, account_id: str) -> None:
+        # Sin `as_bot=False`, TwitchIO pide varios eventos con la cuenta del bot.
+        await self.subscribe_websocket(payload, token_for=account_id, as_bot=False)
 
     async def load_credentials(self, *credentials: AccountCredentials) -> None:
         """Entrega a TwitchIO los tokens de las cuentas; desde ahí los renueva solo."""
@@ -169,7 +209,7 @@ class Bot(commands.AutoBot):
         ):
             self._preload_task = asyncio.create_task(self._preload_user_cache())
         LOGGER.info(
-            "Bot conectado como %s en el canal %s",
+            "Conectado como %s en el canal %s",
             self.account.username,
             self.broadcaster.username,
         )
@@ -223,6 +263,12 @@ class Bot(commands.AutoBot):
             await self.irc.close()
 
         await super().close(**options)
+
+    async def event_message(self, payload: twitchio.ChatMessage) -> None:
+        """Atiende los comandos del chat. Los del streamer también, si no hay bot."""
+        if payload.chatter.id == self.separate_bot_id or payload.source_broadcaster:
+            return
+        await self.process_commands(payload)
 
     async def event_command_error(self, payload: commands.CommandErrorPayload) -> None:
         """Maneja los errores globalmente (evitando el log doble de TwitchIO)."""

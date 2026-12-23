@@ -167,7 +167,7 @@ class ChatComponent(commands.Component):
         cache = self.bot.ready_user_cache
         msg_id = getattr(payload, "id", None)
 
-        es_bot = (user_id == self.bot.bot_id) or (
+        es_bot = (user_id == self.bot.separate_bot_id) or (
             cache.is_user_bot(user_id) if cache is not None else False
         )
         nickname = cache.get_user_nickname(user_id) if cache is not None else None
@@ -180,7 +180,7 @@ class ChatComponent(commands.Component):
 
         if cache is not None:
             role = cache.get_display_role(
-                user_id, payload.broadcaster.id, self.bot.bot_id
+                user_id, payload.broadcaster.id, self.bot.separate_bot_id
             )
         elif user_id == payload.broadcaster.id:
             role = "Broadcaster"
@@ -232,16 +232,30 @@ class ChatComponent(commands.Component):
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)
 
+    async def _reply(self, ctx: commands.Context, text: str) -> None:
+        """Responde a quien usó el comando.
+
+        El bot responde a nombre de la aplicación, que es lo que muestra su insignia. El
+        streamer no puede llevarla, así que responde con su propia cuenta.
+        """
+        account_id = self.bot.account.user_id
+        await ctx.channel.send_message(
+            text,
+            sender=account_id,
+            token_for=None if self.bot.separate_bot_id else account_id,
+            reply_to_message_id=ctx.message.id if ctx.message else None,
+        )
+
     @commands.command()
     async def hola(self, ctx: commands.Context) -> None:
         """Saluda al usuario que invoca el comando.  ?hola"""
-        await ctx.reply(f"¡Hola {ctx.chatter}!")
+        await self._reply(ctx, f"¡Hola {ctx.chatter}!")
 
     @commands.command()
     async def eleccion(self, ctx: commands.Context, *opciones: str) -> None:
         """Elige aleatoriamente entre las opciones dadas.  ?eleccion <a> <b> ..."""
-        await ctx.reply(
-            f"Elegí: {random.choice(opciones)}" if opciones else "Dame opciones!"
+        await self._reply(
+            ctx, f"Elegí: {random.choice(opciones)}" if opciones else "Dame opciones!"
         )
 
     async def component_command_error(

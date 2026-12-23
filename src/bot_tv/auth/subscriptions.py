@@ -6,34 +6,39 @@ from twitchio import eventsub
 
 
 def channel_subscriptions(
-    user_id: str, bot_id: str
-) -> list[eventsub.SubscriptionPayload]:
-    """Eventos de Twitch que la app escucha en el canal."""
+    channel_id: str, reader_id: str
+) -> list[tuple[eventsub.SubscriptionPayload, str]]:
+    """Eventos que la app escucha en el canal, cada uno con la cuenta que los pide.
+
+    `reader_id` es quien lee el chat: el bot si está conectado, o el mismo streamer.
+    """
+    channel = {"broadcaster_user_id": channel_id}
+    reader = {**channel, "user_id": reader_id}
+    chat: list[eventsub.SubscriptionPayload] = [
+        eventsub.ChatMessageSubscription(**reader),
+        eventsub.ChatClearSubscription(**reader),
+        eventsub.ChatClearUserMessagesSubscription(**reader),
+        eventsub.ChatMessageDeleteSubscription(**reader),
+    ]
+    events: list[eventsub.SubscriptionPayload] = [
+        eventsub.StreamOnlineSubscription(**channel),
+        eventsub.StreamOfflineSubscription(**channel),
+        eventsub.ChannelUpdateSubscription(**channel),
+        eventsub.ChannelRaidSubscription(to_broadcaster_user_id=channel_id),
+        eventsub.ChannelSubscribeSubscription(**channel),
+        eventsub.ChannelSubscribeMessageSubscription(**channel),
+        eventsub.ChannelSubscriptionGiftSubscription(**channel),
+        eventsub.ChannelCheerSubscription(**channel),
+        eventsub.ChannelPointsRedeemAddSubscription(**channel),
+        eventsub.ChannelPredictionBeginSubscription(**channel),
+        eventsub.ChannelPredictionProgressSubscription(**channel),
+        eventsub.ChannelPredictionLockSubscription(**channel),
+        eventsub.ChannelPredictionEndSubscription(**channel),
+        eventsub.ChannelBanSubscription(**channel),
+        eventsub.ChannelUnbanSubscription(**channel),
+        eventsub.ChannelFollowSubscription(**channel, moderator_user_id=channel_id),
+    ]
     return [
-        eventsub.ChatMessageSubscription(broadcaster_user_id=user_id, user_id=bot_id),
-        eventsub.StreamOnlineSubscription(broadcaster_user_id=user_id),
-        eventsub.StreamOfflineSubscription(broadcaster_user_id=user_id),
-        eventsub.ChannelUpdateSubscription(broadcaster_user_id=user_id),
-        eventsub.ChannelRaidSubscription(to_broadcaster_user_id=user_id),
-        eventsub.ChannelSubscribeSubscription(broadcaster_user_id=user_id),
-        eventsub.ChannelSubscribeMessageSubscription(broadcaster_user_id=user_id),
-        eventsub.ChannelSubscriptionGiftSubscription(broadcaster_user_id=user_id),
-        eventsub.ChannelCheerSubscription(broadcaster_user_id=user_id),
-        eventsub.ChannelPointsRedeemAddSubscription(broadcaster_user_id=user_id),
-        eventsub.ChannelPredictionBeginSubscription(broadcaster_user_id=user_id),
-        eventsub.ChannelPredictionProgressSubscription(broadcaster_user_id=user_id),
-        eventsub.ChannelPredictionLockSubscription(broadcaster_user_id=user_id),
-        eventsub.ChannelPredictionEndSubscription(broadcaster_user_id=user_id),
-        eventsub.ChannelBanSubscription(broadcaster_user_id=user_id),
-        eventsub.ChannelUnbanSubscription(broadcaster_user_id=user_id),
-        eventsub.ChatClearSubscription(broadcaster_user_id=user_id, user_id=bot_id),
-        eventsub.ChatClearUserMessagesSubscription(
-            broadcaster_user_id=user_id, user_id=bot_id
-        ),
-        eventsub.ChatMessageDeleteSubscription(
-            broadcaster_user_id=user_id, user_id=bot_id
-        ),
-        eventsub.ChannelFollowSubscription(
-            broadcaster_user_id=user_id, moderator_user_id=bot_id
-        ),
+        *((payload, reader_id) for payload in chat),
+        *((payload, channel_id) for payload in events),
     ]
