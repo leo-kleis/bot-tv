@@ -15,7 +15,7 @@ export function addExitEntry(): void {
   if (window.history.state !== null) return;
   // "/" solo redirige a la primera vista: la redirección reemplazaría la entrada de salida.
   const { pathname, search } = window.location;
-  const url = pathname === '/' ? PATHS.chat : pathname + search;
-  window.history.replaceState({ usr: EXIT_STATE, key: 'exit', idx: 0 }, '', url);
-  window.history.pushState({ usr: null, key: 'start', idx: 1 }, '', url);
+  const path = pathname === '/' ? PATHS.chat : pathname;
+  window.history.replaceState({ usr: EXIT_STATE, key: 'exit', idx: 0 }, '', path);
+  window.history.pushState({ usr: null, key: 'start', idx: 1 }, '', path + search);
 }

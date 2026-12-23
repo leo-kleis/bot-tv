@@ -111,7 +111,7 @@ class BotRuntime:
                 return
             except SessionExpiredError as e:
                 self.expired_roles.add(e.role)
-                LOGGER.error("%s Hay que conectarla de nuevo en Configuración.", e)
+                LOGGER.error("%s Hay que conectarla de nuevo.", e)
                 await self._set_status(BotState.FAILED, f"{e} Conéctala de nuevo.")
                 return
             except Exception as e:
@@ -141,9 +141,7 @@ class BotRuntime:
                 )
                 if item is None
             ]
-            raise CannotStartError(
-                f"Falta conectar {_join_accounts(missing)} en Configuración."
-            )
+            raise CannotStartError(f"Falta conectar {_join_accounts(missing)}.")
         return bot, broadcaster
 
     async def _run(self) -> None:

@@ -23,7 +23,7 @@ WORKDIR /app
 
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
 
-COPY pyproject.toml uv.lock README.md ./
+COPY pyproject.toml uv.lock README.md LICENSE ./
 COPY src/ ./src/
 # Copiar el bundle optimizado generado por Vite en la etapa 1
 COPY --from=frontend-builder /build/src/bot_tv/web/dist ./src/bot_tv/web/dist

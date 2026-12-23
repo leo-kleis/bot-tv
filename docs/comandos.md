@@ -12,10 +12,7 @@
   ```bash
   APP_ENV=production uv run bot-tv
   ```
-- Ejecuta el asistente interactivo de configuración inicial de tokens OAuth (Device Code Flow) y los persiste cifrados en PostgreSQL (Prisma Console):
-  ```bash
-  uv run bot-setup
-  ```
+- Las cuentas de Twitch no se configuran por comando: se conectan en la app, en **Configuración**.
 
 ## Mise
 
@@ -85,7 +82,7 @@ mise exec -- uv run <comando>
 
 ## Prettier (Formatter Frontend)
 
-- Formatea archivos de frontend (`.js`, `.html`, `.css`):
+- Formatea los archivos de `frontend/` (`.ts`, `.tsx`, `.css`, `.html`, `.json`):
   ```bash
   pnpm run format
   ```
@@ -100,7 +97,7 @@ mise exec -- uv run <comando>
 
 ## Oxlint & ESLint (Linters Frontend)
 
-- Ejecuta `oxlint` y `eslint` en el directorio `static`:
+- Ejecuta `oxlint` y `eslint` en `frontend/`:
   ```bash
   pnpm run lint
   ```
@@ -115,7 +112,7 @@ mise exec -- uv run <comando>
 
 ## Vite (Bundler & Servidor de Desarrollo Frontend)
 
-- Compila y empaqueta el frontend (`Preact` + `CSS` + `Chart.js`) hacia `src/bot_tv/web/dist/` (con *code splitting* y carga diferida de analíticas):
+- Compila y empaqueta el frontend (`React` + `TypeScript` + `Tailwind`) hacia `src/bot_tv/web/dist/`; cada vista queda en su propio archivo:
   ```bash
   pnpm run build
   ```
@@ -191,9 +188,13 @@ mise exec -- uv run <comando>
   ```bash
   uv run python extra/check_twitch_id.py
   ```
-- Obtiene IDs de canales y usuarios de Twitch:
+- Crea una copia local de la base real en Docker, con datos de relleno y sin los tokens:
   ```bash
-  uv run python extra/get_twitch_ids.py
+  uv run python extra/local_db.py setup
+  ```
+- Ejecuta un comando contra la copia local, sin claves reales:
+  ```bash
+  uv run python extra/local_db.py run <comando>
   ```
 - Verifica la existencia y estructura de tablas en PostgreSQL:
   ```bash

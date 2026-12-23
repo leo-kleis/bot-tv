@@ -2,7 +2,8 @@
 [![Python](https://img.shields.io/badge/python-3.14-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
 [![TwitchIO](https://img.shields.io/badge/twitchio-v3.3.2-9146FF?style=flat-square&logo=twitch&logoColor=white)](https://twitchio.dev/)
 [![Node.js](https://img.shields.io/badge/node.js-v24.12.0-339933?style=flat-square&logo=nodedotjs&logoColor=white)](https://nodejs.org/)
-[![Vite](https://img.shields.io/badge/vite-v8.3.6-646CFF?style=flat-square&logo=vite&logoColor=white)](https://vitejs.dev/)
+[![React](https://img.shields.io/badge/react-v19.3.1-149ECA?style=flat-square&logo=react&logoColor=white)](https://react.dev/)
+[![Vite](https://img.shields.io/badge/vite-v8.4.5-646CFF?style=flat-square&logo=vite&logoColor=white)](https://vitejs.dev/)
 [![uv](https://img.shields.io/badge/uv-0.13.7-DE5D43?style=flat-square)](https://docs.astral.sh/uv/)
 [![pnpm](https://img.shields.io/badge/pnpm-v12.18.0-F69220?style=flat-square&logo=pnpm&logoColor=white)](https://pnpm.io/)
 [![Prisma](https://img.shields.io/badge/prisma-v7.9.1-2D3748?style=flat-square&logo=prisma&logoColor=white)](https://www.prisma.io/)
@@ -18,8 +19,9 @@ Aplicación Web interactiva (PWA) y Bot de Twitch con integración de Inteligenc
 
 ## Características (`v1.0.0-beta.2`)
 
-- **Dashboard Web & PWA Unificado**: Panel de administración visual en tiempo real adaptable a escritorio, tablet y móvil con soporte PWA. Incluye vistas de Chat, Stream, Comunidad, Analíticas enfocadas por sesión y Agente conversacional, con compositor de entrada unificado y control de salida en la cabecera.
-- **Frontend Optimizado con Vite**: Bundling moderno con división de código (framework, aplicación y módulo de analíticas bajo demanda), alias de módulos y soporte HMR en desarrollo (`pnpm dev`).
+- **Dashboard Web & PWA Unificado**: Panel de administración visual en tiempo real adaptable a escritorio, tablet y móvil con soporte PWA. Incluye vistas de Chat, Stream, Comunidad, Analíticas enfocadas por sesión, Agente conversacional y Configuración, cada una con su dirección.
+- **Cuentas de Twitch desde la app**: El bot y el streamer se conectan en Configuración con el inicio de sesión de Twitch. El servidor abre aunque falten, y el bot se inicia, reintenta y detiene sin afectar a la web.
+- **Frontend en React**: TypeScript estricto, Tailwind y las piezas de `kleis-design-system`, empaquetado con Vite. Cada vista se descarga al abrirla, y hay HMR en desarrollo (`pnpm dev`).
 - **Integración Twitch IRC y EventSub**: Conexión nativa con TwitchIO para responder comandos, moderar el chat, crear clips y capturar eventos del canal.
 - **Analíticas de Stream en Tiempo Real**: Seguimiento de sesiones de directo, evolución de espectadores (`viewer_snapshots`), actividad de chat por intervalo, ranking de chatters por sesión, crecimiento diario de seguidores y desglose consolidado de eventos (`stream_events`).
 - **Agente IA Conversacional**: Asistente inteligente integrado alimentado por Google Gemini con _function calling_, sanitización contra _prompt injection_, selector de modelo en línea y límite de contexto configurable en código (`AGENT_CONTEXT_LIMIT`).
@@ -32,7 +34,7 @@ Aplicación Web interactiva (PWA) y Bot de Twitch con integración de Inteligenc
 
 - **Backend**: Python 3.14, [`TwitchIO v3.3.2`](https://twitchio.dev/), [`httpx`](https://www.python-httpx.org/) (gestión de paquetes y entorno con [`uv`](https://docs.astral.sh/uv/))
 - **Linter, Formatter & Type Checker Python**: [`ruff`](https://docs.astral.sh/ruff/), [`pyrefly`](https://pyrefly.org/)
-- **Frontend & Web Server**: HTML5, Vanilla CSS, JS ESM (Preact + HTM + Chart.js), [`Vite`](https://vitejs.dev/), [`Starlette`](https://www.starlette.io/), [`Uvicorn`](https://www.uvicorn.org/)
+- **Frontend & Web Server**: [`React 19`](https://react.dev/) y TypeScript con [`Tailwind`](https://tailwindcss.com/), [`TanStack Query`](https://tanstack.com/query), [`Zustand`](https://zustand.docs.pmnd.rs/), [`React Router`](https://reactrouter.com/), [`Zod`](https://zod.dev/) y [`Recharts`](https://recharts.org/), empaquetado con [`Vite`](https://vitejs.dev/); [`Starlette`](https://www.starlette.io/), [`Uvicorn`](https://www.uvicorn.org/)
 - **Gestión & Calidad Frontend**: Node.js v24, `pnpm` v12, `oxlint`, `eslint`, `prettier`, `typescript`
 - **Base de Datos & ORM**: PostgreSQL, Prisma ORM v7, `asyncpg`
 
@@ -67,17 +69,26 @@ pnpm install
 # Compilar los bundles de frontend con Vite hacia src/bot_tv/web/dist/
 pnpm run build
 
-# Aplicar migraciones o empujar el esquema de Prisma en PostgreSQL
-pnpm run prisma:push
+# Aplicar las migraciones de Prisma en PostgreSQL
+pnpm run prisma:deploy
 ```
 
-### 4. Vincular cuentas de Twitch (OAuth Setup)
+### 4. Conectar las cuentas de Twitch
 
-Ejecuta el asistente interactivo para autorizar la cuenta del Bot y la cuenta del Canal (Broadcaster) mediante OAuth Device Code Flow (DCF):
+La primera vez, la app abre en **Configuración** porque no hay cuentas conectadas.
 
-```bash
-uv run bot-setup
-```
+1. Inicia la app con `uv run bot-tv` y ábrela en el mismo equipo (`localhost:8080`, con `https://` si tienes certificados en `certs/`).
+2. En **Configuración**, copia la **dirección de retorno** y regístrala en la [consola de Twitch](https://dev.twitch.tv/console/apps), en _OAuth Redirect URLs_ de tu aplicación. Tiene que ser idéntica. Twitch exige HTTPS en las direcciones que no son `localhost`, y admite registrar varias: agrega la de cada dirección desde la que quieras conectar cuentas.
+3. Presiona **Conectar** en **Bot** y entra a Twitch con la cuenta del bot.
+4. Presiona **Conectar** en **Streamer** y entra con la cuenta de tu canal.
+
+Con las dos cuentas el bot se inicia solo. Los tokens quedan cifrados en la base de datos y se renuevan sin intervención; si Twitch cierra una sesión, Configuración lo dice y permite conectarla otra vez.
+
+#### Si vienes de una versión con `bot-setup`
+
+- Aplica las migraciones (`pnpm run prisma:deploy`) antes de iniciar.
+- Conecta las dos cuentas una vez, como arriba: las filas anteriores no dicen cuál era el bot y se ignoran.
+- Quita `BOT_ID`, `OWNER_ID` e `IRC_TOKEN` de tu `.env`: ya no se leen.
 
 ---
 
@@ -93,7 +104,7 @@ uv run bot-tv
 uv run bot-web
 ```
 
-El servidor web Starlette cargará la interfaz compilada desde `src/bot_tv/web/dist/`. Si el bundle no estuviese compilado, `_ensure_frontend_dist()` emitirá una advertencia informativa en logs y realizará fallback automático a `src/bot_tv/web/static/` sin interrumpir el arranque ASGI.
+El servidor entrega la interfaz compilada desde `src/bot_tv/web/dist/`. Si falta, responde con un aviso que pide ejecutar `pnpm run build`.
 
 ### Modo Desarrollo Frontend (Vite HMR)
 
@@ -107,7 +118,16 @@ uv run bot-tv
 pnpm dev
 ```
 
-Vite redirige transparentemente las rutas `/api` y `/ws` al backend en el puerto `8080`, mientras que el middleware ASGI permite el origen `http://localhost:5173` cuando `APP_ENV=development`.
+Vite redirige transparentemente las rutas `/api` y `/ws` al backend en el puerto `8080`, mientras que el middleware ASGI permite el origen `http://localhost:5173` cuando `APP_ENV=development`. Para conectar cuentas de Twitch usa el puerto `8080`: es el que se registra como dirección de retorno.
+
+### Base de datos local
+
+`extra/local_db.py` trabaja con una copia local en Docker, sin tocar la base real ni usar claves reales:
+
+```bash
+uv run python extra/local_db.py setup          # respaldo, carga y datos de relleno
+uv run python extra/local_db.py run <comando>  # ejecuta un comando contra la copia
+```
 
 ### HTTPS Local para PWA en Móvil / LAN
 
@@ -139,7 +159,7 @@ pnpm run lint
 # Chequeo de formateo en frontend (prettier)
 pnpm run format:check
 
-# Chequeo estático de tipos en TypeScript/JSDoc
+# Chequeo estático de tipos en TypeScript
 pnpm run typecheck
 ```
 
@@ -155,7 +175,17 @@ bot-tv/
 │   ├── database.md          # Arquitectura híbrida y modelos de datos
 │   ├── deployment.md        # Guía de despliegue Cloud (scale-to-zero + HTTPS)
 │   └── features.md          # Herramientas y funcionalidades de la app
-├── extra/                   # Scripts auxiliares de diagnóstico y migración
+├── extra/                   # Scripts auxiliares: base local, diagnóstico y migración
+├── frontend/                # Interfaz web (React + TypeScript)
+│   ├── public/              # Service Worker, manifest e iconos
+│   ├── src/
+│   │   ├── api/             # Una función por endpoint, con su esquema
+│   │   ├── app/             # Marco, rutas y direcciones
+│   │   ├── components/      # Piezas compartidas (ui/: registro del plugin)
+│   │   ├── features/        # Una carpeta por vista
+│   │   ├── live/            # WebSocket y estado en vivo
+│   │   └── styles/          # Tema
+│   └── vite.config.ts       # Compilación y empaquetado
 ├── prisma/                  # Esquema Prisma y migraciones SQL
 │   ├── migrations/
 │   └── schema.prisma
@@ -163,24 +193,23 @@ bot-tv/
 │   └── bot_tv/
 │       ├── actions/         # Lógica de acciones, clips y moderación
 │       ├── agent/           # Integración con Google Gemini AI y herramientas
+│       ├── auth/            # Cuentas de Twitch, permisos e inicio de sesión
 │       ├── components/      # Componentes modulares y oyentes EventSub
 │       ├── database/        # Repositorios y capas de datos (asyncpg)
 │       ├── utils/           # Utilidades de red, seguridad, env y logging
 │       ├── web/             # Servidor Starlette/Uvicorn y Dashboard Web (PWA)
 │       │   ├── api/         # Endpoints REST modulares
 │       │   ├── dist/        # Bundle frontend generado por Vite (producción/local)
-│       │   ├── static/      # Código fuente frontend (Preact, HTM, CSS, PWA)
 │       │   ├── server.py    # Configuración de app Starlette y middlewares ASGI
 │       │   └── ws_handler.py# Manejador de conexiones WebSocket y eventos
 │       ├── bot.py           # Instancia principal del Bot (TwitchIO)
 │       ├── irc.py           # Conexión IRC de Twitch para presencia de sala
 │       ├── main.py          # Entrypoint unificado de la Aplicación Web (bot-tv / bot-web)
-│       └── setup.py         # Entrypoint setup OAuth DCF (bot-setup)
+│       └── runtime.py       # Inicia, reintenta y detiene el bot
 ├── Dockerfile               # Configuración de contenedor para despliegue
 ├── .env.example             # Plantilla de variables de entorno
 ├── package.json             # Manifiesto y scripts Node.js (v1.0.0-beta.2)
-├── pyproject.toml           # Configuración del proyecto Python (v1.0.0-beta.2)
-└── vite.config.js           # Configuración de compilación y bundling Vite
+└── pyproject.toml           # Configuración del proyecto Python (v1.0.0-beta.2)
 ```
 
 ---

@@ -129,6 +129,18 @@ export function reduce(state: LiveState, action: LiveAction): LiveState {
       return state.historyLoaded ? state : { ...state, historyLoaded: true };
     case 'bot/exited':
       return { ...state, exited: true };
+    case 'bot_status': {
+      const bot = { state: action.data.state, message: action.data.message };
+      if (state.bot.state === bot.state && state.bot.message === bot.message) return state;
+      if (bot.state === 'running' || bot.state === 'starting') return { ...state, bot };
+      // Sin el bot no se sabe si el canal sigue en vivo ni quién está: mejor nada que datos viejos.
+      return {
+        ...updateStream(state, { online: false, viewerCount: null, startedAt: null }),
+        bot,
+        ircConnected: false,
+        ircUsers: new Map(),
+      };
+    }
 
     case 'chat_message': {
       const chatMessages = addMessage(state.chatMessages, action.data);

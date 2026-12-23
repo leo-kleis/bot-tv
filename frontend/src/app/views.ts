@@ -11,4 +11,5 @@ export const Analytics = lazy(async () => ({
 export const Community = lazy(async () => ({
   default: (await import('@/features/community')).View,
 }));
+export const Settings = lazy(async () => ({ default: (await import('@/features/settings')).View }));
 export const Agent = lazy(async () => ({ default: (await import('@/features/agent')).View }));

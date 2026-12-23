@@ -139,6 +139,12 @@ const eventSchemas = {
   twitch_chat_clear_user: z.object({ ...person, timestamp }),
   twitch_message_delete: z.object({ ...person, message_text: z.string(), timestamp }),
   irc_status: z.object({ connected: z.boolean(), timestamp }),
+  bot_status: z.object({
+    state: z.enum(['stopped', 'starting', 'running', 'failed']),
+    /** Por qué no está en marcha. */
+    message: z.string().nullable(),
+    timestamp,
+  }),
 } satisfies Record<string, z.ZodType>;
 
 type EventSchemas = typeof eventSchemas;

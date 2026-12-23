@@ -13,6 +13,11 @@
    - **`development` (por defecto en local)**: Orientado a red local (LAN `0.0.0.0:8080`), habilita certificados locales (`certs/*.pem`) para prueba de PWA en móvil, activa *live-reload* (`watchfiles`), desactiva caché agresiva de JS/CSS y mantiene el proceso encendido permanentemente (`IDLE_SHUTDOWN_SECONDS=0`).
    - **`production` (nube / servidor con Tailscale)**: Activa cabeceras HSTS (la cookie de sesión es `Secure` cuando la petición llega por HTTPS), delega TLS al proxy/Tailscale, habilita caché de activos estáticos, restringe el límite de clientes WebSocket (`MAX_WS_CLIENTS=3` para uso personal) y activa el auto-apagado bajo demanda cuando no hay usuarios conectados (`IDLE_SHUTDOWN_SECONDS=300`).
 
-4. **Red Asíncrona y Seguridad de Datos**:
+4. **Cuentas de Twitch y ciclo de vida del bot**:
+   - Las cuentas (bot y streamer) y sus tokens viven solo en la base de datos, cifrados, y se conectan desde Configuración. Queda prohibido volver a leerlas de `.env` o pedirlas por consola.
+   - El servidor web abre siempre. El bot lo controla `BotRuntime` (`src/bot_tv/runtime.py`): un endpoint que lo necesite usa `get_bot(request)` o `get_agent(request)`, que responden 503 si no está en marcha.
+   - Ningún token, código o secreto puede llegar al navegador ni a los registros.
+
+5. **Red Asíncrona y Seguridad de Datos**:
    - Prohibido realizar llamadas HTTP síncronas (`requests`, `urllib.request`) dentro del bucle de eventos asíncrono; utilizar siempre `get_http_client()` (`httpx.AsyncClient` compartido en `src/bot_tv/utils/network.py`).
    - Todo texto externo proveniente del chat o de usuarios de Twitch que se inyecte en herramientas del Agente IA (`src/bot_tv/agent/tools/`) debe pasar por `sanitize_untrusted_text`.

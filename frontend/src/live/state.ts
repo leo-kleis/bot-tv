@@ -89,6 +89,12 @@ export interface Toast {
   message: string;
 }
 
+export interface BotStatus {
+  /** `unknown` hasta que el servidor lo diga. */
+  state: 'unknown' | LiveEventData<'bot_status'>['state'];
+  message: string | null;
+}
+
 export interface LiveState {
   /** WebSocket abierto con el servidor. */
   connected: boolean;
@@ -100,6 +106,7 @@ export interface LiveState {
   ircConnected: boolean;
   /** El bot se apagó desde esta interfaz. */
   exited: boolean;
+  bot: BotStatus;
   stream: StreamState;
   chatMessages: readonly ChatEntry[];
   ircUsers: ChannelUsers;
@@ -116,6 +123,7 @@ export function createInitialState(): LiveState {
     initialLoad: true,
     ircConnected: false,
     exited: false,
+    bot: { state: 'unknown', message: null },
     stream: {
       online: false,
       broadcasterName: '',

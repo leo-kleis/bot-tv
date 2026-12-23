@@ -1,4 +1,5 @@
-import { Suspense, useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { Outlet, useLocation, useMatches, useNavigate } from 'react-router';
 
 import { LoadingState } from '@/components/view-states';
@@ -38,6 +39,32 @@ function useSeeFollowers(isCommunity: boolean): void {
   }, [isCommunity, unread]);
 }
 
+/** La primera vez no hay cuentas conectadas: en vez del chat, la app abre en Configuración. */
+function useOpenSettingsFirst(pathname: string): void {
+  const navigate = useNavigate();
+  const botState = useLive(state => state.bot.state);
+  const isDecided = useRef(false);
+  useEffect(() => {
+    if (isDecided.current || botState === 'unknown') return;
+    isDecided.current = true;
+    if (botState === 'stopped' && pathname === PATHS.chat) void navigate(PATHS.settings);
+  }, [botState, pathname, navigate]);
+}
+
+/** Lo que se consultó mientras el bot no estaba falló o quedó viejo: se pide de nuevo. */
+function useRefreshWhenBotStarts(): void {
+  const queryClient = useQueryClient();
+  const botState = useLive(state => state.bot.state);
+  const lastState = useRef(botState);
+  useEffect(() => {
+    const previous = lastState.current;
+    lastState.current = botState;
+    if (botState === 'running' && previous !== 'running' && previous !== 'unknown') {
+      void queryClient.invalidateQueries();
+    }
+  }, [botState, queryClient]);
+}
+
 /** Marco de la app: cabecera, vistas, avisos y la vista abierta. */
 export function AppShell() {
   const { pathname } = useLocation();
@@ -47,6 +74,8 @@ export function AppShell() {
   useLeaveStream(pathname);
   useSeeFollowers(isCommunity);
   useClipShortcut();
+  useOpenSettingsFirst(pathname);
+  useRefreshWhenBotStarts();
 
   useEffect(() => {
     document.title = title ? `${title} – bot-tv` : 'bot-tv';

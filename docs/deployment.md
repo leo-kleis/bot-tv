@@ -16,7 +16,7 @@ El sistema define dos perfiles configurables mediante la variable `APP_ENV`:
 | Característica        | `APP_ENV=development` (Local / LAN por defecto)                                                                      | `APP_ENV=production` (Servidor / Producción)                                          |
 | --------------------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | **Objetivo**          | Desarrollo y uso diario en PC o red local (LAN)                                                                      | Servidor remoto, VM privada con Tailscale o proxy inverso                             |
-| **Frontend**          | Sirve `src/bot_tv/web/dist/` (o fallback a `static/` si no se compiló); soporta Vite HMR (`pnpm dev` en puerto 5173) | Sirve exclusivamente el bundle compilado en `src/bot_tv/web/dist/` (`pnpm run build`) |
+| **Frontend**          | Sirve `src/bot_tv/web/dist/` y lo recompila al cambiar `frontend/`; soporta Vite HMR (`pnpm dev` en puerto 5173) | Sirve exclusivamente el bundle compilado en `src/bot_tv/web/dist/` (`pnpm run build`) |
 | **Certificados TLS**  | Detecta automáticamente `certs/*-key.pem` y `certs/*.pem` si existen para HTTPS en LAN                               | Delega TLS al proxy inverso (Tailscale Serve, Caddy, Nginx) y añade cabecera `HSTS`   |
 | **Caché Estática**    | `no-cache` / revalidación en assets dinámicos                                                                        | Caché inmutable (`immutable, max-age=31536000`) para bundles con hash de Vite         |
 | **Límite WebSocket**  | `MAX_WS_CLIENTS = 20` (pruebas multidispositivo en LAN)                                                              | `MAX_WS_CLIENTS = 3` (optimizado para uso personal: PC + Móvil)                       |
@@ -41,7 +41,7 @@ pnpm run build
 pnpm run prisma:deploy
 ```
 
-Si el servidor arranca sin haber ejecutado `pnpm run build`, la función `_ensure_frontend_dist()` en `src/bot_tv/web/server.py` emitirá una advertencia y servirá temporalmente `src/bot_tv/web/static/` para no bloquear el servicio ASGI.
+Si el servidor arranca sin haber ejecutado `pnpm run build`, responde 503 con un aviso en vez de la interfaz; la API sigue funcionando.
 
 ---
 
@@ -61,6 +61,14 @@ Para proteger el Dashboard Web frente a accesos no autorizados en entornos de re
    ```
 3. El middleware ASGI valida el token, emite una cookie de sesión segura `HttpOnly; SameSite=Lax` (`bot_tv_token`) y redirige de inmediato a la ruta limpia (`/`) eliminando el token de la barra de direcciones y del historial.
 4. Las rutas públicas requeridas para la instalación PWA (`/manifest.json`, `/sw.js`, `/favicon.ico`, `/icons/*`) y la sonda de salud (`/api/health`) permanecen accesibles sin token.
+
+### Cuentas de Twitch
+
+Las cuentas del bot y del streamer se conectan en **Configuración** y quedan cifradas en la base de datos, así que un servidor nuevo que use la misma base (y la misma `ENCRYPTION_KEY` o `TWITCH_CLIENT_SECRET`) ya las tiene.
+
+- En `production`, conectar y desconectar cuentas exige tener `WEB_ACCESS_TOKEN` definido. Sin esa clave, la app lo explica y no lo permite.
+- Registra en la [consola de Twitch](https://dev.twitch.tv/console/apps) la dirección de retorno que muestra Configuración para tu dominio, por ejemplo `https://bot-tv.tu-tailnet.ts.net/api/auth/twitch/callback`. Si el proxy no envía `X-Forwarded-Proto`, la app mostrará `http://` y Twitch la rechazará.
+- El intento de inicio de sesión dura 10 minutos y sobrevive a un reinicio del servidor: puede apagarse por inactividad mientras estás en Twitch.
 
 ### Redes de Confianza y Proxies (`FORWARDED_ALLOW_IPS`)
 

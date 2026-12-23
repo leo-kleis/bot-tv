@@ -2,6 +2,7 @@ export { openLiveConnection } from './connection';
 export type { LiveEventData } from './events';
 export {
   type AgentConversation,
+  type BotStatus,
   type ChannelUser,
   type ChannelUsers,
   type ChatEntry,

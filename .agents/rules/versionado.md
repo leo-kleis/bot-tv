@@ -25,7 +25,7 @@ Especificación de referencia: https://semver.org/lang/es/
 
 ## 3. Cómo la versión fuerza la renovación en la PWA
 
-1. `vite.config.js` lee `version` de `package.json` y, al compilar, reemplaza el marcador `__APP_VERSION__` de `src/bot_tv/web/static/sw.js` al copiarlo a `dist/sw.js`.
+1. `frontend/vite.config.ts` lee `version` de `package.json` y, al compilar, reemplaza el marcador `__APP_VERSION__` de `frontend/public/sw.js` al copiarlo a `dist/sw.js`.
 2. Si la versión cambia, cambian los bytes de `sw.js`. El navegador compara `sw.js` byte a byte en cada navegación y, si difiere, instala el nuevo Service Worker.
 3. En `activate`, el nuevo SW borra toda caché cuyo nombre empiece por `bot-tv-` y no sea `bot-tv-<versión vigente>`, y luego toma el control (`clients.claim()`).
 

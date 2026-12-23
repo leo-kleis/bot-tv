@@ -5,4 +5,5 @@ export const PATHS = {
   analytics: '/analiticas',
   community: '/comunidad',
   agent: '/agente',
+  settings: '/configuracion',
 } as const;

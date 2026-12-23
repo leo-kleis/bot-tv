@@ -53,15 +53,15 @@ La tarea y el contenido de cada pestaña (Chat, Stream, Comunidad, Analíticas, 
 
 ### Configuración
 
-Estado: propuesta del 2026-12-23, por confirmar con el plan de la migración a React.
+Construida el 2026-12-23 en `frontend/src/features/settings/`.
 
 - Tarea: conectar con Twitch la cuenta del bot y la del streamer, y saber si el bot está funcionando
-- Cómo se llega: botón de engranaje en la cabecera, en todas las vistas, y dirección propia (`/configuracion`). Las cinco pestañas no cambian (supuesto)
+- Cómo se llega: botón de engranaje en la cabecera, en todas las vistas, y dirección propia (`/configuracion`). Las cinco pestañas no cambian. Un punto ámbar avisa cuando el bot está detenido o con error
 - Plantilla: `settings` del plugin, con el aspecto de bot-tv; el orden de la primera vez viene de `onboarding`
 - Secciones, en este orden:
   1. **Cuentas de Twitch:** una fila por cuenta (Bot, Streamer) con avatar, nombre y estado. El nombre lo entrega Twitch al conectar; nadie lo escribe. Estados: Conectada, Sin conectar, Faltan permisos o Sesión vencida
-  2. **Bot:** En marcha, Iniciando, Detenido o Con error, con el motivo cuando no está en marcha
-  3. **Aplicación de Twitch:** la dirección de retorno que se registra en la consola de Twitch, y si el servidor tiene sus credenciales. El secreto y los tokens nunca se muestran
+  2. **Estado del bot:** En marcha, Iniciando, Detenido o Con error, con el motivo cuando no está en marcha
+  3. **Aplicación de Twitch:** la dirección de retorno que se registra en la consola de Twitch. Si el servidor no tiene las credenciales de la aplicación, lo dice sobre las cuentas. El secreto y los tokens nunca se muestran
 - Acciones: conectar una cuenta, volver a conectarla, desconectarla (pide confirmación), iniciar el bot, reintentar, copiar la dirección de retorno
 - Primera vez: sin cuentas conectadas, la app abre aquí. Las demás pestañas explican qué falta y llevan a Configuración
 - Al volver de Twitch: la fila muestra el resultado. Si se canceló, venció o falló, dice qué pasó y ofrece intentarlo de nuevo
@@ -89,6 +89,17 @@ Estado: propuesta del 2026-12-23, por confirmar con el plan de la migración a R
 ## Cambios
 
 La entrada más reciente va primero (`GOV-005`).
+
+### 2026-12-23 · Configuración
+
+Pedido por: leo-kleis.
+
+| Qué cambió | Reglas | Por qué |
+|---|---|---|
+| Vista Configuración, con las cuentas de Twitch, el estado del bot y la dirección de retorno | `GOV-004`, `LAY-020` | Pedido: conectar las cuentas desde la app y no con un script |
+| Engranaje en la cabecera | `PAT-001` | Una sexta pestaña no cabe en el teléfono, y esta vista se usa al empezar o cuando algo falla |
+| Las vistas que necesitan el bot dicen por qué no está y llevan a Configuración | `PAT-004`, `CNT-008` | Antes la app no abría sin cuentas |
+| "Bot" en el panel de conexiones, y sin "LIVE" ni usuarios cuando el bot está detenido | `CNT-008` | Quedaban datos viejos a la vista |
 
 ### 2026-12-23 · Migración a React
 

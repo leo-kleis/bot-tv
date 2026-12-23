@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useBackToClose } from '@/hooks/use-back-to-close';
 import { cn } from '@/lib/utils';
-import { dispatch, notify, useLive } from '@/live';
+import { type BotStatus, dispatch, notify, useLive } from '@/live';
 
 type Tone = 'ok' | 'warn' | 'error';
 
@@ -36,9 +36,22 @@ function serverStatus(connected: boolean, historyLoaded: boolean, exited: boolea
   return { tone: 'ok', label: 'Conectado' };
 }
 
-/** Sin servidor no se sabe nada del IRC: se muestra desconectado. */
-function ircStatus(server: Status, ircConnected: boolean): Status {
-  if (server.tone !== 'ok') return { tone: 'error', label: 'Desconectado' };
+const BOT_STATUS: Record<BotStatus['state'], Status> = {
+  unknown: { tone: 'warn', label: 'Consultando...' },
+  starting: { tone: 'warn', label: 'Iniciando...' },
+  running: { tone: 'ok', label: 'En marcha' },
+  stopped: { tone: 'warn', label: 'Detenido' },
+  failed: { tone: 'error', label: 'Con error' },
+};
+
+/** Sin servidor no se sabe nada del bot: se muestra desconectado. */
+function botStatus(server: Status, state: BotStatus['state']): Status {
+  return server.tone === 'ok' ? BOT_STATUS[state] : { tone: 'error', label: 'Desconectado' };
+}
+
+/** Quién entra y sale del chat lo escucha el bot: sin él, tampoco hay IRC. */
+function ircStatus(bot: Status, ircConnected: boolean): Status {
+  if (bot.tone !== 'ok') return { tone: 'error', label: 'Desconectado' };
   if (!ircConnected) return { tone: 'error', label: 'Reconectando...' };
   return { tone: 'ok', label: 'Conectado' };
 }
@@ -61,6 +74,7 @@ export function ConnectionStatus() {
   const historyLoaded = useLive(state => state.historyLoaded);
   const ircConnected = useLive(state => state.ircConnected);
   const exited = useLive(state => state.exited);
+  const botState = useLive(state => state.bot.state);
   useBackToClose(isOpen, () => setIsOpen(false));
 
   const exit = useMutation({
@@ -71,8 +85,9 @@ export function ConnectionStatus() {
   });
 
   const server = serverStatus(connected, historyLoaded, exited);
-  const irc = ircStatus(server, ircConnected);
-  const isPartial = server.tone === 'ok' && irc.tone !== 'ok';
+  const bot = botStatus(server, botState);
+  const irc = ircStatus(bot, ircConnected);
+  const isPartial = server.tone === 'ok' && (bot.tone !== 'ok' || irc.tone !== 'ok');
   const overall: Tone = isPartial ? 'warn' : server.tone;
 
   return (
@@ -99,6 +114,7 @@ export function ConnectionStatus() {
           <div className="mb-2.5 text-label text-muted-foreground short:mb-1.5">Conexiones</div>
           <div>
             <StatusRow name="Servidor" status={server} />
+            <StatusRow name="Bot" status={bot} />
             <StatusRow name="IRC" status={irc} />
           </div>
           <Button
