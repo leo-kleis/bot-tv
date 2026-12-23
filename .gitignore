@@ -56,3 +56,5 @@ certs/
 # Node
 node_modules/
 
+# Respaldos de la base real (contienen datos de personas)
+backups/

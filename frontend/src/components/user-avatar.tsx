@@ -1,0 +1,44 @@
+import { useState } from 'react';
+
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { cn } from '@/lib/utils';
+
+interface UserAvatarProps {
+  userId: string | null | undefined;
+  name: string;
+  /** Fondo de la inicial; `readableColor` da uno donde el texto oscuro siempre se lee. */
+  color: string;
+  className?: string;
+}
+
+/** Foto de Twitch sobre la inicial del nombre, que queda a la vista si no hay foto. */
+export function UserAvatar({ userId, name, color, className }: UserAvatarProps) {
+  const [failedId, setFailedId] = useState<string | null>(null);
+
+  return (
+    <Avatar
+      className={cn(
+        'overflow-hidden text-caption font-bold phone:size-7 phone:text-micro short:size-6.5 short:text-micro',
+        className
+      )}
+      style={{ background: color }}
+    >
+      <AvatarFallback
+        aria-hidden="true"
+        className="bg-transparent text-[length:inherit] text-background"
+      >
+        {name.charAt(0).toUpperCase() || '?'}
+      </AvatarFallback>
+      {userId && userId !== failedId && (
+        // `loading="lazy"`: el chat puede tener cientos y solo se piden los que se ven.
+        <img
+          src={`/api/avatar/${encodeURIComponent(userId)}`}
+          alt=""
+          loading="lazy"
+          className="absolute inset-0 size-full object-cover"
+          onError={() => setFailedId(userId)}
+        />
+      )}
+    </Avatar>
+  );
+}

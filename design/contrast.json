@@ -1,101 +1,156 @@
 {
-  "css": ["src/bot_tv/web/static/css/variables.css"],
-  "base": "--bg",
+  "css": ["frontend/src/styles/index.css"],
+  "base": "--background",
   "pairs": [
     {
-      "fg": "--text",
-      "bg": [
-        "--bg",
-        "--surface",
-        "--surface-solid",
-        "--surface2",
-        "--surface2-solid",
-        "--surface3",
-        "--accent-glow",
-        "--c-violet-197",
-        "--border-light"
-      ],
+      "fg": "--foreground",
+      "bg": ["--background", "--panel", "--popover", "--card", "--secondary", "--accent", "--well"],
       "use": "text",
       "note": "Texto principal"
     },
     {
-      "fg": "--text-2",
-      "bg": [
-        "--bg",
-        "--surface",
-        "--surface2",
-        "--surface2-solid",
-        "--surface3"
-      ],
+      "fg": "--soft-foreground",
+      "bg": ["--background", "--panel", "--popover", "--card", "--secondary", "--accent"],
       "use": "text",
       "note": "Texto secundario"
     },
     {
-      "fg": "--text-muted",
-      "bg": [
-        "--bg",
-        "--surface",
-        "--surface-solid",
-        "--surface2",
-        "--surface2-solid",
-        "--surface3"
-      ],
+      "fg": "--muted-foreground",
+      "bg": ["--background", "--panel", "--popover", "--card", "--secondary", "--accent", "--well"],
       "use": "text",
-      "note": "Texto atenuado"
+      "note": "Texto atenuado y textos de ejemplo de los campos"
     },
     {
-      "fg": "--accent-text",
-      "bg": ["--bg", "--surface2", "--surface3", "--accent-glow"],
+      "fg": "--highlight",
+      "bg": ["--background", "--panel", "--secondary", "--accent"],
       "use": "text",
-      "note": "Texto de acento"
+      "note": "Pestaña activa, categoría y cifras destacadas"
     },
     {
-      "fg": "--accent",
-      "bg": ["--bg", "--surface-solid", "--surface3", "--accent-glow"],
+      "fg": "--link",
+      "bg": ["--background", "--popover", "--secondary"],
       "use": "text",
-      "note": "Acento como texto o icono"
+      "note": "Enlaces"
     },
     {
-      "fg": "--c-white",
-      "bg": ["--accent-dim", "--accent-deep"],
+      "fg": "--primary-foreground",
+      "bg": ["--primary", "--primary-deep"],
       "use": "text",
-      "note": "Texto sobre la acción principal (--accent-fill) y opciones seleccionadas"
+      "note": "Texto sobre la acción principal, en ambos extremos del relleno"
     },
     {
-      "fg": "--on-bright",
-      "bg": ["--danger", "--alert-sub"],
+      "fg": "--destructive",
+      "bg": ["--background", "--panel", "--popover", "--secondary"],
       "use": "text",
-      "note": "Texto sobre rellenos claros"
-    },
-    {
-      "fg": "--danger",
-      "bg": ["--bg", "--surface-solid", "--surface2-solid"],
-      "use": "text",
-      "note": "Error"
+      "note": "Error y acciones de peligro"
     },
     {
       "fg": "--warning",
-      "bg": ["--bg", "--surface-solid", "--surface2-solid"],
+      "bg": ["--background", "--panel", "--popover", "--secondary"],
       "use": "text",
       "note": "Advertencia"
     },
     {
       "fg": "--success",
-      "bg": ["--bg", "--surface-solid", "--surface2-solid"],
+      "bg": ["--background", "--panel", "--popover", "--secondary"],
       "use": "text",
-      "note": "Éxito y en línea"
+      "note": "Éxito y en vivo"
     },
     {
-      "fg": "--offline",
-      "bg": ["--bg", "--surface-solid"],
-      "use": "ui",
-      "note": "Indicador desconectado"
+      "fg": "--background",
+      "bg": ["--event-sub", "--destructive", "--success"],
+      "use": "text",
+      "note": "Texto sobre rellenos claros, como el contador de novedades"
     },
     {
-      "fg": "--accent",
-      "bg": ["--bg", "--surface-solid", "--surface2-solid"],
+      "fg": "--ring",
+      "bg": ["--background", "--panel", "--popover", "--card", "--secondary", "--accent"],
       "use": "ui",
-      "note": "Anillo de foco (--focus-ring)"
+      "note": "Contorno de foco"
+    },
+    {
+      "fg": "--role-owner",
+      "bg": ["--background", "--panel", "--secondary"],
+      "use": "ui",
+      "note": "Icono de dueño del canal"
+    },
+    {
+      "fg": "--role-moderator",
+      "bg": ["--background", "--panel", "--secondary"],
+      "use": "ui",
+      "note": "Icono de moderador"
+    },
+    {
+      "fg": "--role-vip",
+      "bg": ["--background", "--panel", "--secondary"],
+      "use": "ui",
+      "note": "Icono de VIP"
+    },
+    {
+      "fg": "--role-subscriber",
+      "bg": ["--background", "--panel", "--secondary"],
+      "use": "ui",
+      "note": "Icono de suscriptor"
+    },
+    {
+      "fg": "--role-bot",
+      "bg": ["--background", "--panel", "--secondary"],
+      "use": "ui",
+      "note": "Icono de bot"
+    },
+    {
+      "fg": "--role-banned",
+      "bg": ["--background", "--panel", "--secondary"],
+      "use": "ui",
+      "note": "Icono de baneado"
+    },
+    {
+      "fg": "--event-raid",
+      "bg": ["--background", "--secondary"],
+      "use": "ui",
+      "note": "Raids, en el chat y en gráficos"
+    },
+    {
+      "fg": "--event-sub",
+      "bg": ["--background", "--secondary"],
+      "use": "ui",
+      "note": "Suscripciones"
+    },
+    {
+      "fg": "--event-gift",
+      "bg": ["--background", "--secondary"],
+      "use": "ui",
+      "note": "Regalos de suscripción"
+    },
+    {
+      "fg": "--event-resub",
+      "bg": ["--background", "--secondary"],
+      "use": "ui",
+      "note": "Resuscripciones"
+    },
+    {
+      "fg": "--event-cheer",
+      "bg": ["--background", "--secondary"],
+      "use": "ui",
+      "note": "Bits"
+    },
+    {
+      "fg": "--event-points",
+      "bg": ["--background", "--secondary"],
+      "use": "ui",
+      "note": "Puntos de canal"
+    },
+    {
+      "fg": "--event-prediction",
+      "bg": ["--background", "--secondary"],
+      "use": "ui",
+      "note": "Predicciones"
+    },
+    {
+      "fg": "--event-moderation",
+      "bg": ["--background", "--secondary"],
+      "use": "ui",
+      "note": "Moderación"
     }
   ]
 }

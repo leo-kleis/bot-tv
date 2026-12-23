@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="es" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <!-- theme-color no acepta variables CSS; mismo valor que --background -->
+    <meta name="theme-color" content="#08070d" />
+    <meta name="description" content="Panel de control del bot de Twitch" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="bot-tv" />
+    <!-- Sin procesar por Vite: el servidor la publica sin clave de acceso en esta dirección. -->
+    <link rel="manifest" href="/manifest.json" vite-ignore />
+    <link rel="icon" type="image/png" href="%BASE_URL%icons/icon-192.png" />
+    <link rel="apple-touch-icon" href="%BASE_URL%icons/icon-192.png" />
+    <title>bot-tv</title>
+    <style>
+      /* Se pinta antes de que carguen los estilos: mismos valores que --background y --primary. */
+      html,
+      body {
+        margin: 0;
+        background: #08070d;
+      }
+      .boot {
+        display: grid;
+        place-items: center;
+        height: 100dvh;
+      }
+      .boot::after {
+        content: '';
+        width: 26px;
+        height: 26px;
+        border: 3px solid rgb(130 87 229 / 15%);
+        border-top-color: #8257e5;
+        border-radius: 50%;
+        animation: boot-spin 0.8s linear infinite;
+      }
+      @keyframes boot-spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"><div class="boot"></div></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

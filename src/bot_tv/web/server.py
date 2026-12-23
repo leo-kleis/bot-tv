@@ -7,7 +7,6 @@ import contextlib
 import hmac
 import ipaddress
 import logging
-import re
 import shutil
 from collections.abc import AsyncGenerator, Callable, Mapping
 from contextlib import asynccontextmanager
@@ -20,7 +19,13 @@ from starlette.datastructures import Headers, MutableHeaders, QueryParams
 from starlette.middleware import Middleware
 from starlette.middleware.gzip import GZipMiddleware
 from starlette.requests import HTTPConnection, Request
-from starlette.responses import FileResponse, JSONResponse, RedirectResponse, Response
+from starlette.responses import (
+    FileResponse,
+    JSONResponse,
+    PlainTextResponse,
+    RedirectResponse,
+    Response,
+)
 from starlette.routing import Mount, Route, WebSocketRoute
 from starlette.staticfiles import StaticFiles
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -82,9 +87,9 @@ if TYPE_CHECKING:
 
 LOGGER = logging.getLogger(__name__)
 
-STATIC_DIR = Path(__file__).parent / "static"
 DIST_DIR = Path(__file__).parent / "dist"
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
+FRONTEND_DIR = PROJECT_ROOT / "frontend"
 
 MUTATING_METHODS = frozenset({"POST", "PUT", "DELETE", "PATCH"})
 ALLOWED_FETCH_SITES = frozenset({"same-origin", "none"})
@@ -93,13 +98,16 @@ INVALID_HOST_MSG = "Cabecera Host inválida o no autorizada."
 AUTH_COOKIE_NAME = "bot_tv_token"
 AUTH_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 30
 REVALIDATE_HEADERS = {"Cache-Control": "no-cache"}
+FRONTEND_MISSING_MSG = (
+    "Falta compilar la interfaz. Ejecuta 'pnpm run build' y recarga la página."
+)
+UNKNOWN_API_MSG = "La dirección solicitada no existe en la API."
 VITE_DEV_PORT = 5173
 PUBLIC_EXEMPT_METHODS = frozenset({"GET", "HEAD"})
 PUBLIC_EXEMPT_EXACT_PATHS = frozenset(
     {"/api/health", "/manifest.json", "/sw.js", "/favicon.ico"}
 )
 PUBLIC_EXEMPT_PREFIXES = ("/icons/", "/static/icons/")
-VITE_MANIFEST_PATH_RE = re.compile(r"^/static/assets/manifest-[A-Za-z0-9_-]+\.json$")
 _HOST_FORBIDDEN_CHARS = frozenset(" \t\r\n/@\\?#;,")
 _CGNAT_NETWORK = ipaddress.ip_network("100.64.0.0/10")
 _LOCALHOST_HOSTNAMES = frozenset({"localhost", "127.0.0.1", "::1"})
@@ -108,13 +116,12 @@ _LOCAL_DOMAIN_SUFFIXES = (".local", ".lan", ".home", ".internal", ".ts.net")
 CSP_HEADER = (
     "default-src 'self'; "
     "script-src 'self' https://embed.twitch.tv https://player.twitch.tv; "
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com "
-    "https://cdnjs.cloudflare.com; "
+    "style-src 'self' 'unsafe-inline'; "
     "img-src 'self' data: blob: https://static-cdn.jtvnw.net https://*.jtvnw.net "
     "https://cdn.frankerfacez.com https://cdn.betterttv.net; "
     "connect-src 'self' ws: wss: https://api.frankerfacez.com "
     "https://api.betterttv.net; "
-    "font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com; "
+    "font-src 'self' data:; "
     "frame-src 'self' https://player.twitch.tv https://embed.twitch.tv; "
     "frame-ancestors 'self'; "
     "object-src 'none'; "
@@ -178,9 +185,7 @@ def _is_public_exempt_request(method: str, path: str) -> bool:
         return False
     if path in PUBLIC_EXEMPT_EXACT_PATHS:
         return True
-    if any(path.startswith(prefix) for prefix in PUBLIC_EXEMPT_PREFIXES):
-        return True
-    return bool(VITE_MANIFEST_PATH_RE.fullmatch(path))
+    return any(path.startswith(prefix) for prefix in PUBLIC_EXEMPT_PREFIXES)
 
 
 def _build_clean_redirect_url(path: str, raw_query_string: bytes) -> str:
@@ -501,20 +506,6 @@ class SecurityHeadersMiddleware:
         await self.app(scope, receive, send_with_security_headers)
 
 
-def _ensure_frontend_dist() -> Path:
-    """Verifica el bundle compilado en DIST_DIR sin bloquear el arranque ASGI."""
-    if (DIST_DIR / "index.html").exists():
-        return DIST_DIR
-
-    LOGGER.warning(
-        "Bundle frontend no encontrado en %s; usando %s. "
-        "Ejecuta 'pnpm run build' para compilar o 'pnpm run dev' en desarrollo.",
-        DIST_DIR,
-        STATIC_DIR,
-    )
-    return STATIC_DIR
-
-
 class SmartCacheStaticFiles(StaticFiles):
     """Aplica caché inmutable a bundles con hash de Vite y control por entorno."""
 
@@ -540,16 +531,29 @@ def create_app(bot: Bot, agent: TalkAgent, event_bus: EventBus) -> Starlette:
     """Crea y configura la aplicación Starlette con todos los endpoints."""
     ws_manager = WebSocketManager(event_bus, bot)
     ws_manager.register()
-    web_root = _ensure_frontend_dist()
+    if not (DIST_DIR / "index.html").exists():
+        LOGGER.error("%s", FRONTEND_MISSING_MSG)
 
     # no-cache fuerza revalidar: evita un index.html viejo que apunte a bundles borrados
     def revalidated_file(filename: str) -> Callable[[Request], Response]:
         def handler(request: Request) -> Response:
-            return FileResponse(web_root / filename, headers=REVALIDATE_HEADERS)
+            path = DIST_DIR / filename
+            if not path.exists():
+                return PlainTextResponse(FRONTEND_MISSING_MSG, status_code=503)
+            return FileResponse(path, headers=REVALIDATE_HEADERS)
 
         return handler
 
     homepage = revalidated_file("index.html")
+
+    def view_page(request: Request) -> Response:
+        # Un nombre con punto pide un archivo que no existe, no una vista.
+        if "." in request.path_params["path"].rsplit("/", 1)[-1]:
+            return PlainTextResponse("No encontrado.", status_code=404)
+        return homepage(request)
+
+    async def unknown_api(request: Request) -> Response:
+        return JSONResponse({"ok": False, "error": UNKNOWN_API_MSG}, status_code=404)
 
     async def healthcheck(request: Request) -> Response:
         return JSONResponse(
@@ -573,7 +577,7 @@ def create_app(bot: Bot, agent: TalkAgent, event_bus: EventBus) -> Starlette:
         Route("/manifest.json", revalidated_file("manifest.json")),
         Route(
             "/favicon.ico",
-            lambda r: FileResponse(web_root / "icons" / "icon-192.png"),
+            lambda r: FileResponse(DIST_DIR / "icons" / "icon-192.png"),
         ),
         WebSocketRoute("/ws", websocket_endpoint),
         # REST API
@@ -655,14 +659,18 @@ def create_app(bot: Bot, agent: TalkAgent, event_bus: EventBus) -> Starlette:
         # Bundle y recursos estáticos servidos desde dist/ (compilado por Vite)
         Mount(
             "/static",
-            SmartCacheStaticFiles(directory=str(web_root)),
+            SmartCacheStaticFiles(directory=str(DIST_DIR), check_dir=False),
             name="static",
         ),
+        Route("/api/{path:path}", unknown_api, methods=["GET", "POST"]),
+        # Cada vista tiene su dirección (/chat, /analiticas...): al abrirla o
+        # recargarla, el servidor entrega la app y ella muestra la vista.
+        Route("/{path:path}", view_page),
     ]
 
     @asynccontextmanager
     async def lifespan(app_instance: Starlette) -> AsyncGenerator[None]:
-        task = asyncio.create_task(_watch_static_files(ws_manager)) if IS_DEV else None
+        task = asyncio.create_task(_watch_frontend(ws_manager)) if IS_DEV else None
         try:
             yield
         finally:
@@ -694,7 +702,7 @@ def create_app(bot: Bot, agent: TalkAgent, event_bus: EventBus) -> Starlette:
 async def _rebuild_vite_bundle() -> bool:
     """Ejecuta `pnpm run build` de forma asíncrona cuando cambian archivos en dev."""
     pnpm_bin = shutil.which("pnpm")
-    if not pnpm_bin or not (PROJECT_ROOT / "vite.config.js").exists():
+    if not pnpm_bin:
         return True
     try:
         proc = await asyncio.create_subprocess_exec(
@@ -718,17 +726,21 @@ async def _rebuild_vite_bundle() -> bool:
         return False
 
 
-async def _watch_static_files(ws_manager: WebSocketManager) -> None:
-    """Vigila STATIC_DIR en desarrollo, recompila con Vite y emite live reload."""
+async def _watch_frontend(ws_manager: WebSocketManager) -> None:
+    """Vigila frontend/ en desarrollo, recompila con Vite y emite live reload."""
     try:
         from watchfiles import awatch
     except ImportError:
         LOGGER.debug("watchfiles no disponible; live reload desactivado")
         return
 
-    LOGGER.info("Live reload + Vite build activo: vigilando %s", STATIC_DIR)
+    if not FRONTEND_DIR.exists():
+        LOGGER.debug("Sin código de la interfaz en %s; live reload off", FRONTEND_DIR)
+        return
+
+    LOGGER.info("Live reload + Vite build activo: vigilando %s", FRONTEND_DIR)
     try:
-        async for changes in awatch(STATIC_DIR):
+        async for changes in awatch(FRONTEND_DIR):
             LOGGER.info(
                 "Cambios detectados en frontend (%d). Recompilando con Vite...",
                 len(changes),
@@ -738,4 +750,4 @@ async def _watch_static_files(ws_manager: WebSocketManager) -> None:
     except asyncio.CancelledError:
         pass
     except Exception:
-        LOGGER.exception("Error en el watcher de archivos estáticos")
+        LOGGER.exception("Error al vigilar el código de la interfaz")

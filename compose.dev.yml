@@ -1,0 +1,24 @@
+# Base de datos local para desarrollo. Se maneja con: uv run python extra/local_db.py
+name: bot-tv-dev
+
+services:
+  db:
+    image: postgres:17.2
+    container_name: bot-tv-dev-db
+    environment:
+      POSTGRES_USER: bot_tv
+      POSTGRES_PASSWORD: local
+      POSTGRES_DB: bot_tv
+    # Solo escucha en este equipo: la copia contiene datos de personas reales.
+    ports:
+      - '127.0.0.1:54329:5432'
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U bot_tv -d bot_tv']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  db-data:

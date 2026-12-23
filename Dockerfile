@@ -4,8 +4,8 @@
 FROM node:24-slim AS frontend-builder
 WORKDIR /build
 RUN corepack enable
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml vite.config.js ./
-COPY src/bot_tv/web/static ./src/bot_tv/web/static
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY frontend ./frontend
 RUN pnpm install --frozen-lockfile && pnpm run build
 
 # ── Etapa 2: Runtime ligero de Python + Uvicorn + TwitchIO ──

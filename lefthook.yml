@@ -1,5 +1,5 @@
 # lefthook.yml
-# Configuración rápida de Git Hooks para el proyecto híbrido Python + JS.
+# Configuración rápida de Git Hooks para el proyecto híbrido Python + React.
 
 pre-commit:
   parallel: true
@@ -17,16 +17,19 @@ pre-commit:
       glob: '*.py'
       run: uv run pyrefly check --min-severity warn
 
-    # ── JAVASCRIPT/TYPESCRIPT (Frontend) ──
+    # ── TYPESCRIPT/REACT (Frontend) ──
     oxlint:
-      glob: 'src/bot_tv/web/static/**/*.js'
+      glob: 'frontend/**/*.{ts,tsx,js}'
       run: pnpm exec oxlint --fix {staged_files}
       stage_fixed: true
     eslint:
-      glob: 'src/bot_tv/web/static/**/*.js'
+      glob: 'frontend/**/*.{ts,tsx,js}'
       run: pnpm exec eslint --fix {staged_files}
       stage_fixed: true
     prettier:
-      glob: 'src/bot_tv/web/static/**/*.{js,html,css}'
+      glob: 'frontend/**/*.{ts,tsx,js,css,html,json}'
       run: pnpm exec prettier --write {staged_files}
       stage_fixed: true
+    typecheck:
+      glob: '**/*.{ts,tsx}'
+      run: pnpm run typecheck

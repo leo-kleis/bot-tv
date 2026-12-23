@@ -6,6 +6,25 @@ la reemplaza (GOV-005).
 Desde el 2026-12-23 los cambios de diseño se anotan en la sección "Cambios" de [brief.md](brief.md).
 Aquí quedan solo las desviaciones respecto del plugin.
 
+## 2026-12-23 · Desviaciones vigentes con React y las piezas del plugin
+
+- Cambio: la interfaz pasó a React y usa las piezas del registro. Los nombres de las variables son los de Base; los valores son los de bot-tv. Esta tabla reemplaza a la de la entrada anterior:
+
+| Regla | Alcance en bot-tv |
+|---|---|
+| `FND-013` | Los valores quedan fuera de los rangos sugeridos porque la paleta es la de bot-tv. Pasan los 112 pares de Base (`check-contrast.ts --app frontend/src/styles/index.css`) y los propios (`--palette design/contrast.json`) |
+| `FND-009`, `FND-014` | Esquinas de 8, 10 y 14 px, letra Outfit y piso de 11 px |
+| `FND-011` | Se mantienen el relleno en degradado de los botones, los brillos suaves y las superficies translúcidas, limitados a lo que dice "Base de esta app" en el brief |
+| `FND-019` | Solo modo oscuro |
+| `A11Y-019` | Hay tooltips en contadores que no reciben foco. Solo repiten un texto `sr-only`; nunca son la única fuente |
+| `FND-018` | La barra de escribir (`Composer`), los avisos (`Toaster`) y la foto de usuario (`UserAvatar`) son propios. `sonner` no muestra los avisos de a uno con los fallos primero, y la foto de la pieza `avatar` pide todas las imágenes a la vez |
+
+- Ya no son desviaciones: `FND-001`, `FND-003`, `FND-020` (iconos lucide), `LAY-005` y `DVZ-008`.
+- Piezas editadas en el proyecto, todas en `frontend/src/components/ui/`: el foco pasa de sombra a contorno en todas; `button` (variantes, tamaños y `blocked`), `select`, `input`, `textarea`, `tabs`, `switch`, `slider`, `popover`, `dropdown-menu`, `tooltip`, `dialog`, `alert-dialog` y `sheet` toman el aspecto de bot-tv; `avatar` y `chart` quedan solo con lo que se usa.
+- Reglas: GOV-001, GOV-005, FND-025
+- Por qué: migración completa del frontend, manteniendo el aspecto
+- Pedido por: leo-kleis
+
 ## 2026-12-23 · Desviaciones vigentes con el plugin 0.26
 
 - Cambio: el plugin pasó de 326 a 118 reglas y tiene un solo tema (Base). bot-tv mantiene su identidad propia. Esta tabla reemplaza a la de "Se conserva la identidad visual propia de bot-tv":

@@ -18,29 +18,29 @@ Seguir y moderar el chat del directo sin perder eventos mientras se transmite (s
 ### Restricciones
 
 - Legales: ninguna
-- Marca: identidad propia de bot-tv (`src/bot_tv/web/static/css/variables.css`)
+- Marca: identidad propia de bot-tv (`frontend/src/styles/index.css`)
 - Datos y técnica: eventos en vivo por WebSocket; máximo 3 clientes en producción; PWA instalable
 - Plazos o alcance: no hay modo claro
 
 ## Base de esta app
 
-- Sistema: propio, en vez del tema Base del plugin (`GOV-005`; ver [decisions.md](decisions.md))
+- Sistema: las piezas y los nombres de variables de Base, con los valores de bot-tv (`GOV-005`; ver [decisions.md](decisions.md))
 - Identidad: superficies violeta oscuro, un acento morado y brillos suaves. El brillo se reserva para la acción principal, el estado de conexión, el foco y el hover; no para títulos, etiquetas ni tarjetas
-- Acción principal: relleno `--accent-fill` con texto blanco; sobre rellenos claros, texto `--on-bright`
-- Etiquetas: mayúscula inicial, 12 px y peso 600; las mayúsculas quedan solo para LIVE y las insignias cortas del panel "En canal" (MOD, VIP)
-- Esquinas: `--radius` 14 px, `--radius-sm` 10 px, `--radius-xs` 8 px
+- Acción principal: relleno `bg-primary-fill` con texto blanco; sobre rellenos claros, texto `--background`
+- Etiquetas: mayúscula inicial, 12 px y peso 600 (`text-label`); las mayúsculas quedan solo para LIVE
+- Esquinas: ventanas y paneles 14 px (`rounded-xl`), botones, campos y tarjetas 10 px (`rounded-lg`), controles chicos 8 px (`rounded-sm`)
 - Superficie: web
-- Plantilla: ninguna, porque el stack y la identidad no son los del plugin
+- Plantilla: ninguna; las vistas conservan la distribución de la versión anterior
 - Módulos de reglas: governance, foundations, accessibility, usability, patterns, layout, content, motion, data-viz, fluidity, performance
 
 ### Entrega
 
-- Stack: Preact + HTM + CSS propio + Chart.js, empaquetado con Vite
-- Componentes del registro: no aplica
+- Stack: React + TypeScript + Tailwind, con Recharts en los gráficos, empaquetado con Vite (`frontend/`)
+- Componentes del registro: instalados en `frontend/src/components/ui/`, con el aspecto de bot-tv
 - Modos: oscuro (único modo)
 - Densidad: compacta (supuesto)
-- Texto: español de Chile, mayúscula inicial; números y fechas es-CL con reloj de 24 horas (`APP_LOCALE` en `lib/utils.js`)
-- Logo: `src/bot_tv/web/static/icons/`
+- Texto: español de Chile, mayúscula inicial; números y fechas es-CL con reloj de 24 horas (`APP_LOCALE` en `frontend/src/lib/format.ts`)
+- Logo: `frontend/public/icons/`
 - Imágenes de referencia: ninguna
 
 ## Vistas por dispositivo
@@ -50,6 +50,33 @@ Tamaños a sostener: 320 px de ancho, 360x800, 768x1024, 1440x900 y horizontal 8
 ## Pantallas
 
 La tarea y el contenido de cada pestaña (Chat, Stream, Comunidad, Analíticas, Agente) están en [docs/features.md](../docs/features.md). Agrega aquí una sección solo para pantallas o flujos nuevos.
+
+### Configuración
+
+Estado: propuesta del 2026-12-23, por confirmar con el plan de la migración a React.
+
+- Tarea: conectar con Twitch la cuenta del bot y la del streamer, y saber si el bot está funcionando
+- Cómo se llega: botón de engranaje en la cabecera, en todas las vistas, y dirección propia (`/configuracion`). Las cinco pestañas no cambian (supuesto)
+- Plantilla: `settings` del plugin, con el aspecto de bot-tv; el orden de la primera vez viene de `onboarding`
+- Secciones, en este orden:
+  1. **Cuentas de Twitch:** una fila por cuenta (Bot, Streamer) con avatar, nombre y estado. El nombre lo entrega Twitch al conectar; nadie lo escribe. Estados: Conectada, Sin conectar, Faltan permisos o Sesión vencida
+  2. **Bot:** En marcha, Iniciando, Detenido o Con error, con el motivo cuando no está en marcha
+  3. **Aplicación de Twitch:** la dirección de retorno que se registra en la consola de Twitch, y si el servidor tiene sus credenciales. El secreto y los tokens nunca se muestran
+- Acciones: conectar una cuenta, volver a conectarla, desconectarla (pide confirmación), iniciar el bot, reintentar, copiar la dirección de retorno
+- Primera vez: sin cuentas conectadas, la app abre aquí. Las demás pestañas explican qué falta y llevan a Configuración
+- Al volver de Twitch: la fila muestra el resultado. Si se canceló, venció o falló, dice qué pasó y ofrece intentarlo de nuevo
+- Totales: ninguno
+
+## Criterios de aceptación
+
+- CA-1: Chat, Stream, Analíticas, Comunidad y Agente conservan la distribución, los colores, la letra, los tamaños y los textos de la versión anterior a 360x800, 768x1024, 1440x900 y 812x375; solo cambian los iconos
+- CA-2: En Chat, los mensajes, raids, suscripciones, avisos y mensajes borrados aparecen sin mover la lectura cuando el chat está desplazado hacia arriba
+- CA-3: En Chat, se puede responder, borrar un mensaje y abrir el perfil de un usuario sin salir de la vista
+- CA-4: A 320 px de ancho ninguna vista corta texto ni se desplaza hacia los lados
+- CA-5: Paneles, menús y ventanas se cierran con Escape y con el botón atrás, y el foco vuelve a donde estaba
+- CA-6: En Configuración sin cuentas conectadas, Bot y Streamer aparecen "Sin conectar", cada una con su botón "Conectar"
+- CA-7: En Configuración, una cuenta conectada muestra su nombre y "Conectada"; un intento cancelado o fallido dice qué pasó y permite repetirlo
+- CA-8: Configuración nunca muestra un token ni el secreto, y desconectar pide confirmación con el nombre de la cuenta
 
 ## Supuestos
 
@@ -62,6 +89,19 @@ La tarea y el contenido de cada pestaña (Chat, Stream, Comunidad, Analíticas, 
 ## Cambios
 
 La entrada más reciente va primero (`GOV-005`).
+
+### 2026-12-23 · Migración a React
+
+Pedido por: leo-kleis. El aspecto se mantiene; estos son los cambios que se notan.
+
+| Qué cambió | Reglas | Por qué |
+|---|---|---|
+| Iconos de lucide en vez de Font Awesome | `FND-020` | Pedido; son los de las piezas del plugin |
+| Cada vista tiene su dirección (`/chat`, `/analiticas`...): recargar se queda en la vista abierta | — | Antes siempre volvía a Chat |
+| El botón atrás cierra también los paneles de Analíticas, los menús y los selectores | — | Solo lo hacían algunos paneles |
+| Al reconectar no se repiten los avisos de seguidores ya vistos | — | El servidor vuelve a enviar el historial |
+| Los botones que no se pueden usar por un motivo (Clip sin directo) reciben el foco y lo explican | `A11Y-019` | Con teclado no se podía saber por qué |
+| Enter en una confirmación con texto confirma | — | Había que ir hasta el botón |
 
 ### 2026-12-23 · Adaptación al plugin 0.26
 

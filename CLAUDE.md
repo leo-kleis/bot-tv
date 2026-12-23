@@ -1,6 +1,6 @@
 # bot-tv
 
-Dashboard web (PWA) y bot de Twitch con agente IA. Backend Python 3.14 (Starlette, TwitchIO, `asyncpg`), frontend Preact + HTM + CSS con Vite, esquema de base de datos con Prisma.
+Dashboard web (PWA) y bot de Twitch con agente IA. Backend Python 3.14 (Starlette, TwitchIO, `asyncpg`), frontend React + TypeScript + Tailwind con Vite (`frontend/`), esquema de base de datos con Prisma.
 
 Toda la configuración de agentes vive en `.agents/`. Este archivo solo redirige allí: no agregues reglas aquí.
 
@@ -31,4 +31,4 @@ Las rutas dentro de las reglas son relativas a la raíz del repositorio. Una reg
 ## Verificación del código modificado
 
 - Python: `uv run ruff check`, `uv run ruff format --check`, `uv run pyrefly check --min-severity warn`
-- Frontend: `pnpm run lint`, `pnpm run format:check`, `pnpm run build`
+- Frontend: `pnpm run typecheck`, `pnpm run lint`, `pnpm run format:check`, `pnpm run build`

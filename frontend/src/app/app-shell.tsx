@@ -1,0 +1,70 @@
+import { Suspense, useEffect } from 'react';
+import { Outlet, useLocation, useMatches, useNavigate } from 'react-router';
+
+import { LoadingState } from '@/components/view-states';
+import { TooltipProvider } from '@/components/ui/tooltip';
+import { ExitGuard, Header, MainTabs, Toaster } from '@/features/shell';
+import { useScreen } from '@/hooks/use-screen';
+import { PATHS } from '@/lib/paths';
+import { dispatch, useLive } from '@/live';
+
+const TOOLTIP_DELAY_MS = 350;
+
+/** Nombre de la vista abierta, que cada ruta declara en `handle`. */
+function useViewTitle(): string {
+  const handle: unknown = useMatches().at(-1)?.handle;
+  if (typeof handle !== 'object' || handle === null || !('title' in handle)) return '';
+  return typeof handle.title === 'string' ? handle.title : '';
+}
+
+/** Stream solo existe con el canal en vivo y en pantallas anchas: si deja de cumplirse, va a Chat. */
+function useLeaveStream(pathname: string): void {
+  const navigate = useNavigate();
+  const screen = useScreen();
+  const isOffline = useLive(state => state.historyLoaded && !state.stream.online);
+  const isSmall = screen === 'phone' || screen === 'short';
+  const mustLeave = pathname === PATHS.stream && (isOffline || isSmall);
+  useEffect(() => {
+    if (mustLeave) void navigate(PATHS.chat, { replace: true });
+  }, [mustLeave, navigate]);
+}
+
+/** Con Comunidad a la vista, las novedades de seguidores ya se están viendo. */
+function useSeeFollowers(isCommunity: boolean): void {
+  const unread = useLive(state => state.followers.unread);
+  useEffect(() => {
+    if (isCommunity && unread > 0) dispatch({ type: 'followers/seen' });
+  }, [isCommunity, unread]);
+}
+
+/** Marco de la app: cabecera, vistas, avisos y la vista abierta. */
+export function AppShell() {
+  const { pathname } = useLocation();
+  const title = useViewTitle();
+  const isCommunity = pathname === PATHS.community;
+  useLeaveStream(pathname);
+  useSeeFollowers(isCommunity);
+
+  useEffect(() => {
+    document.title = title ? `${title} – bot-tv` : 'bot-tv';
+  }, [title]);
+
+  return (
+    <TooltipProvider delayDuration={TOOLTIP_DELAY_MS}>
+      <div className="grid h-dvh grid-cols-[minmax(0,1fr)] grid-rows-[var(--header-height)_var(--tabs-height)_minmax(0,1fr)] [grid-template-areas:'header''tabs''view'] phone:grid-rows-[var(--header-height)_minmax(0,1fr)_auto] phone:[grid-template-areas:'header''view''tabs'] short:grid-cols-[76px_minmax(0,1fr)] short:grid-rows-[var(--header-height)_minmax(0,1fr)] short:[grid-template-areas:'header_header''tabs_view']">
+        <Header onEditStream={() => undefined} />
+        <MainTabs />
+        <main className="min-h-0 [grid-area:view]">
+          <h1 className="sr-only">{title}</h1>
+          <div id="vista" className="h-full">
+            <Suspense fallback={<LoadingState>Cargando...</LoadingState>}>
+              <Outlet />
+            </Suspense>
+          </div>
+        </main>
+      </div>
+      <Toaster hideFollowerNews={isCommunity} />
+      <ExitGuard />
+    </TooltipProvider>
+  );
+}

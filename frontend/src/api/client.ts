@@ -1,0 +1,117 @@
+import { z } from 'zod';
+
+const NETWORK_ERROR = 'No hay conexión con el servidor.';
+const UNEXPECTED_DATA = 'El servidor respondió con datos inesperados.';
+
+/** Fallo de una consulta, con un mensaje listo para mostrar. `status` es 0 si no hubo respuesta. */
+export class ApiError extends Error {
+  override readonly name = 'ApiError';
+
+  constructor(
+    message: string,
+    readonly status: number
+  ) {
+    super(message);
+  }
+}
+
+/** Todas las respuestas de /api/ usan este sobre: { ok, data } o { ok: false, error }. */
+const envelopeSchema = z.object({
+  ok: z.boolean(),
+  data: z.unknown().optional(),
+  error: z.string().optional(),
+});
+
+function isAbort(error: unknown): boolean {
+  return error instanceof DOMException && error.name === 'AbortError';
+}
+
+async function request<S extends z.ZodType>(
+  path: string,
+  schema: S,
+  init: RequestInit
+): Promise<z.output<S>> {
+  let response: Response;
+  let body: unknown;
+  try {
+    response = await fetch(path, init);
+    body = await response.json();
+  } catch (error) {
+    // Una consulta cancelada no es un fallo: TanStack Query la reconoce por su tipo.
+    if (isAbort(error)) throw error;
+    throw new ApiError(NETWORK_ERROR, 0);
+  }
+
+  const envelope = envelopeSchema.safeParse(body);
+  if (!response.ok || !envelope.success || !envelope.data.ok) {
+    const message = envelope.success ? envelope.data.error : undefined;
+    throw new ApiError(message ?? `Error del servidor (HTTP ${response.status}).`, response.status);
+  }
+
+  const parsed = schema.safeParse(envelope.data.data);
+  if (!parsed.success) {
+    console.warn(`Respuesta inesperada de ${path}`, z.prettifyError(parsed.error));
+    throw new ApiError(UNEXPECTED_DATA, response.status);
+  }
+  return parsed.data;
+}
+
+/** Arma la dirección con sus parámetros; los vacíos no se envían. */
+export function withQuery(
+  path: string,
+  params: Record<string, string | number | null | undefined>
+): string {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value != null && value !== '') query.set(key, String(value));
+  }
+  const text = query.toString();
+  return text ? `${path}?${text}` : path;
+}
+
+export function apiGet<S extends z.ZodType>(
+  path: string,
+  schema: S,
+  signal?: AbortSignal
+): Promise<z.output<S>> {
+  return request(path, schema, { signal: signal ?? null });
+}
+
+export function apiPost<S extends z.ZodType>(
+  path: string,
+  body: Record<string, unknown>,
+  schema: S
+): Promise<z.output<S>> {
+  return request(path, schema, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+}
+
+/** Lee un servicio externo (emotes). Si falla, la app sigue sin esos datos. */
+export async function getExternal(url: string, signal?: AbortSignal): Promise<unknown> {
+  try {
+    const response = await fetch(url, { signal: signal ?? null });
+    return response.ok ? await response.json() : null;
+  } catch (error) {
+    if (isAbort(error)) throw error;
+    return null;
+  }
+}
+
+/** Lista tolerante: descarta los elementos que no cumplen el esquema en vez de perderla completa. */
+export function listOf<S extends z.ZodType>(item: S, label: string) {
+  return z.array(z.unknown()).transform(raw => {
+    const valid: z.output<S>[] = [];
+    for (const element of raw) {
+      const parsed = item.safeParse(element);
+      if (parsed.success) valid.push(parsed.data);
+      else console.warn(`Se descartó un elemento de ${label}`, z.prettifyError(parsed.error));
+    }
+    return valid;
+  });
+}
+
+/** Para respuestas cuyo contenido no se usa. */
+export const ignoredSchema = z.unknown();

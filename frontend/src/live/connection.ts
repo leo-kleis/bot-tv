@@ -1,0 +1,103 @@
+import { parseServerMessage } from './events';
+import type { LiveAction } from './reducer';
+import { dispatch, dispatchAll } from './store';
+
+const FIRST_RETRY_MS = 1000;
+const MAX_RETRY_MS = 5000;
+const RETRY_FACTOR = 1.3;
+/** Pasado este tiempo sin respuesta, la interfaz se muestra como desconectada. */
+const FIRST_CONNECTION_TIMEOUT_MS = 2500;
+
+function socketUrl(): string {
+  const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  return `${protocol}//${window.location.host}/ws`;
+}
+
+/**
+ * Mantiene abierta la conexión con el servidor: reintenta cada vez más lento, y de inmediato al
+ * volver a la app o recuperar la red. Devuelve la función que la cierra.
+ */
+export function openLiveConnection(): () => void {
+  let socket: WebSocket | null = null;
+  let retryDelay = FIRST_RETRY_MS;
+  let retryTimer: number | undefined;
+  let queue: LiveAction[] = [];
+  let frame: number | undefined;
+
+  // Los eventos se juntan por fotograma: un historial de cientos se dibuja una sola vez.
+  function flush(): void {
+    frame = undefined;
+    const actions = queue;
+    queue = [];
+    dispatchAll(actions);
+  }
+
+  function enqueue(actions: readonly LiveAction[]): void {
+    queue.push(...actions);
+    frame ??= requestAnimationFrame(flush);
+  }
+
+  function receive(event: MessageEvent<unknown>): void {
+    const message = parseServerMessage(String(event.data));
+    if (!message) return;
+    if (message.kind === 'reload') window.location.reload();
+    else if (message.kind === 'history_end') enqueue([{ type: 'history/loaded' }]);
+    else enqueue(message.events);
+  }
+
+  function connect(): void {
+    window.clearTimeout(retryTimer);
+    if (socket) return;
+
+    const current = new WebSocket(socketUrl());
+    socket = current;
+    current.onopen = () => {
+      window.clearTimeout(firstTimeout);
+      retryDelay = FIRST_RETRY_MS;
+      dispatch({ type: 'connection/opened' });
+    };
+    current.onmessage = receive;
+    current.onclose = () => {
+      socket = null;
+      dispatch({ type: 'connection/closed' });
+      retryTimer = window.setTimeout(connect, retryDelay);
+      retryDelay = Math.min(retryDelay * RETRY_FACTOR, MAX_RETRY_MS);
+    };
+  }
+
+  function retryNow(): void {
+    if (socket) return;
+    retryDelay = FIRST_RETRY_MS;
+    connect();
+  }
+
+  function retryWhenVisible(): void {
+    if (document.visibilityState === 'visible') retryNow();
+  }
+
+  const firstTimeout = window.setTimeout(() => {
+    if (socket?.readyState !== WebSocket.OPEN) dispatch({ type: 'connection/closed' });
+  }, FIRST_CONNECTION_TIMEOUT_MS);
+
+  window.addEventListener('online', retryNow);
+  window.addEventListener('pageshow', retryNow);
+  window.addEventListener('focus', retryNow);
+  document.addEventListener('visibilitychange', retryWhenVisible);
+  connect();
+
+  return () => {
+    window.clearTimeout(firstTimeout);
+    window.clearTimeout(retryTimer);
+    if (frame !== undefined) cancelAnimationFrame(frame);
+    window.removeEventListener('online', retryNow);
+    window.removeEventListener('pageshow', retryNow);
+    window.removeEventListener('focus', retryNow);
+    document.removeEventListener('visibilitychange', retryWhenVisible);
+    if (socket) {
+      socket.onopen = null;
+      socket.onmessage = null;
+      socket.onclose = null;
+      socket.close();
+    }
+  };
+}
