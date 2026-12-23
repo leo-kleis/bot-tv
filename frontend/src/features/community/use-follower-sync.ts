@@ -6,7 +6,7 @@ import { syncFollowers } from '@/api/users';
 /** Cuánto se queda a la vista el aviso de que la sincronización terminó. */
 const RESULT_VISIBLE_MS = 5000;
 
-export interface SyncResult {
+interface SyncResult {
   ok: boolean;
   message: string;
 }

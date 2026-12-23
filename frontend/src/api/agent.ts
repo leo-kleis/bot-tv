@@ -8,7 +8,6 @@ const modelSchema = z.object({
   display_name: z.string(),
   enabled: z.boolean(),
 });
-export type AgentModel = z.infer<typeof modelSchema>;
 
 /** Solo los modelos que se pueden elegir. */
 export function agentModelsQuery() {

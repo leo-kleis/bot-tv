@@ -4,6 +4,8 @@
  */
 interface BackLayer {
   close: () => void;
+  /** Falso mientras no se puede cerrar: el botón atrás no hace nada. */
+  canClose: () => boolean;
 }
 
 const layers: BackLayer[] = [];
@@ -49,18 +51,18 @@ function handleBack(): void {
   if (isWaitingForBack) {
     isWaitingForBack = false;
   } else {
-    while (layers.length > depthInHistory()) layers.pop()?.close();
+    while (layers.length > depthInHistory() && layers.at(-1)?.canClose()) layers.pop()?.close();
   }
   scheduleSync();
 }
 
 /** Registra algo abierto. Devuelve la función que lo da por cerrado. */
-export function addBackLayer(close: () => void): () => void {
+export function addBackLayer(close: () => void, canClose: () => boolean): () => void {
   if (!isListening) {
     isListening = true;
     window.addEventListener('popstate', handleBack);
   }
-  const layer: BackLayer = { close };
+  const layer: BackLayer = { close, canClose };
   layers.push(layer);
   scheduleSync();
   return () => {

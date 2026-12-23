@@ -4,6 +4,7 @@ import { useId, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { parseUrl } from '@/lib/format';
 import { notify } from '@/live';
 
 import { Section } from './section';
@@ -12,7 +13,7 @@ const TWITCH_CONSOLE_URL = 'https://dev.twitch.tv/console/apps';
 
 /** Twitch solo vuelve a direcciones con HTTPS, salvo localhost. */
 function isAcceptedByTwitch(address: string): boolean {
-  const url = URL.parse(address);
+  const url = parseUrl(address);
   return url?.protocol === 'https:' || url?.hostname === 'localhost';
 }
 

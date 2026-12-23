@@ -15,6 +15,8 @@ import { BotSection } from './bot-section';
 import { type LoginResult, ROLE_LABELS, useLoginResult } from './login-result';
 import { Section } from './section';
 
+const OFFLINE_REFRESH_MS = 5000;
+
 function needsAttention(account: TwitchAccount): boolean {
   return account.user_id === null || account.is_expired || account.missing_scopes.length > 0;
 }
@@ -31,14 +33,33 @@ function useAnnounceLogin(result: LoginResult | null): void {
   }, [result, navigate]);
 }
 
-function SettingsContent({ result }: { result: LoginResult | null }) {
+/** Las cuentas, al día con lo que pasa en vivo. */
+function useAccounts() {
   const queryClient = useQueryClient();
-  const query = useQuery(accountsQuery());
-  const botState = useLive(state => state.bot.state);
-  // El bot es quien descubre que una sesión venció.
+  const isConnected = useLive(state => state.connected);
+  const live = useLive(state => state.bot);
+  const query = useQuery({
+    ...accountsQuery(),
+    // Sin WebSocket nadie avisa los cambios: hay que preguntar.
+    refetchInterval: current =>
+      isConnected || current.state.data === undefined ? false : OFFLINE_REFRESH_MS,
+  });
+  const reported = query.data?.bot;
+  const isLive = isConnected && live.state !== 'unknown';
+
+  // El bot es quien descubre que una sesión venció: si cambió desde la última respuesta, las
+  // cuentas también pueden haber cambiado.
+  const isOutdated =
+    isLive && (query.isError || (reported !== undefined && reported.state !== live.state));
   useEffect(() => {
-    void queryClient.invalidateQueries({ queryKey: ACCOUNTS_KEY });
-  }, [botState, queryClient]);
+    if (isOutdated) void queryClient.invalidateQueries({ queryKey: ACCOUNTS_KEY });
+  }, [isOutdated, live.state, queryClient]);
+
+  return { query, bot: isLive || !reported ? live : reported };
+}
+
+function SettingsContent({ result }: { result: LoginResult | null }) {
+  const { query, bot } = useAccounts();
 
   if (query.isPending) return <LoadingState>Cargando las cuentas...</LoadingState>;
   if (query.isError) {
@@ -76,7 +97,7 @@ function SettingsContent({ result }: { result: LoginResult | null }) {
           ))}
         </ul>
       </Section>
-      <BotSection hasAccounts={accounts.every(account => account.user_id !== null)} />
+      <BotSection bot={bot} hasAccounts={accounts.every(account => account.user_id !== null)} />
       <AppSection redirectUri={redirectUri} />
     </>
   );

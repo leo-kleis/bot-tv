@@ -28,7 +28,7 @@ export const routes: RouteObject[] = [
             ],
           },
           { path: PATHS.settings, element: <Settings />, handle: { title: 'Configuración' } },
-          { path: '*', element: <NotFound /> },
+          { path: '*', element: <NotFound />, handle: { title: 'Página no encontrada' } },
         ],
       },
     ],

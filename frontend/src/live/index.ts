@@ -1,5 +1,5 @@
 export { openLiveConnection } from './connection';
-export type { LiveEventData } from './events';
+export { botStateSchema, type LiveEventData } from './events';
 export {
   type AgentConversation,
   type BotStatus,

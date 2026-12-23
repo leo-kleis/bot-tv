@@ -1,4 +1,4 @@
-export interface RoleFlags {
+interface RoleFlags {
   is_moderator?: boolean;
   is_vip?: boolean;
   is_subscriber?: boolean;

@@ -29,7 +29,7 @@ from bot_tv.utils.security import get_fernet
 LOGGER = logging.getLogger(__name__)
 
 AUTHORIZE_URL = "https://id.twitch.tv/oauth2/authorize"
-TOKEN_URL = "https://id.twitch.tv/oauth2/token"  # noqa: S105
+EXCHANGE_URL = "https://id.twitch.tv/oauth2/token"
 VALIDATE_URL = "https://id.twitch.tv/oauth2/validate"
 REVOKE_URL = "https://id.twitch.tv/oauth2/revoke"
 
@@ -137,7 +137,7 @@ async def finish_login(attempt: LoginAttempt, code: str) -> LoginTokens:
     """Cambia el código por los tokens y averigua de qué cuenta son."""
     issued = await _request(
         "POST",
-        TOKEN_URL,
+        EXCHANGE_URL,
         action="el código de inicio de sesión",
         data={
             "client_id": CLIENT_ID,

@@ -144,6 +144,11 @@ export function AccountRow({ account, isNext, blocked, failure }: AccountRowProp
   const roleLabel = ROLE_LABELS[role];
   const isConnected = userId !== null;
   const connectRef = useRef<HTMLButtonElement>(null);
+  const connectLabel = isLeaving
+    ? 'Abriendo Twitch...'
+    : isConnected
+      ? 'Volver a conectar'
+      : 'Conectar';
 
   return (
     <li className="grid gap-3 border-t border-line-soft py-4 first:border-t-0 first:pt-1 last:pb-0 short:py-2.5">
@@ -193,13 +198,13 @@ export function AccountRow({ account, isNext, blocked, failure }: AccountRowProp
           <Button
             ref={connectRef}
             variant={isNext ? 'default' : 'secondary'}
-            aria-label={`${isConnected ? 'Volver a conectar' : 'Conectar'} ${roleLabel}`}
+            aria-label={`${connectLabel} ${roleLabel}`}
             blocked={blocked || isLeaving}
             className="min-h-9 px-3.5 text-body-sm phone:min-h-11"
             onClick={start}
           >
             {isLeaving ? <Spinner aria-hidden="true" /> : <TwitchIcon className="size-4" />}
-            {isLeaving ? 'Abriendo Twitch...' : isConnected ? 'Volver a conectar' : 'Conectar'}
+            {connectLabel}
           </Button>
         </div>
       </div>

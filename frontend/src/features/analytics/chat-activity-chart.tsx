@@ -17,12 +17,11 @@ import { ChartBarsContext } from './bar-context';
 import { ChartBar } from './bar-shape';
 import { useBarNavigation } from './bar-navigation';
 import { ChartBody, ChartCard, TooltipLine } from './chart-card';
-import { itemAt, messagesText } from './helpers';
+import { itemAt, messagesText, MS_PER_MINUTE } from './helpers';
 import { AXIS_TITLE_STYLE, CHART_HEIGHT_CLASS, CHART_MARGIN, GRID_STROKE } from './layout';
 import type { MessagesSelection } from './selection';
 import { useIntroAnimation } from './use-intro-animation';
 
-const MS_PER_MINUTE = 60_000;
 const SERIES_COLOR = 'var(--ring)';
 const BAR_CLASS = 'fill-ring/65 stroke-ring hover:fill-ring';
 const INTERVAL_OPTIONS = CHAT_INTERVALS.map(minutes => ({

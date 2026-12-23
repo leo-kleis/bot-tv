@@ -26,6 +26,16 @@ function isAbort(error: unknown): boolean {
   return error instanceof DOMException && error.name === 'AbortError';
 }
 
+/** undefined si no es JSON, como la página de error de un proxy: la respuesta llegó, no es la red. */
+async function readBody(response: Response): Promise<unknown> {
+  try {
+    return await response.json();
+  } catch (error) {
+    if (error instanceof SyntaxError) return undefined;
+    throw error;
+  }
+}
+
 async function request<S extends z.ZodType>(
   path: string,
   schema: S,
@@ -35,7 +45,7 @@ async function request<S extends z.ZodType>(
   let body: unknown;
   try {
     response = await fetch(path, init);
-    body = await response.json();
+    body = await readBody(response);
   } catch (error) {
     // Una consulta cancelada no es un fallo: TanStack Query la reconoce por su tipo.
     if (isAbort(error)) throw error;

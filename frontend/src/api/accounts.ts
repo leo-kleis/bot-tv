@@ -1,6 +1,8 @@
 import { queryOptions } from '@tanstack/react-query';
 import { z } from 'zod';
 
+import { botStateSchema } from '@/live';
+
 import { apiGet, apiPost, ignoredSchema } from './client';
 
 const roleSchema = z.enum(['bot', 'broadcaster']);
@@ -22,6 +24,8 @@ export type TwitchAccount = z.infer<typeof accountSchema>;
 
 const accountsSchema = z.object({
   accounts: z.array(accountSchema),
+  /** El mismo estado que llega en vivo, para cuando no hay WebSocket. */
+  bot: z.object({ state: botStateSchema, message: z.string().nullable() }),
   /** Dirección que se registra en la consola de Twitch. */
   redirect_uri: z.string(),
   /** Por qué este servidor no deja cambiar las cuentas; null si deja. */

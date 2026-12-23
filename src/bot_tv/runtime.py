@@ -6,6 +6,7 @@ import asyncio
 import contextlib
 import logging
 import time
+from collections.abc import AsyncGenerator
 from typing import TYPE_CHECKING
 
 import twitchio
@@ -73,6 +74,17 @@ class BotRuntime:
             await self._cancel()
             self._launch()
 
+    @contextlib.asynccontextmanager
+    async def stopped(self) -> AsyncGenerator[None]:
+        """Detiene el bot, no deja que nadie lo inicie, y lo inicia al salir."""
+        async with self._lock:
+            await self._cancel()
+            await self._set_status(BotState.STOPPED, STOPPED_MSG)
+            try:
+                yield
+            finally:
+                self._launch()
+
     async def stop(self) -> None:
         """Detiene el bot y espera a que cierre todo lo que abrió."""
         async with self._lock:
@@ -84,12 +96,11 @@ class BotRuntime:
             self._task = asyncio.create_task(self._supervise(), name="bot-runtime")
 
     async def _cancel(self) -> None:
-        task, self._task = self._task, None
+        task = self._task
         if task is None or task.done():
             return
         task.cancel()
-        with contextlib.suppress(asyncio.CancelledError):
-            await task
+        await asyncio.wait({task})
 
     async def _set_status(self, state: BotState, message: str | None = None) -> None:
         if (state, message) == (self.status.state, self.status.message):
@@ -100,6 +111,7 @@ class BotRuntime:
     async def _supervise(self) -> None:
         """Mantiene el bot en marcha: ante un fallo pasajero espera y lo reintenta."""
         delay = _FIRST_RETRY_SECONDS
+        task = asyncio.current_task()
         while True:
             started = time.monotonic()
             await self._set_status(BotState.STARTING)
@@ -118,6 +130,10 @@ class BotRuntime:
                 LOGGER.exception("El bot se detuvo por un error")
                 reason = _describe(e)
 
+            # Un error al cerrar reemplaza a la cancelación: sin esto, volvería a
+            # iniciarse el bot que se acaba de detener.
+            if task is not None and task.cancelling():
+                return
             if time.monotonic() - started >= _STABLE_RUN_SECONDS:
                 delay = _FIRST_RETRY_SECONDS
             LOGGER.warning("%s Se reintentará en %.0f s.", reason, delay)
@@ -168,8 +184,7 @@ class BotRuntime:
             agent = TalkAgent(bot, model=GEMINI_MODEL)
             await agent.initialize()
             bot.agent = agent
-            self.bot, self.agent = bot, agent
-            ready = asyncio.create_task(self._announce_ready(bot))
+            ready = asyncio.create_task(self._announce_ready(bot, agent))
             try:
                 # Sin adaptador: abriría otro servidor web, y los eventos llegan por
                 # WebSocket.
@@ -181,8 +196,9 @@ class BotRuntime:
                 ready.cancel()
                 await agent.close()
 
-    async def _announce_ready(self, bot: Bot) -> None:
+    async def _announce_ready(self, bot: Bot, agent: TalkAgent) -> None:
         await bot.wait_until_ready()
+        self.bot, self.agent = bot, agent
         await self._set_status(BotState.RUNNING)
 
 

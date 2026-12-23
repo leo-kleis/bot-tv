@@ -114,7 +114,7 @@ export function ConfirmDialog({
     if (!pending) onCancel();
   }
 
-  useBackToClose(open && closeOnBack, cancel);
+  useBackToClose(open && closeOnBack, cancel, pending);
 
   return (
     <AlertDialog open={open} onOpenChange={isOpen => !isOpen && cancel()}>

@@ -32,7 +32,6 @@ const usersPageSchema = z.object({
   page: z.number(),
   limit: z.number(),
 });
-export type UsersPage = z.infer<typeof usersPageSchema>;
 
 export type FollowFilter = 'all' | 'follower' | 'not_follower' | 'unfollower';
 export type RoleFilter = 'all' | 'moderator' | 'vip' | 'subscriber' | 'bot';
@@ -112,7 +111,7 @@ const userMessagesSchema = z.object({
   offset: z.number(),
 });
 
-export interface MessageFilters {
+interface MessageFilters {
   search: string;
   since: string;
   until: string;
@@ -157,7 +156,7 @@ const userRolesSchema = z.object({
   is_vip: flag,
   is_subscriber: flag,
 });
-export type UserRoles = z.infer<typeof userRolesSchema>;
+type UserRoles = z.infer<typeof userRolesSchema>;
 
 /** Consulta en Twitch los roles vigentes del usuario y los guarda. */
 export function syncUserRoles(username: string): Promise<UserRoles> {

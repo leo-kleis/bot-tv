@@ -3,7 +3,7 @@ import { Crown, Heart, HeartCrack, type LucideIcon } from 'lucide-react';
 import { formatDate, formatElapsed } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
-export interface FollowFlags {
+interface FollowFlags {
   is_broadcaster?: boolean;
   is_follower?: boolean;
   followed_at?: string | null | undefined;

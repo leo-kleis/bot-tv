@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import TYPE_CHECKING
 
 from starlette.requests import Request
 from starlette.responses import Response
@@ -24,9 +23,6 @@ from bot_tv.web.api.helpers import (
     get_agent,
     get_bot,
 )
-
-if TYPE_CHECKING:
-    pass
 
 
 async def endpoint_switch_model(request: Request) -> Response:

@@ -5,7 +5,7 @@ import { startBot } from '@/api/accounts';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { cn } from '@/lib/utils';
-import { type BotStatus, notify, useLive } from '@/live';
+import { type BotStatus, notify } from '@/live';
 
 import { Section } from './section';
 
@@ -37,8 +37,8 @@ function StateLabel({ state }: { state: BotStatus['state'] }) {
 }
 
 /** En qué está el bot y, si no está en marcha, por qué y cómo ponerlo. */
-export function BotSection({ hasAccounts }: { hasAccounts: boolean }) {
-  const { state, message } = useLive(live => live.bot);
+export function BotSection({ bot, hasAccounts }: { bot: BotStatus; hasAccounts: boolean }) {
+  const { state, message } = bot;
   const start = useMutation({
     mutationFn: startBot,
     onError: error => notify.error(error.message),

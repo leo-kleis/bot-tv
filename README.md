@@ -122,7 +122,7 @@ Vite redirige transparentemente las rutas `/api` y `/ws` al backend en el puerto
 
 ### Base de datos local
 
-`extra/local_db.py` trabaja con una copia local en Docker, sin tocar la base real ni usar claves reales:
+`extra/local_db.py` trabaja con una copia local en Docker. De la base real solo lee, para el respaldo, y nunca copia los tokens; los comandos que ejecutas con `run` no reciben claves reales:
 
 ```bash
 uv run python extra/local_db.py setup          # respaldo, carga y datos de relleno

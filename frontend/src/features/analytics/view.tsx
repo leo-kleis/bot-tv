@@ -7,6 +7,7 @@ import {
   type ChatInterval,
   analyticsOverviewQuery,
   streamSessionsQuery,
+  topChattersQuery,
 } from '@/api/analytics';
 import { ErrorState } from '@/components/view-states';
 
@@ -44,12 +45,20 @@ export function View() {
     refetchInterval: query =>
       (query.state.data?.is_live ?? session?.is_live) ? LIVE_REFRESH_MS : false,
   });
+  // Sin directos registrados todavía puede haber chat reciente que mostrar.
+  const hasSessions = sessions.length > 0;
+  const recentQuery = useQuery({
+    ...topChattersQuery(''),
+    enabled: sessionsQuery.isSuccess && !hasSessions,
+  });
   const overview = overviewQuery.data;
   const refetchMs = (overview?.is_live ?? session?.is_live) ? LIVE_REFRESH_MS : false;
 
   const refreshing = useIsFetching({ queryKey: [ANALYTICS_KEY] }) > 0;
   const refresh = () => void queryClient.invalidateQueries({ queryKey: [ANALYTICS_KEY] });
-  const error = sessionsQuery.error ?? overviewQuery.error;
+  // Una consulta que deja de usarse conserva su error.
+  const recentError = hasSessions ? null : recentQuery.error;
+  const error = sessionsQuery.error ?? overviewQuery.error ?? recentError;
 
   function selectSession(id: string) {
     setChosenId(id);
@@ -57,10 +66,10 @@ export function View() {
   }
 
   function renderBody() {
-    if (!overview) return error ? null : <AnalyticsSkeleton />;
-    if (sessions.length === 0 && overview.total_messages === 0 && overview.total_events === 0) {
-      return <AnalyticsEmpty onRetry={refresh} />;
+    if (!overview || (!hasSessions && !recentQuery.data)) {
+      return error ? null : <AnalyticsSkeleton />;
     }
+    if (!hasSessions && recentQuery.data?.length === 0) return <AnalyticsEmpty onRetry={refresh} />;
     return (
       <Content
         key={streamId}

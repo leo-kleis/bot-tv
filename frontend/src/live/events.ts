@@ -33,6 +33,8 @@ const streamInfoSchema = z.object({
   timestamp,
 });
 
+export const botStateSchema = z.enum(['stopped', 'starting', 'running', 'failed']);
+
 /** Un esquema por evento del servidor: los mismos nombres de EVENT_TYPE_MAP en ws_handler.py. */
 const eventSchemas = {
   chat_message: channelUserSchema.extend({
@@ -140,7 +142,7 @@ const eventSchemas = {
   twitch_message_delete: z.object({ ...person, message_text: z.string(), timestamp }),
   irc_status: z.object({ connected: z.boolean(), timestamp }),
   bot_status: z.object({
-    state: z.enum(['stopped', 'starting', 'running', 'failed']),
+    state: botStateSchema,
     /** Por qué no está en marcha. */
     message: z.string().nullable(),
     timestamp,

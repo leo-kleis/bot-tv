@@ -1,6 +1,7 @@
 import type { StreamSession } from '@/api/analytics';
 import { formatDayMonth, formatNumber, formatTime } from '@/lib/format';
 
+export const MS_PER_MINUTE = 60_000;
 const SECONDS_PER_HOUR = 3600;
 const SECONDS_PER_MINUTE = 60;
 const MAX_TITLE_LENGTH = 36;

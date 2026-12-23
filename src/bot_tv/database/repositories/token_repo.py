@@ -11,6 +11,7 @@ from bot_tv.auth.accounts import (
     AccountCredentials,
     AccountRole,
     AccountRoleConflictError,
+    SessionExpiredError,
 )
 from bot_tv.database.repositories.base import BaseRepository
 from bot_tv.utils.security import decrypt_token, encrypt_token
@@ -37,9 +38,10 @@ class TokenRepository(BaseRepository):
         encrypted_refresh = encrypt_token(refresh)
 
         async def _save(conn: asyncpg.Connection) -> None:
+            # Dos conexiones a la vez no deben pisarse; leer sigue permitido.
+            await conn.execute("LOCK TABLE tokens IN SHARE ROW EXCLUSIVE MODE")
             current_role = await conn.fetchval(
-                "SELECT role FROM tokens WHERE user_id = $1 FOR UPDATE",
-                account.user_id,
+                "SELECT role FROM tokens WHERE user_id = $1", account.user_id
             )
             if current_role is not None and current_role != account.role:
                 raise AccountRoleConflictError(
@@ -102,7 +104,10 @@ class TokenRepository(BaseRepository):
         return {account.role: account for account in accounts}
 
     async def get_credentials(self, role: AccountRole) -> AccountCredentials | None:
-        """Cuenta de un rol con sus tokens; None si no hay o no se pueden descifrar."""
+        """Cuenta de un rol con sus tokens; None si no hay.
+
+        Si no se pueden descifrar no sirven: falla como una sesión vencida.
+        """
         row = await self._fetchrow(
             """
             SELECT user_id, username, role, scopes, connected_at, token, refresh
@@ -122,7 +127,7 @@ class TokenRepository(BaseRepository):
                 "TWITCH_CLIENT_SECRET. Hay que conectar la cuenta de nuevo.",
                 row["username"],
             )
-            return None
+            raise SessionExpiredError(role) from None
         return AccountCredentials(_to_account(row), token, refresh)
 
     async def delete_account(self, role: AccountRole) -> None:

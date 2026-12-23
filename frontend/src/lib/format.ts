@@ -110,16 +110,25 @@ export function formatClock(totalSeconds: number): string {
   return `${pad(hours)}:${pad(Math.floor(seconds / 60) % 60)}:${pad(seconds % 60)}`;
 }
 
+/** Como `URL.parse`, que falta en navegadores que la app todavía admite (Safari 16.4 y Chrome 111). */
+export function parseUrl(address: string): URL | null {
+  try {
+    return new URL(address);
+  } catch {
+    return null;
+  }
+}
+
 /** La dirección si es http(s); null si no se puede usar en un enlace o imagen. */
 export function safeHttpUrl(url: string | null | undefined): string | null {
   if (!url) return null;
-  const parsed = URL.parse(url);
+  const parsed = parseUrl(url);
   return parsed && (parsed.protocol === 'https:' || parsed.protocol === 'http:')
     ? parsed.href
     : null;
 }
 
-export type Rgb = readonly [number, number, number];
+type Rgb = readonly [number, number, number];
 
 const FALLBACK_COLOR = 'var(--highlight)';
 const MAX_SATURATION = 0.72;

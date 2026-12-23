@@ -8,11 +8,10 @@ import { ChartContainer, ChartTooltip, ChartTooltipCard } from '@/components/ui/
 import { formatNumber, formatTimeWithSeconds } from '@/lib/format';
 
 import { ChartBody, ChartCard, TooltipLine } from './chart-card';
-import { itemAt } from './helpers';
+import { itemAt, MS_PER_MINUTE } from './helpers';
 import { AXIS_TITLE_STYLE, CHART_HEIGHT_CLASS, CHART_MARGIN, GRID_STROKE } from './layout';
 import { useIntroAnimation } from './use-intro-animation';
 
-const MS_PER_MINUTE = 60_000;
 const MAX_POINTS_WITH_DOTS = 50;
 const SERIES_COLOR = 'var(--ring)';
 

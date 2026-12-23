@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import logging
 from typing import TYPE_CHECKING
 from urllib.parse import urlencode
@@ -9,7 +10,12 @@ from urllib.parse import urlencode
 from starlette.background import BackgroundTask
 from starlette.responses import JSONResponse, RedirectResponse
 
-from bot_tv.auth import ROLE_LABELS, AccountRole, AccountRoleConflictError
+from bot_tv.auth import (
+    ROLE_LABELS,
+    AccountRole,
+    AccountRoleConflictError,
+    SessionExpiredError,
+)
 from bot_tv.auth.twitch_login import (
     ATTEMPT_LIFETIME_SECONDS,
     LoginAttempt,
@@ -130,11 +136,11 @@ async def endpoint_twitch_callback(request: Request) -> Response:
     params = request.query_params
     role: AccountRole | None = None
     try:
+        if _blocked_reason():
+            raise LoginError(LoginResult.FAILED)
         attempt = LoginAttempt.open(request.cookies.get(ATTEMPT_COOKIE, ""))
         role = attempt.role
         attempt.check_state(params.get("state", ""))
-        if _blocked_reason():
-            raise LoginError(LoginResult.FAILED)
         if params.get("error") == "access_denied":
             raise LoginError(LoginResult.CANCELLED)
         if "error" in params or not params.get("code"):
@@ -166,14 +172,15 @@ async def endpoint_disconnect_account(request: Request) -> Response:
         return _err(reason, status=403)
 
     runtime = get_runtime(request)
-    await runtime.stop()
-    credentials = await runtime.token_repo.get_credentials(role)
-    if credentials is not None:
-        await revoke(credentials.token)
-    await runtime.token_repo.delete_account(role)
-    runtime.expired_roles.discard(role)
-    # Deja dicho en el estado qué falta conectar.
-    await runtime.start()
+    # Al salir, el inicio deja dicho en el estado qué falta conectar.
+    async with runtime.stopped():
+        # Si ya no se pueden descifrar los tokens, no hay con qué retirar el permiso.
+        with contextlib.suppress(SessionExpiredError):
+            credentials = await runtime.token_repo.get_credentials(role)
+            if credentials is not None:
+                await revoke(credentials.token)
+        await runtime.token_repo.delete_account(role)
+        runtime.expired_roles.discard(role)
     LOGGER.info("Cuenta %s desconectada.", ROLE_LABELS[role])
     return _ok()
 

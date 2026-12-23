@@ -129,7 +129,7 @@ El subsistema de seguridad en `src/bot_tv/utils/security.py` opera con un paquet
 1. **Clave Primaria (`ENCRYPTION_KEY`)**: Si está definida en `.env`, se utiliza para cifrar todos los tokens nuevos o actualizados.
 2. **Derivación HKDF (`TWITCH_CLIENT_SECRET`)**: Si no se provee `ENCRYPTION_KEY`, se deriva una clave simétrica de 32 bytes mediante HKDF (SHA-256) a partir del secret de Twitch.
 3. **Desencriptación de Respaldo**: Al descifrar, `MultiFernet` prueba la clave primaria y las claves derivadas legacy (HKDF, PBKDF2HMAC con 600.000 iteraciones y SHA-256).
-4. **Rotación Automática**: `decrypt_token_with_rotation` detecta si el token fue descifrado con una clave anterior y genera el nuevo payload cifrado para actualizarlo en PostgreSQL de forma transparente.
+4. **Cambio de clave**: los tokens guardados con una clave anterior se siguen leyendo, y quedan cifrados con la primaria la próxima vez que Twitch los renueva. Si ninguna clave los descifra, Configuración pide conectar la cuenta de nuevo.
 
 ### Tabla: `app_settings`
 

@@ -1,10 +1,12 @@
 import type { StreamEvents, TimelineEvent } from '@/api/analytics';
 import { formatExactDateTime, formatNumber } from '@/lib/format';
 
-const MS_PER_MINUTE = 60_000;
+import { MS_PER_MINUTE } from './helpers';
+
 const MAX_RECENT_USERS = 3;
 const REWARD_EVENT = 'channel_points';
-const DEFAULT_REWARD = 'Canje de puntos';
+/** El mismo nombre con que el servidor agrupa los canjes sin título. */
+const DEFAULT_REWARD = 'Recompensa';
 const NO_DATE = '—';
 
 const EVENT_LABELS: Record<string, string> = {

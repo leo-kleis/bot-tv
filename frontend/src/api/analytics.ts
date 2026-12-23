@@ -140,7 +140,6 @@ const eventSummarySchema = z.object({
   /** Espectadores de raids, bits o puntos gastados, según el tipo. */
   total_metric_value: z.number().nullish(),
 });
-export type EventSummary = z.infer<typeof eventSummarySchema>;
 
 const optionalText = z.string().nullish().catch(null);
 const optionalNumber = z.number().nullish().catch(null);
@@ -208,7 +207,7 @@ const sessionMessagesSchema = z.object({
 });
 
 /** Selección del panel de mensajes: un intervalo del directo o una persona. */
-export interface SessionMessagesFilter {
+interface SessionMessagesFilter {
   streamId: string;
   since?: string | null;
   until?: string | null;

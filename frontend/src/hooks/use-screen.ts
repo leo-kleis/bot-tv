@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
 /** Los cuatro tamaños de design/rules.md. Son los mismos de las variantes de styles/index.css. */
-export type Screen = 'phone' | 'tablet' | 'desktop' | 'short';
+type Screen = 'phone' | 'tablet' | 'desktop' | 'short';
 
 const QUERIES: readonly (readonly [Screen, MediaQueryList])[] = [
   ['short', window.matchMedia('(max-height: 480px)')],
