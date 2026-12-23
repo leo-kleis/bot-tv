@@ -118,7 +118,7 @@ uv run bot-tv
 pnpm dev
 ```
 
-Vite redirige transparentemente las rutas `/api` y `/ws` al backend en el puerto `8080`, mientras que el middleware ASGI permite el origen `http://localhost:5173` cuando `APP_ENV=development`. Para conectar cuentas de Twitch usa el puerto `8080`: es el que se registra como dirección de retorno.
+Vite redirige transparentemente las rutas `/api` y `/ws` al backend en el puerto `8080`, mientras que el middleware ASGI permite el puerto `5173` cuando `APP_ENV=development`. Si hay certificados en `certs/`, ambos abren con `https://`. Para conectar cuentas de Twitch usa el puerto `8080`: es el que se registra como dirección de retorno.
 
 ### Base de datos local
 

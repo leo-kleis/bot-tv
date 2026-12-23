@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 import tailwindcss from '@tailwindcss/vite';
@@ -10,6 +10,25 @@ const REPOSITORY = path.resolve(ROOT, '..');
 const OUTPUT = path.resolve(REPOSITORY, 'src/bot_tv/web/dist');
 const BACKEND = '127.0.0.1:8080';
 const VERSION_PLACEHOLDER = '__APP_VERSION__';
+
+/**
+ * Los certificados de certs/ con que el servidor de Python abre en HTTPS durante el desarrollo
+ * (main.py). Vite usa los mismos: el servidor no acepta peticiones de una página sin HTTPS.
+ */
+function readCertificates(): { cert: Buffer; key: Buffer } | undefined {
+  const folder = path.join(REPOSITORY, 'certs');
+  if (!existsSync(folder)) return undefined;
+  const files = readdirSync(folder)
+    .filter(file => file.endsWith('.pem'))
+    .sort();
+  const key = files.find(file => file.endsWith('-key.pem'));
+  const cert = files.find(file => !file.endsWith('-key.pem'));
+  if (!key || !cert) return undefined;
+  return {
+    cert: readFileSync(path.join(folder, cert)),
+    key: readFileSync(path.join(folder, key)),
+  };
+}
 
 /**
  * Escribe la versión de package.json dentro de sw.js: sin ese cambio de contenido el navegador no
@@ -29,6 +48,9 @@ function stampServiceWorker(): Plugin {
   };
 }
 
+const certificates = readCertificates();
+const secure = certificates ? 's' : '';
+
 export default defineConfig(({ command }) => ({
   root: ROOT,
   // El servidor de Python publica la compilación bajo /static/; Vite en desarrollo, en la raíz.
@@ -43,9 +65,11 @@ export default defineConfig(({ command }) => ({
   server: {
     host: '0.0.0.0',
     port: 5173,
+    ...(certificates && { https: certificates }),
     proxy: {
-      '/api': { target: `http://${BACKEND}`, changeOrigin: true },
-      '/ws': { target: `ws://${BACKEND}`, ws: true },
+      // Son certificados propios de este equipo: `secure: false` los acepta sin verificarlos.
+      '/api': { target: `http${secure}://${BACKEND}`, changeOrigin: true, secure: false },
+      '/ws': { target: `ws${secure}://${BACKEND}`, ws: true, secure: false },
     },
   },
 }));
