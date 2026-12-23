@@ -122,6 +122,7 @@ Pedido por: leo-kleis.
 | Al cambiar de vista, la anterior se oscurece en 130 ms y las piezas de la nueva se aclaran una tras otra, 35 ms entre cada una, dentro de medio segundo (`appear-*` y `appear-children` en `index.css`) | Desviación de `MOT-001` y `MOT-005` | Pedido: que se note el cambio y que cada pieza aparezca con intención |
 | La pestaña elegida y el engranaje cambian de color en 300 ms | Desviación de `MOT-005` | Pedido: que la pestaña se aclare de a poco |
 | Las demás vistas se descargan con la app ya abierta | `FLU-001` | Sin eso, el cambio esperaría a la red la primera vez |
+| Al presionar dos pestañas seguidas siempre queda la última. La animación pasa a ser propia (`lib/view-change.ts`) y todo enlace a otra vista usa `ViewLink` | `FLU-001` | Con la del enrutador, a veces la vista anterior quedaba en pantalla |
 
 ### 2026-12-23 · Configuración
 

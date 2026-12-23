@@ -1,10 +1,12 @@
 import { type KeyboardEvent, useRef } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 
 import { Tip } from '@/components/tip';
+import { ViewLink } from '@/components/view-link';
 import { useScreen } from '@/hooks/use-screen';
 import { PATHS } from '@/lib/paths';
 import { cn } from '@/lib/utils';
+import { changeView } from '@/lib/view-change';
 import { useLive } from '@/live';
 
 import { MAIN_TABS, type MainTab } from './tabs';
@@ -55,7 +57,7 @@ export function MainTabs() {
     if (!target) return;
     event.preventDefault();
     links.current.get(target.path)?.focus();
-    void navigate(target.path, { viewTransition: true });
+    changeView(() => void navigate(target.path));
   }
 
   return (
@@ -117,16 +119,13 @@ export function MainTabs() {
             );
           }
           return (
-            <Link
+            <ViewLink
               key={tab.path}
               ref={node => {
                 if (node) links.current.set(tab.path, node);
                 else links.current.delete(tab.path);
               }}
               to={tab.path}
-              // Volver a la vista abierta no agrega otra entrada para el botón atrás.
-              replace={isActive}
-              viewTransition={!isActive}
               role="tab"
               aria-selected={isActive}
               aria-controls="vista"
@@ -134,7 +133,7 @@ export function MainTabs() {
               className={className}
             >
               {content}
-            </Link>
+            </ViewLink>
           );
         })}
       </div>

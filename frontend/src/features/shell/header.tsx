@@ -1,13 +1,15 @@
 import { Eye, Settings, SquarePen, Users } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 
 import { Tip } from '@/components/tip';
+import { ViewLink } from '@/components/view-link';
 import { useScreen } from '@/hooks/use-screen';
 import { formatClock, formatNumber } from '@/lib/format';
 import { PATHS } from '@/lib/paths';
 import { setUsersPanelOpen, useUsersPanel } from '@/lib/users-panel';
 import { cn } from '@/lib/utils';
+import { changeView } from '@/lib/view-change';
 import { type ChannelUsers, useLive } from '@/live';
 
 import { ConnectionStatus } from './connection-status';
@@ -112,7 +114,7 @@ function PeopleBadge() {
           isPanelOpen && 'border-ring bg-ring/15 text-highlight'
         )}
         onClick={() => {
-          if (!isChat) void navigate(PATHS.chat, { viewTransition: true });
+          if (!isChat) changeView(() => void navigate(PATHS.chat));
           if (!isDesktop) setUsersPanelOpen(true);
         }}
       >
@@ -145,10 +147,8 @@ function SettingsLink() {
   );
   return (
     <Tip label="Configuración">
-      <Link
+      <ViewLink
         to={PATHS.settings}
-        replace={isOpen}
-        viewTransition={!isOpen}
         aria-label={needsAttention ? 'Configuración, el bot necesita atención' : 'Configuración'}
         aria-current={isOpen ? 'page' : undefined}
         className={cn(
@@ -163,7 +163,7 @@ function SettingsLink() {
             className="absolute top-1 right-1 size-2.25 rounded-full border-2 border-panel bg-warning"
           />
         )}
-      </Link>
+      </ViewLink>
     </Tip>
   );
 }

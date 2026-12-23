@@ -1,6 +1,7 @@
 import { CirclePause, CircleX } from 'lucide-react';
-import { Link, Outlet } from 'react-router';
+import { Outlet } from 'react-router';
 
+import { ViewLink } from '@/components/view-link';
 import { EmptyState, LoadingState } from '@/components/view-states';
 import { PATHS } from '@/lib/paths';
 import { useLive } from '@/live';
@@ -13,9 +14,7 @@ export function BotGate() {
   return (
     <EmptyState icon={state === 'failed' ? CircleX : CirclePause} className="appear-1">
       {message ?? 'El bot no está en marcha.'}{' '}
-      <Link to={PATHS.settings} viewTransition>
-        Ir a Configuración
-      </Link>
+      <ViewLink to={PATHS.settings}>Ir a Configuración</ViewLink>
     </EmptyState>
   );
 }

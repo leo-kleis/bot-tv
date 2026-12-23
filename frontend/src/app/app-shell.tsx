@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Suspense, useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Outlet, useLocation, useMatches, useNavigate } from 'react-router';
 
 import { LoadingState } from '@/components/view-states';
@@ -8,6 +8,7 @@ import { ExitGuard, Header, MainTabs, Toaster, useClipShortcut } from '@/feature
 import { StreamEditor } from '@/features/stream';
 import { useScreen } from '@/hooks/use-screen';
 import { PATHS } from '@/lib/paths';
+import { announceViewShown } from '@/lib/view-change';
 import { dispatch, useLive } from '@/live';
 
 import { preloadViews } from './views';
@@ -71,7 +72,7 @@ function useRefreshWhenBotStarts(): void {
 
 /** Marco de la app: cabecera, vistas, avisos y la vista abierta. */
 export function AppShell() {
-  const { pathname } = useLocation();
+  const { pathname, key } = useLocation();
   const title = useViewTitle();
   const isCommunity = pathname === PATHS.community;
   const [isEditingStream, setIsEditingStream] = useState(false);
@@ -85,6 +86,7 @@ export function AppShell() {
     return () => window.clearTimeout(timer);
   }, []);
 
+  useLayoutEffect(announceViewShown, [key]);
   useEffect(() => {
     document.title = title ? `${title} – bot-tv` : 'bot-tv';
   }, [title]);
