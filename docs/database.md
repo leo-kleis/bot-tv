@@ -112,12 +112,15 @@ A través de `AnalyticsRepository.get_stream_event_summary(stream_id)`, se agrup
 
 ### Tabla: `tokens`
 
-Persistencia de tokens OAuth encriptados simétricamente con arquitectura de claves múltiples (`MultiFernet`).
+Las cuentas de Twitch conectadas desde Configuración, con sus tokens encriptados simétricamente con arquitectura de claves múltiples (`MultiFernet`). `TokenRepository` guarda también cada renovación que hace Twitch.
 
-- `user_id` (TEXT, PK): ID de Twitch.
+- `user_id` (TEXT, PK): ID de Twitch. Lo entrega Twitch al iniciar sesión.
 - `username` (TEXT): Nombre de usuario.
 - `token` (TEXT): Access token encriptado.
 - `refresh` (TEXT): Refresh token encriptado.
+- `role` (TEXT, único, opcional): `bot` o `broadcaster`. Hay a lo más una cuenta por rol. Sin rol, la fila es anterior a Configuración y la app la ignora.
+- `scopes` (TEXT[]): Permisos que dio la cuenta.
+- `connected_at` (TIMESTAMPTZ, opcional): Cuándo se conectó.
 
 #### Cifrado y Rotación de Claves (`MultiFernet`)
 

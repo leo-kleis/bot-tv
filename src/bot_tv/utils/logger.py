@@ -3,6 +3,7 @@ import logging
 from rich.markup import escape
 
 from bot_tv.utils.colors import CONSOLE, RESET, TIMESTAMP_COLOR
+from bot_tv.utils.security import redact_secrets
 
 # Colores para los niveles usando marcado Rich
 LEVEL_COLORS: dict[int, str] = {
@@ -57,7 +58,7 @@ class RichColorFormatter(logging.Formatter):
                 formatted += "\n"
             formatted += escape(self.formatStack(record.stack_info))
 
-        return formatted
+        return redact_secrets(formatted)
 
 
 class ConduitWarningFilter(logging.Filter):

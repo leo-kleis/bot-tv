@@ -1,4 +1,4 @@
-"""Acciones de ciclo de vida del bot y creación de clips."""
+"""Creación de clips."""
 
 from __future__ import annotations
 
@@ -11,11 +11,6 @@ if TYPE_CHECKING:
     from bot_tv.events import ClipCreatedEvent
 
 LOGGER = logging.getLogger(__name__)
-
-
-async def action_exit(bot: Bot) -> None:
-    """Cierra el bot limpiamente."""
-    await bot.close()
 
 
 async def action_create_clip(bot: Bot) -> ClipCreatedEvent | str:

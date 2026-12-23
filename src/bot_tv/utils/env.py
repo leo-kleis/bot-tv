@@ -13,13 +13,10 @@ IS_DEV: bool = not IS_PRODUCTION
 APP_ENV: str = "production" if IS_PRODUCTION else "development"
 
 # ==========================================
-# Credenciales de Twitch API e IRC
+# Aplicación de Twitch
 # ==========================================
 CLIENT_ID: str = os.getenv("TWITCH_CLIENT_ID", "")
 CLIENT_SECRET: str = os.getenv("TWITCH_CLIENT_SECRET", "")
-BOT_ID: str = os.getenv("BOT_ID", "")
-OWNER_ID: str = os.getenv("OWNER_ID", "")
-IRC_TOKEN: str = os.getenv("IRC_TOKEN", "")
 
 # ==========================================
 # Base de Datos PostgreSQL (Prisma Postgres / Prisma Console)

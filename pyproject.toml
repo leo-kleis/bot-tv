@@ -30,7 +30,6 @@ packages = ["src/bot_tv"]
 [project.scripts]
 bot-tv = "bot_tv.main:main"
 bot-web = "bot_tv.main:main"
-bot-setup = "bot_tv.setup:setup"
 
 # ── Ruff ────────────────────────────────────────────────────────────
 

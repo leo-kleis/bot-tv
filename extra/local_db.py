@@ -45,7 +45,6 @@ MIGRATIONS_TABLE = "_prisma_migrations"
 
 # Claves de servicios reales que ningun comando local debe recibir desde .env.
 BLANKED_VARIABLES = (
-    "IRC_TOKEN",
     "TWITCH_CLIENT_ID",
     "TWITCH_CLIENT_SECRET",
     "GEMINI_API_KEY",

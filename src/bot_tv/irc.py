@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+from collections.abc import Callable
 from dataclasses import replace as dataclass_replace
 from datetime import datetime
 from typing import TYPE_CHECKING
@@ -21,6 +22,15 @@ LOGGER = logging.getLogger(__name__)
 
 _MAX_CONNECTED_USERS = 2000
 _MAX_PARTED_USERS = 500
+
+_FIRST_RETRY_SECONDS = 2.0
+_MAX_RETRY_SECONDS = 60.0
+_WELCOME_COMMAND = " 001 "
+_REJECTED_NOTICES = ("login authentication failed", "improperly formatted auth")
+
+
+class IRCLoginError(Exception):
+    """Twitch no aceptó el token del bot en el chat."""
 
 
 def _store_bounded_user[T](
@@ -63,15 +73,15 @@ class TwitchIRCClient:
         bot: Bot,
         database: asyncpg.Pool,
         bot_username: str,
-        token: str,
+        get_token: Callable[[], str | None],
         canales: list[str],
     ) -> None:
+        """`get_token` se consulta en cada conexión: el token cambia con el tiempo."""
         self.bot = bot
         self.database = database
         self.bot_username = bot_username.lower()
-        if not token:
-            raise ValueError("TwitchIRCClient requiere un token IRC válido.")
-        self.token = f"oauth:{token}" if not token.startswith("oauth:") else token
+        self._get_token = get_token
+        self._retry_seconds = _FIRST_RETRY_SECONDS
         self.canales = [c.lower() for c in canales]
         self.writer: asyncio.StreamWriter | None = None
         self.reader: asyncio.StreamReader | None = None
@@ -107,7 +117,7 @@ class TwitchIRCClient:
     async def connect(self) -> None:
         """Conecta al servidor de IRC de Twitch y mantiene el loop con reconexiones."""
         self._running = True
-        backoff = 2.0
+        self._retry_seconds = _FIRST_RETRY_SECONDS
 
         while self._running:
             self.connected_users.clear()
@@ -118,33 +128,33 @@ class TwitchIRCClient:
 
             LOGGER.info("Conectando a irc.chat.twitch.tv:6697...")
             try:
+                token = self._get_token()
+                if token is None:
+                    raise IRCLoginError("la cuenta del bot no tiene una sesión vigente")
                 self.reader, self.writer = await asyncio.open_connection(
                     "irc.chat.twitch.tv", 6697, ssl=True
                 )
 
-                self._send(f"PASS {self.token}")
+                self._send(f"PASS oauth:{token}")
                 self._send(f"NICK {self.bot_username}")
                 self._send("CAP REQ :twitch.tv/membership")
 
                 for canal in self.canales:
                     self._send(f"JOIN #{canal}")
 
-                canales_str = ", ".join(self.canales)
-                LOGGER.info("Autenticado y escuchando JOIN/PART en: %s", canales_str)
-
-                self.is_connected = True
-                self.connected_event.set()
-                await self._emit_status(connected=True)
-
-                backoff = 2.0  # Resetear el backoff tras conexión exitosa
-
                 await self._listen()
 
-            except Exception as e:
-                LOGGER.exception(
-                    "Error en la conexión IRC (reintentando en %.1fs): %s",
-                    backoff,
+            except (IRCLoginError, OSError) as e:
+                LOGGER.warning(
+                    "Sin conexión al chat de Twitch (reintentando en %.0fs): %s",
+                    self._retry_seconds,
                     e,
+                )
+                self.connected_event.set()  # Evitar bloquear el arranque del bot
+            except Exception:
+                LOGGER.exception(
+                    "Error en la conexión IRC (reintentando en %.0fs)",
+                    self._retry_seconds,
                 )
                 self.connected_event.set()  # Evitar bloquear el arranque del bot
 
@@ -161,8 +171,16 @@ class TwitchIRCClient:
             if not self._running:
                 break
 
-            await asyncio.sleep(backoff)
-            backoff = min(backoff * 2, 60.0)
+            await asyncio.sleep(self._retry_seconds)
+            self._retry_seconds = min(self._retry_seconds * 2, _MAX_RETRY_SECONDS)
+
+    async def _handle_welcome(self) -> None:
+        """Twitch aceptó el token: recién ahora se escucha quién entra y sale."""
+        LOGGER.info("Escuchando entradas y salidas en: %s", ", ".join(self.canales))
+        self.is_connected = True
+        self.connected_event.set()
+        self._retry_seconds = _FIRST_RETRY_SECONDS
+        await self._emit_status(connected=True)
 
     def _send(self, message: str) -> None:
         if self.writer:
@@ -184,7 +202,16 @@ class TwitchIRCClient:
                     self._send(line.replace("PING", "PONG", 1))
                     continue
 
+                if not self.is_connected:
+                    if _WELCOME_COMMAND in line:
+                        await self._handle_welcome()
+                        continue
+                    if any(text in line.lower() for text in _REJECTED_NOTICES):
+                        raise IRCLoginError("Twitch rechazó el token del bot")
+
                 await self._process_line(line)
+            except IRCLoginError:
+                raise
             except Exception as e:
                 LOGGER.error("Error procesando línea: %s", e)
 

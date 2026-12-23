@@ -6,12 +6,46 @@ import contextlib
 import json
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
+if TYPE_CHECKING:
+    from bot_tv.agent import TalkAgent
+    from bot_tv.bot import Bot
+    from bot_tv.runtime import BotRuntime
+
 MAX_BODY_BYTES = 65536
+BOT_UNAVAILABLE_MSG = "El bot no está en marcha. Revisa Configuración."
+
+
+class BotUnavailableError(Exception):
+    """El endpoint necesita el bot y no está en marcha: `create_app` responde 503."""
+
+
+def get_runtime(request: Request) -> BotRuntime:
+    return request.app.state.runtime
+
+
+def get_bot(request: Request) -> Bot:
+    """El bot en marcha. Llamarlo antes de cualquier `try` del endpoint."""
+    bot = get_runtime(request).bot
+    if bot is None:
+        raise BotUnavailableError
+    return bot
+
+
+def get_agent(request: Request) -> TalkAgent:
+    """El agente del bot en marcha. Llamarlo antes de cualquier `try` del endpoint."""
+    agent = get_runtime(request).agent
+    if agent is None:
+        raise BotUnavailableError
+    return agent
+
+
+async def handle_bot_unavailable(request: Request, exc: Exception) -> JSONResponse:
+    return _err(BOT_UNAVAILABLE_MSG, status=503)
 
 
 def _serialize(obj: Any) -> Any:

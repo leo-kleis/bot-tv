@@ -22,10 +22,11 @@ from bot_tv.web.api.helpers import (
     _ok,
     _parse_body,
     _parse_int_param,
+    get_bot,
 )
 
 if TYPE_CHECKING:
-    from bot_tv.bot import Bot
+    pass
 
 LOGGER = logging.getLogger(__name__)
 
@@ -37,7 +38,7 @@ ALLOWED_AVATAR_HOST = "static-cdn.jtvnw.net"
 
 
 async def endpoint_sync_followers(request: Request) -> Response:
-    bot: Bot = request.app.state.bot
+    bot = get_bot(request)
     results = await action_sync_followers(bot)
     errors = [r.error for r in results if not r.ok and r.error]
     if errors:
@@ -46,7 +47,7 @@ async def endpoint_sync_followers(request: Request) -> Response:
 
 
 async def endpoint_set_nickname(request: Request) -> Response:
-    bot: Bot = request.app.state.bot
+    bot = get_bot(request)
     body = await _parse_body(request)
     username = _get_str(body, "username")
     if not username:
@@ -63,7 +64,7 @@ async def endpoint_set_nickname(request: Request) -> Response:
 
 
 async def endpoint_update_user_roles(request: Request) -> Response:
-    bot: Bot = request.app.state.bot
+    bot = get_bot(request)
     body = await _parse_body(request)
     username = _get_str(body, "username")
     if not username:
@@ -101,7 +102,7 @@ async def endpoint_update_user_roles(request: Request) -> Response:
 
 
 async def endpoint_sync_user_roles(request: Request) -> Response:
-    bot: Bot = request.app.state.bot
+    bot = get_bot(request)
     body = await _parse_body(request)
     username = _get_str(body, "username")
     if not username:
@@ -129,7 +130,7 @@ async def endpoint_sync_user_roles(request: Request) -> Response:
 
 async def endpoint_search_users(request: Request) -> Response:
     """Busca usuarios en la caché/DB local para autocompletar campos de usuario."""
-    bot: Bot = request.app.state.bot
+    bot = get_bot(request)
     q = request.query_params.get("q", "").strip()
     if len(q) < 2:
         return _ok([])
@@ -160,7 +161,7 @@ async def endpoint_search_users(request: Request) -> Response:
 
 async def endpoint_list_users(request: Request) -> Response:
     """Retorna un listado de todos los usuarios registrados con filtros avanzados."""
-    bot: Bot = request.app.state.bot
+    bot = get_bot(request)
     channels = await bot.get_channels()
     if not channels:
         return _err("No hay canales configurados.")
@@ -282,7 +283,7 @@ async def endpoint_get_avatar(request: Request) -> Response:
     if not user_id:
         return _err("user_id requerido", 400)
 
-    bot: Bot = request.app.state.bot
+    bot = get_bot(request)
     url = await bot.user_repo.get_profile_image_url(user_id, cache=bot.ready_user_cache)
     if not url:
         return _err("Avatar no encontrado", 404)
@@ -320,7 +321,7 @@ async def endpoint_get_avatar(request: Request) -> Response:
 
 async def endpoint_get_user_detail(request: Request) -> Response:
     """Retorna los datos consolidados de un usuario para el drawer de perfil."""
-    bot: Bot = request.app.state.bot
+    bot = get_bot(request)
     username = request.path_params.get("username", "").strip()
     if not username:
         return _err("username requerido")
@@ -375,7 +376,7 @@ async def endpoint_get_user_detail(request: Request) -> Response:
 
 async def endpoint_user_messages(request: Request) -> Response:
     """Retorna el historial de mensajes de un usuario con paginación."""
-    bot: Bot = request.app.state.bot
+    bot = get_bot(request)
     username = request.path_params.get("username", "").strip()
     if not username:
         return _err("username requerido")

@@ -16,15 +16,21 @@ from bot_tv.actions.agent import (
     action_talk,
 )
 from bot_tv.events import AgentResponseEvent
-from bot_tv.web.api.helpers import _err, _get_str, _ok, _parse_body
+from bot_tv.web.api.helpers import (
+    _err,
+    _get_str,
+    _ok,
+    _parse_body,
+    get_agent,
+    get_bot,
+)
 
 if TYPE_CHECKING:
-    from bot_tv.agent import TalkAgent
-    from bot_tv.bot import Bot
+    pass
 
 
 async def endpoint_switch_model(request: Request) -> Response:
-    agent: TalkAgent = request.app.state.agent
+    agent = get_agent(request)
     body = await _parse_body(request)
     model = _get_str(body, "model")
     if not model:
@@ -35,8 +41,8 @@ async def endpoint_switch_model(request: Request) -> Response:
 
 
 async def endpoint_talk(request: Request) -> Response:
-    agent: TalkAgent = request.app.state.agent
-    bot: Bot = request.app.state.bot
+    agent = get_agent(request)
+    bot = get_bot(request)
     event_bus = bot.event_bus
 
     body = await _parse_body(request)
@@ -60,13 +66,13 @@ async def endpoint_talk(request: Request) -> Response:
 
 async def endpoint_clear_agent_chat(request: Request) -> Response:
     """Limpia la memoria conversacional del agente."""
-    agent: TalkAgent = request.app.state.agent
+    agent = get_agent(request)
     action_clear_agent_chat(agent)
     return _ok({"message": "Historial de conversación limpiado."})
 
 
 async def endpoint_get_rpm(request: Request) -> Response:
-    agent: TalkAgent = request.app.state.agent
+    agent = get_agent(request)
     show_all = request.query_params.get("all", "").lower() in ("1", "true", "yes")
     statuses = action_get_rpm_status(agent, show_all)
     return _ok(

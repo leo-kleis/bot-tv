@@ -124,11 +124,16 @@ model ApiConsumptionLog {
   @@map("api_consumption_log")
 }
 
+// Cuentas de Twitch conectadas desde Configuración, con sus tokens cifrados.
 model Token {
-  user_id  String @id @map("user_id")
-  username String @map("username")
-  token    String @map("token")
-  refresh  String @map("refresh")
+  user_id      String    @id @map("user_id")
+  username     String    @map("username")
+  token        String    @map("token")
+  refresh      String    @map("refresh")
+  // "bot" | "broadcaster". Sin rol: fila anterior a Configuración, que la app ignora.
+  role         String?   @unique @map("role")
+  scopes       String[]  @default([]) @map("scopes")
+  connected_at DateTime? @db.Timestamptz @map("connected_at")
 
   @@map("tokens")
 }

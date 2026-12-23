@@ -11,7 +11,12 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
 from bot_tv.database.repositories.base import to_utc_datetime
-from bot_tv.web.api.helpers import _json_err, _json_ok, _parse_int_param
+from bot_tv.web.api.helpers import (
+    _json_err,
+    _json_ok,
+    _parse_int_param,
+    get_bot,
+)
 
 if TYPE_CHECKING:
     from bot_tv.bot import Bot
@@ -89,14 +94,6 @@ def _format_events_detail(event_summary: list[dict[str, Any]]) -> str:
     return " · ".join(parts)
 
 
-def _get_bot(request: Request) -> Bot:
-    """Obtiene la instancia de Bot desde el estado de la aplicación Starlette."""
-    bot: Bot | None = getattr(request.app.state, "bot", None)
-    if bot is None:
-        raise RuntimeError("Instancia de Bot no disponible en request.app.state.bot")
-    return bot
-
-
 def _get_analytics_repo(bot: Bot) -> AnalyticsRepository:
     """Obtiene el repositorio de analíticas desde la instancia del bot."""
     repo = getattr(bot, "analytics_repo", None)
@@ -121,8 +118,8 @@ async def _resolve_channel_id(bot: Bot, channel_id: str | None) -> str | None:
 
 async def endpoint_analytics_chat_activity(request: Request) -> Response:
     """Obtiene la actividad del chat agrupada por intervalos temporales."""
+    bot = get_bot(request)
     try:
-        bot = _get_bot(request)
         repo = _get_analytics_repo(bot)
 
         raw_channel_id = request.query_params.get("channel_id")
@@ -162,8 +159,8 @@ async def endpoint_analytics_chat_activity(request: Request) -> Response:
 
 async def endpoint_analytics_top_chatters(request: Request) -> Response:
     """Obtiene los usuarios más activos del chat por sesión o período."""
+    bot = get_bot(request)
     try:
-        bot = _get_bot(request)
         repo = _get_analytics_repo(bot)
 
         raw_channel_id = request.query_params.get("channel_id")
@@ -221,8 +218,8 @@ async def endpoint_analytics_top_chatters(request: Request) -> Response:
 
 async def endpoint_analytics_followers_growth(request: Request) -> Response:
     """Obtiene el crecimiento de seguidores agrupado por día, semana o mes."""
+    bot = get_bot(request)
     try:
-        bot = _get_bot(request)
         repo = _get_analytics_repo(bot)
 
         raw_channel_id = request.query_params.get("channel_id")
@@ -262,8 +259,8 @@ async def endpoint_analytics_followers_growth(request: Request) -> Response:
 
 async def endpoint_analytics_followers_events(request: Request) -> Response:
     """Obtiene los eventos de alta y baja de seguidores de una sesión."""
+    bot = get_bot(request)
     try:
-        bot = _get_bot(request)
         repo = _get_analytics_repo(bot)
 
         raw_stream_id = request.query_params.get("stream_id")
@@ -292,8 +289,8 @@ async def endpoint_analytics_followers_events(request: Request) -> Response:
 
 async def endpoint_analytics_messages(request: Request) -> Response:
     """Obtiene mensajes de chat de una sesión con filtros y paginación."""
+    bot = get_bot(request)
     try:
-        bot = _get_bot(request)
         repo = _get_analytics_repo(bot)
 
         raw_stream_id = request.query_params.get("stream_id")
@@ -366,8 +363,8 @@ async def endpoint_analytics_messages(request: Request) -> Response:
 
 async def endpoint_analytics_viewers_timeline(request: Request) -> Response:
     """Obtiene la curva temporal de espectadores para una transmisión."""
+    bot = get_bot(request)
     try:
-        bot = _get_bot(request)
         repo = _get_analytics_repo(bot)
 
         raw_stream_id = request.query_params.get("stream_id")
@@ -387,8 +384,8 @@ async def endpoint_analytics_viewers_timeline(request: Request) -> Response:
 
 async def endpoint_analytics_stream_events(request: Request) -> Response:
     """Obtiene el resumen y la línea de tiempo de eventos de una transmisión."""
+    bot = get_bot(request)
     try:
-        bot = _get_bot(request)
         repo = _get_analytics_repo(bot)
 
         raw_stream_id = request.query_params.get("stream_id")
@@ -411,8 +408,8 @@ async def endpoint_analytics_stream_events(request: Request) -> Response:
 
 async def endpoint_analytics_stream_sessions(request: Request) -> Response:
     """Obtiene el listado cronológico de sesiones de transmisión del canal."""
+    bot = get_bot(request)
     try:
-        bot = _get_bot(request)
         repo = _get_analytics_repo(bot)
 
         raw_channel_id = request.query_params.get("channel_id")
@@ -441,8 +438,8 @@ async def endpoint_analytics_stream_sessions(request: Request) -> Response:
 
 async def endpoint_analytics_overview(request: Request) -> Response:
     """Consolida métricas clave para la sesión actual o más reciente."""
+    bot = get_bot(request)
     try:
-        bot = _get_bot(request)
         repo = _get_analytics_repo(bot)
 
         raw_channel_id = request.query_params.get("channel_id")

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime
+from enum import StrEnum
 
 
 def _now() -> str:
@@ -382,4 +383,22 @@ class TwitchIRCStatusEvent:
     """Evento que indica el cambio de estado de conexión del IRC."""
 
     connected: bool
+    timestamp: str = field(default_factory=_now)
+
+
+class BotState(StrEnum):
+    """En qué está el bot."""
+
+    STOPPED = "stopped"
+    STARTING = "starting"
+    RUNNING = "running"
+    FAILED = "failed"
+
+
+@dataclass(frozen=True, slots=True)
+class BotStatusEvent:
+    """Cambio de estado del bot. `message` dice por qué no está en marcha."""
+
+    state: BotState
+    message: str | None = None
     timestamp: str = field(default_factory=_now)

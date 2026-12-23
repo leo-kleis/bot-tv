@@ -14,17 +14,23 @@ from bot_tv.actions.moderation import (
     action_purge_user,
     action_unban_user,
 )
-from bot_tv.web.api.helpers import _err, _get_str, _ok, _parse_body
+from bot_tv.web.api.helpers import (
+    _err,
+    _get_str,
+    _ok,
+    _parse_body,
+    get_bot,
+)
 
 if TYPE_CHECKING:
-    from bot_tv.bot import Bot
+    pass
 
 LOGGER = logging.getLogger(__name__)
 
 
 async def endpoint_moderation_ban(request: Request) -> Response:
     """Endpoint POST /api/moderation/ban."""
-    bot: Bot = request.app.state.bot
+    bot = get_bot(request)
     body = await _parse_body(request)
     username = _get_str(body, "username")
     reason = _get_str(body, "reason") or None
@@ -41,7 +47,7 @@ async def endpoint_moderation_ban(request: Request) -> Response:
 
 async def endpoint_moderation_unban(request: Request) -> Response:
     """Endpoint POST /api/moderation/unban."""
-    bot: Bot = request.app.state.bot
+    bot = get_bot(request)
     body = await _parse_body(request)
     username = _get_str(body, "username")
 
@@ -57,7 +63,7 @@ async def endpoint_moderation_unban(request: Request) -> Response:
 
 async def endpoint_moderation_delete_message(request: Request) -> Response:
     """Endpoint POST /api/moderation/delete_message."""
-    bot: Bot = request.app.state.bot
+    bot = get_bot(request)
     body = await _parse_body(request)
     username = _get_str(body, "username")
     message_id = _get_str(body, "message_id") or None
@@ -83,7 +89,7 @@ async def endpoint_moderation_delete_message(request: Request) -> Response:
 
 async def endpoint_moderation_purge(request: Request) -> Response:
     """Endpoint POST /api/moderation/purge."""
-    bot: Bot = request.app.state.bot
+    bot = get_bot(request)
     body = await _parse_body(request)
     username = _get_str(body, "username")
 

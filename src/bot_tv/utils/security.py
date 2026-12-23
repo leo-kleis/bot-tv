@@ -4,6 +4,7 @@ import base64
 import functools
 import hashlib
 import logging
+import re
 
 from cryptography.fernet import Fernet, InvalidToken, MultiFernet
 from cryptography.hazmat.primitives import hashes
@@ -19,6 +20,26 @@ _HKDF_SALT = b"bot-tv-token-encryption-hkdf-salt-v1"
 _HKDF_INFO = b"bot-tv-oauth-fernet-v1"
 _PBKDF2_SALT = b"bot-tv-token-encryption-salt-v1"
 _PBKDF2_ITERATIONS = 600_000
+
+
+# Los errores de TwitchIO incluyen la dirección completa que pidieron, con el secreto de
+# la aplicación y los tokens. El registro de uvicorn incluye la clave de acceso y el
+# código que entrega Twitch al volver.
+_SECRET_PATTERNS = (
+    re.compile(
+        r"((?:token|refresh_token|access_token|client_secret|code|state)=)[^&\s\"']+",
+        re.IGNORECASE,
+    ),
+    re.compile(r"((?:bearer|oauth)[ :]\s*)[\w.~+/=-]{8,}", re.IGNORECASE),
+    re.compile(r"(with token: \")[^\"]+", re.IGNORECASE),
+)
+
+
+def redact_secrets(text: str) -> str:
+    """Oculta tokens, claves y códigos de un texto que va a los registros."""
+    for pattern in _SECRET_PATTERNS:
+        text = pattern.sub(r"\1***", text)
+    return text
 
 
 def _derive_hkdf_fernet(secret: str) -> Fernet:

@@ -6,6 +6,14 @@ compatibilidad retroactiva.
 
 from __future__ import annotations
 
+from bot_tv.web.api.accounts import (
+    CALLBACK_PATH,
+    endpoint_connect_account,
+    endpoint_disconnect_account,
+    endpoint_get_accounts,
+    endpoint_start_bot,
+    endpoint_twitch_callback,
+)
 from bot_tv.web.api.agent import (
     endpoint_clear_agent_chat,
     endpoint_get_models,
@@ -57,6 +65,7 @@ from bot_tv.web.api.users import (
 )
 
 __all__ = [
+    "CALLBACK_PATH",
     "_err",
     "_ok",
     "_parse_body",
@@ -70,8 +79,11 @@ __all__ = [
     "endpoint_analytics_top_chatters",
     "endpoint_analytics_viewers_timeline",
     "endpoint_clear_agent_chat",
+    "endpoint_connect_account",
     "endpoint_create_clip",
+    "endpoint_disconnect_account",
     "endpoint_exit",
+    "endpoint_get_accounts",
     "endpoint_get_avatar",
     "endpoint_get_chat_accounts",
     "endpoint_get_ffz_emotes",
@@ -87,10 +99,12 @@ __all__ = [
     "endpoint_search_users",
     "endpoint_send_chat_message",
     "endpoint_set_nickname",
+    "endpoint_start_bot",
     "endpoint_switch_model",
     "endpoint_sync_followers",
     "endpoint_sync_user_roles",
     "endpoint_talk",
+    "endpoint_twitch_callback",
     "endpoint_update_stream_info",
     "endpoint_update_user_roles",
     "endpoint_user_messages",

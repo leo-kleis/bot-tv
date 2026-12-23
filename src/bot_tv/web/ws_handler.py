@@ -14,6 +14,7 @@ from starlette.websockets import WebSocket, WebSocketDisconnect, WebSocketState
 from bot_tv.events import (
     AgentResponseEvent,
     BotLogEvent,
+    BotStatusEvent,
     ChatMessageEvent,
     ClipCreatedEvent,
     FollowerProgressEvent,
@@ -49,8 +50,8 @@ from bot_tv.utils.env import CORS_ORIGINS, IDLE_SHUTDOWN_SECONDS, MAX_WS_CLIENTS
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from bot_tv.bot import Bot
     from bot_tv.event_bus import EventBus
+    from bot_tv.runtime import BotRuntime
 
 LOGGER = logging.getLogger(__name__)
 
@@ -75,6 +76,7 @@ EVENT_TYPE_MAP: dict[type, str] = {
     AgentResponseEvent: "agent_response",
     ClipCreatedEvent: "clip_created",
     BotLogEvent: "bot_log",
+    BotStatusEvent: "bot_status",
     TwitchFollowEvent: "twitch_follow",
     TwitchRaidEvent: "twitch_raid",
     TwitchSubscribeEvent: "twitch_subscribe",
@@ -155,9 +157,9 @@ def _serialize(event: object) -> str | None:
 class WebSocketManager:
     """Gestiona las conexiones WebSocket activas y el broadcast de eventos."""
 
-    def __init__(self, event_bus: EventBus, bot: Bot | None = None) -> None:
+    def __init__(self, event_bus: EventBus, runtime: BotRuntime) -> None:
         self._event_bus = event_bus
-        self._bot = bot
+        self._runtime = runtime
         self._connections: set[WebSocket] = set()
         self._registered = False
         self._shutdown_callback: Callable[[], None] | None = None
@@ -376,9 +378,11 @@ class WebSocketManager:
         except TypeError:
             LOGGER.exception("Error ordenando historial de eventos por timestamp")
 
-        if self._bot and self._bot.irc is not None:
-            all_events.extend(list(self._bot.irc.connected_users.values()))
-            all_events.extend(list(self._bot.irc.parted_users.values()))
+        bot = self._runtime.bot
+        if bot is not None and bot.irc is not None:
+            all_events.extend(list(bot.irc.connected_users.values()))
+            all_events.extend(list(bot.irc.parted_users.values()))
+        all_events.append(self._runtime.status)
 
         batch_items: list[str] = []
         for event in all_events:

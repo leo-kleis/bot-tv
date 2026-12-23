@@ -43,6 +43,7 @@ from bot_tv.utils.env import (
     WEB_PORT,
 )
 from bot_tv.web.api import (
+    CALLBACK_PATH,
     endpoint_analytics_chat_activity,
     endpoint_analytics_followers_events,
     endpoint_analytics_followers_growth,
@@ -53,8 +54,11 @@ from bot_tv.web.api import (
     endpoint_analytics_top_chatters,
     endpoint_analytics_viewers_timeline,
     endpoint_clear_agent_chat,
+    endpoint_connect_account,
     endpoint_create_clip,
+    endpoint_disconnect_account,
     endpoint_exit,
+    endpoint_get_accounts,
     endpoint_get_avatar,
     endpoint_get_chat_accounts,
     endpoint_get_ffz_emotes,
@@ -70,20 +74,22 @@ from bot_tv.web.api import (
     endpoint_search_users,
     endpoint_send_chat_message,
     endpoint_set_nickname,
+    endpoint_start_bot,
     endpoint_switch_model,
     endpoint_sync_followers,
     endpoint_sync_user_roles,
     endpoint_talk,
+    endpoint_twitch_callback,
     endpoint_update_stream_info,
     endpoint_update_user_roles,
     endpoint_user_messages,
 )
+from bot_tv.web.api.helpers import BotUnavailableError, handle_bot_unavailable
 from bot_tv.web.ws_handler import WebSocketManager
 
 if TYPE_CHECKING:
-    from bot_tv.agent import TalkAgent
-    from bot_tv.bot import Bot
     from bot_tv.event_bus import EventBus
+    from bot_tv.runtime import BotRuntime
 
 LOGGER = logging.getLogger(__name__)
 
@@ -527,9 +533,9 @@ class SmartCacheStaticFiles(StaticFiles):
         return response
 
 
-def create_app(bot: Bot, agent: TalkAgent, event_bus: EventBus) -> Starlette:
+def create_app(runtime: BotRuntime, event_bus: EventBus) -> Starlette:
     """Crea y configura la aplicación Starlette con todos los endpoints."""
-    ws_manager = WebSocketManager(event_bus, bot)
+    ws_manager = WebSocketManager(event_bus, runtime)
     ws_manager.register()
     if not (DIST_DIR / "index.html").exists():
         LOGGER.error("%s", FRONTEND_MISSING_MSG)
@@ -580,6 +586,18 @@ def create_app(bot: Bot, agent: TalkAgent, event_bus: EventBus) -> Starlette:
             lambda r: FileResponse(DIST_DIR / "icons" / "icon-192.png"),
         ),
         WebSocketRoute("/ws", websocket_endpoint),
+        # Cuentas de Twitch y bot (Configuración)
+        Route("/api/accounts", endpoint_get_accounts, methods=["GET"]),
+        Route(
+            "/api/accounts/{role}/connect", endpoint_connect_account, methods=["POST"]
+        ),
+        Route(
+            "/api/accounts/{role}/disconnect",
+            endpoint_disconnect_account,
+            methods=["POST"],
+        ),
+        Route(CALLBACK_PATH, endpoint_twitch_callback, methods=["GET"]),
+        Route("/api/bot/start", endpoint_start_bot, methods=["POST"]),
         # REST API
         Route("/api/sync_followers", endpoint_sync_followers, methods=["POST"]),
         Route("/api/set_nickname", endpoint_set_nickname, methods=["POST"]),
@@ -683,6 +701,7 @@ def create_app(bot: Bot, agent: TalkAgent, event_bus: EventBus) -> Starlette:
     app = Starlette(
         routes=routes,
         lifespan=lifespan,
+        exception_handlers={BotUnavailableError: handle_bot_unavailable},
         middleware=[
             Middleware(SecurityHeadersMiddleware),
             Middleware(GZipMiddleware, minimum_size=500, compresslevel=5),
@@ -690,8 +709,7 @@ def create_app(bot: Bot, agent: TalkAgent, event_bus: EventBus) -> Starlette:
     )
 
     # Inyectar dependencias via app.state
-    app.state.bot = bot
-    app.state.agent = agent
+    app.state.runtime = runtime
     app.state.event_bus = event_bus
     app.state.ws_manager = ws_manager
 

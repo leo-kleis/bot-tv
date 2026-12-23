@@ -1,195 +1,134 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Collection
 
 import asyncpg
-import twitchio
-from twitchio import eventsub
+from cryptography.fernet import InvalidToken
 
+from bot_tv.auth.accounts import (
+    Account,
+    AccountCredentials,
+    AccountRole,
+    AccountRoleConflictError,
+)
 from bot_tv.database.repositories.base import BaseRepository
-from bot_tv.utils.env import BOT_ID
-from bot_tv.utils.security import get_fernet
+from bot_tv.utils.security import decrypt_token, encrypt_token
 
 LOGGER = logging.getLogger(__name__)
 
 
+def _to_account(row: asyncpg.Record) -> Account:
+    return Account(
+        role=AccountRole(row["role"]),
+        user_id=row["user_id"],
+        username=row["username"],
+        scopes=frozenset(row["scopes"]),
+        connected_at=row["connected_at"],
+    )
+
+
 class TokenRepository(BaseRepository):
-    """Repositorio para gestionar las operaciones sobre la tabla tokens (encriptada)."""
+    """Cuentas de Twitch conectadas (tabla tokens). Los tokens se guardan cifrados."""
 
-    async def save_token(
-        self, user_id: str, username: str, token: str, refresh: str
-    ) -> None:
-        """Encripta e inserta o actualiza un token en la base de datos."""
-        fernet = get_fernet()
-        encrypted_token = fernet.encrypt(token.encode()).decode()
-        encrypted_refresh = fernet.encrypt(refresh.encode()).decode()
+    async def save_account(self, account: Account, token: str, refresh: str) -> None:
+        """Conecta una cuenta en su rol y reemplaza a la que lo tuviera."""
+        encrypted_token = encrypt_token(token)
+        encrypted_refresh = encrypt_token(refresh)
 
-        query = """
-            INSERT INTO tokens (user_id, username, token, refresh)
-            VALUES ($1, $2, $3, $4)
-            ON CONFLICT (user_id)
-            DO UPDATE SET username = EXCLUDED.username,
-                          token    = EXCLUDED.token,
-                          refresh  = EXCLUDED.refresh
-        """
-        await self._with_retry(
-            lambda conn: conn.execute(
-                query, user_id, username, encrypted_token, encrypted_refresh
-            ),
-            "guardar token",
-        )
-
-    @staticmethod
-    def get_user_subscriptions(
-        user_id: str, bot_id: str
-    ) -> list[eventsub.SubscriptionPayload]:
-        """Retorna las suscripciones de EventSub de un broadcaster."""
-        return [
-            eventsub.ChatMessageSubscription(
-                broadcaster_user_id=user_id, user_id=bot_id
-            ),
-            eventsub.StreamOnlineSubscription(broadcaster_user_id=user_id),
-            eventsub.StreamOfflineSubscription(broadcaster_user_id=user_id),
-            eventsub.ChannelUpdateSubscription(broadcaster_user_id=user_id),
-            eventsub.ChannelRaidSubscription(to_broadcaster_user_id=user_id),
-            eventsub.ChannelSubscribeSubscription(broadcaster_user_id=user_id),
-            eventsub.ChannelSubscribeMessageSubscription(broadcaster_user_id=user_id),
-            eventsub.ChannelSubscriptionGiftSubscription(broadcaster_user_id=user_id),
-            eventsub.ChannelCheerSubscription(broadcaster_user_id=user_id),
-            eventsub.ChannelPointsRedeemAddSubscription(broadcaster_user_id=user_id),
-            eventsub.ChannelPredictionBeginSubscription(broadcaster_user_id=user_id),
-            eventsub.ChannelPredictionProgressSubscription(broadcaster_user_id=user_id),
-            eventsub.ChannelPredictionLockSubscription(broadcaster_user_id=user_id),
-            eventsub.ChannelPredictionEndSubscription(broadcaster_user_id=user_id),
-            eventsub.ChannelBanSubscription(broadcaster_user_id=user_id),
-            eventsub.ChannelUnbanSubscription(broadcaster_user_id=user_id),
-            eventsub.ChatClearSubscription(broadcaster_user_id=user_id, user_id=bot_id),
-            eventsub.ChatClearUserMessagesSubscription(
-                broadcaster_user_id=user_id, user_id=bot_id
-            ),
-            eventsub.ChatMessageDeleteSubscription(
-                broadcaster_user_id=user_id, user_id=bot_id
-            ),
-            eventsub.ChannelFollowSubscription(
-                broadcaster_user_id=user_id, moderator_user_id=bot_id
-            ),
-        ]
-
-    async def load_tokens_and_subscriptions(
-        self,
-    ) -> tuple[list[tuple[str, str]], list[eventsub.SubscriptionPayload]]:
-        """Carga los tokens de la DB, los desencripta y genera suscripciones."""
-        rows: list[asyncpg.Record] = await self._with_retry(
-            lambda conn: conn.fetch("SELECT * FROM tokens"),
-            "cargar tokens",
-        )
-
-        fernet = get_fernet()
-        tokens: list[tuple[str, str]] = []
-        subs: list[eventsub.SubscriptionPayload] = []
-
-        for row in rows:
-            try:
-                dec_token = fernet.decrypt(row["token"].encode()).decode()
-                dec_refresh = fernet.decrypt(row["refresh"].encode()).decode()
-            except Exception as e:
-                LOGGER.error(
-                    "Error al desencriptar token/refresh para %s (ID: %s): %s",
-                    row["username"],
-                    row["user_id"],
-                    e,
-                )
-                continue
-
-            tokens.append((dec_token, dec_refresh))
-
-            if row["user_id"] != BOT_ID:
-                subs.extend(
-                    TokenRepository.get_user_subscriptions(row["user_id"], BOT_ID)
-                )
-
-        return tokens, subs
-
-    async def get_all_tokens_metadata(self) -> list[dict[str, str]]:
-        """Obtiene todos los registros de tokens desencriptados con sus metadatos."""
-        rows: list[asyncpg.Record] = await self._with_retry(
-            lambda conn: conn.fetch("SELECT * FROM tokens"),
-            "metadatos de tokens",
-        )
-
-        fernet = get_fernet()
-        results: list[dict[str, str]] = []
-
-        for row in rows:
-            try:
-                dec_token = fernet.decrypt(row["token"].encode()).decode()
-                dec_refresh = fernet.decrypt(row["refresh"].encode()).decode()
-                results.append(
-                    {
-                        "user_id": row["user_id"],
-                        "username": row["username"],
-                        "token": dec_token,
-                        "refresh": dec_refresh,
-                    }
-                )
-            except Exception as e:
-                LOGGER.error(
-                    "Error al desencriptar metadatos de token para %s: %s",
-                    row["username"],
-                    e,
-                )
-        return results
-
-    async def get_accounts_summary(self) -> list[dict[str, str]]:
-        """Obtiene el resumen de cuentas registradas sin desencriptar tokens."""
-        rows: list[asyncpg.Record] = await self._with_retry(
-            lambda conn: conn.fetch("SELECT user_id, username FROM tokens"),
-            "resumen de cuentas",
-        )
-
-        return [
-            {"user_id": str(row["user_id"]), "username": str(row["username"])}
-            for row in rows
-        ]
-
-
-class TokenPersistMixin:
-    """Mixin que persiste tokens encriptados en la base de datos al añadirlos.
-
-    La clase que use este mixin DEBE tener un atributo `token_repo`
-    de tipo `TokenRepository` y heredar de una clase que tenga `add_token`.
-    """
-
-    token_repo: TokenRepository
-
-    async def load_initial_tokens(self, tokens: list[tuple[str, str]]) -> None:
-        """Carga tokens iniciales en memoria sin reescribirlos en la base de datos."""
-        for token, refresh in tokens:
-            # pyrefly: ignore [missing-attribute]
-            await super().add_token(token, refresh)
-
-    async def add_token(
-        self, token: str, refresh: str
-    ) -> twitchio.authentication.ValidateTokenPayload:
-        """Añade y persiste un token de acceso de forma encriptada."""
-        # pyrefly: ignore [missing-attribute]
-        resp: twitchio.authentication.ValidateTokenPayload = await super().add_token(
-            token, refresh
-        )
-        if resp.user_id and resp.login:
-            await self.token_repo.save_token(resp.user_id, resp.login, token, refresh)
-            if hasattr(self, "_channels_cache"):
-                self._channels_cache = None
-            LOGGER.info(
-                "Token encriptado y almacenado para: %s (ID: %s)",
-                resp.login,
-                resp.user_id,
+        async def _save(conn: asyncpg.Connection) -> None:
+            current_role = await conn.fetchval(
+                "SELECT role FROM tokens WHERE user_id = $1 FOR UPDATE",
+                account.user_id,
             )
-        return resp
+            if current_role is not None and current_role != account.role:
+                raise AccountRoleConflictError(
+                    account.username, AccountRole(current_role)
+                )
+            await conn.execute(
+                "DELETE FROM tokens WHERE role = $1 AND user_id <> $2",
+                account.role,
+                account.user_id,
+            )
+            await conn.execute(
+                """
+                INSERT INTO tokens
+                    (user_id, username, token, refresh, role, scopes, connected_at)
+                VALUES ($1, $2, $3, $4, $5, $6, now())
+                ON CONFLICT (user_id) DO UPDATE SET
+                    username = EXCLUDED.username,
+                    token = EXCLUDED.token,
+                    refresh = EXCLUDED.refresh,
+                    role = EXCLUDED.role,
+                    scopes = EXCLUDED.scopes,
+                    connected_at = EXCLUDED.connected_at
+                """,
+                account.user_id,
+                account.username,
+                encrypted_token,
+                encrypted_refresh,
+                account.role,
+                sorted(account.scopes),
+            )
 
-    async def save_tokens(self, path: str | None = None, /) -> None:
-        """Evita volcar tokens a archivo local .tio.tokens.json.
+        await self._with_transaction(_save, "guardar cuenta")
 
-        Los tokens se persisten exclusivamente en PostgreSQL en add_token.
-        """
-        pass
+    async def update_tokens(
+        self, user_id: str, token: str, refresh: str, scopes: Collection[str]
+    ) -> None:
+        """Guarda la renovación que hizo Twitch de los tokens de una cuenta."""
+        await self._execute(
+            """
+            UPDATE tokens SET token = $2, refresh = $3, scopes = $4
+            WHERE user_id = $1 AND role IS NOT NULL
+            """,
+            user_id,
+            encrypt_token(token),
+            encrypt_token(refresh),
+            sorted(scopes),
+            context_label="guardar tokens renovados",
+        )
+
+    async def get_accounts(self) -> dict[AccountRole, Account]:
+        """Cuentas conectadas, por rol, sin leer sus tokens."""
+        rows = await self._fetch(
+            """
+            SELECT user_id, username, role, scopes, connected_at
+            FROM tokens WHERE role IS NOT NULL
+            """,
+            context_label="cuentas conectadas",
+        )
+        accounts = [_to_account(row) for row in rows]
+        return {account.role: account for account in accounts}
+
+    async def get_credentials(self, role: AccountRole) -> AccountCredentials | None:
+        """Cuenta de un rol con sus tokens; None si no hay o no se pueden descifrar."""
+        row = await self._fetchrow(
+            """
+            SELECT user_id, username, role, scopes, connected_at, token, refresh
+            FROM tokens WHERE role = $1
+            """,
+            role,
+            context_label="tokens de una cuenta",
+        )
+        if row is None:
+            return None
+        try:
+            token = decrypt_token(row["token"])
+            refresh = decrypt_token(row["refresh"])
+        except InvalidToken:
+            LOGGER.error(
+                "Los tokens de %s no se pueden descifrar: cambió ENCRYPTION_KEY o "
+                "TWITCH_CLIENT_SECRET. Hay que conectar la cuenta de nuevo.",
+                row["username"],
+            )
+            return None
+        return AccountCredentials(_to_account(row), token, refresh)
+
+    async def delete_account(self, role: AccountRole) -> None:
+        """Olvida la cuenta de un rol y sus tokens."""
+        await self._execute(
+            "DELETE FROM tokens WHERE role = $1",
+            role,
+            context_label="borrar cuenta",
+        )

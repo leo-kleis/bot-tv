@@ -11,7 +11,6 @@ from bot_tv.database.repositories import (
     ChannelUserRepository,
     ChatRepository,
     SettingsRepository,
-    TokenPersistMixin,
     TokenRepository,
     UserRepository,
 )
@@ -24,7 +23,6 @@ __all__ = [
     "ChatRepository",
     "DatabaseConnectionError",
     "SettingsRepository",
-    "TokenPersistMixin",
     "TokenRepository",
     "UserMemoryCache",
     "UserRepository",

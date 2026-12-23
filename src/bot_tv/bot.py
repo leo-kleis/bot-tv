@@ -8,10 +8,15 @@ from typing import TYPE_CHECKING, Any
 
 import asyncpg
 import twitchio
-from twitchio import eventsub
 from twitchio.authentication import ManagedHTTPClient
 from twitchio.ext import commands
 
+from bot_tv.auth import (
+    Account,
+    AccountCredentials,
+    SessionExpiredError,
+)
+from bot_tv.auth.subscriptions import channel_subscriptions
 from bot_tv.components.chat_component import ChatComponent
 from bot_tv.components.clip_component import ClipComponent
 from bot_tv.components.followers_component import FollowersComponent
@@ -22,20 +27,13 @@ from bot_tv.database import (
     ChannelUserRepository,
     ChatRepository,
     SettingsRepository,
-    TokenPersistMixin,
     TokenRepository,
     UserMemoryCache,
     UserRepository,
 )
 from bot_tv.event_bus import EventBus
 from bot_tv.irc import TwitchIRCClient
-from bot_tv.utils.env import (
-    BOT_ID,
-    CLIENT_ID,
-    CLIENT_SECRET,
-    IRC_TOKEN,
-    OWNER_ID,
-)
+from bot_tv.utils.env import CLIENT_ID, CLIENT_SECRET
 
 if TYPE_CHECKING:
     from bot_tv.agent.client import TalkAgent
@@ -43,17 +41,20 @@ if TYPE_CHECKING:
 LOGGER = logging.getLogger(__name__)
 
 
-class Bot(TokenPersistMixin, commands.AutoBot):
-    """Bot principal de Twitch TV."""
+class Bot(commands.AutoBot):
+    """Bot de Twitch: escucha el canal del streamer con la cuenta del bot."""
 
     def __init__(
         self,
         *,
         database: asyncpg.Pool,
-        subs: list[eventsub.SubscriptionPayload],
+        account: Account,
+        broadcaster: Account,
         event_bus: EventBus,
     ) -> None:
         self.database = database
+        self.account = account
+        self.broadcaster = broadcaster
         self.event_bus = event_bus
         self._irc_task: asyncio.Task[None] | None = None
         self._preload_task: asyncio.Task[None] | None = None
@@ -62,7 +63,6 @@ class Bot(TokenPersistMixin, commands.AutoBot):
         self.agent: TalkAgent | None = None
 
         self.current_stream_id: str | None = None
-        self._channels_cache: list[dict[str, str]] | None = None
 
         # Instanciar repositorios y caché de memoria
         self.user_cache = UserMemoryCache()
@@ -76,10 +76,10 @@ class Bot(TokenPersistMixin, commands.AutoBot):
         super().__init__(
             client_id=CLIENT_ID,
             client_secret=CLIENT_SECRET,
-            bot_id=BOT_ID,
-            owner_id=OWNER_ID,
+            bot_id=account.user_id,
+            owner_id=broadcaster.user_id,
             prefix="?",
-            subscriptions=subs,
+            subscriptions=channel_subscriptions(broadcaster.user_id, account.user_id),
             force_subscribe=True,
         )
 
@@ -118,35 +118,45 @@ class Bot(TokenPersistMixin, commands.AutoBot):
         await self.add_component(StreamComponent(self))
         await self.add_component(TwitchEventsComponent(self))
 
-    async def event_oauth_authorized(
-        self, payload: twitchio.authentication.UserTokenPayload
+    async def load_credentials(self, *credentials: AccountCredentials) -> None:
+        """Entrega a TwitchIO los tokens de las cuentas; desde ahí los renueva solo."""
+        for item in credentials:
+            try:
+                await self.add_token(item.token, item.refresh)
+            except twitchio.InvalidTokenException:
+                # Sin encadenar el original: su mensaje incluye el token.
+                raise SessionExpiredError(item.account.role) from None
+
+    async def event_token_refreshed(
+        self, payload: twitchio.TokenRefreshedPayload
     ) -> None:
-        """Se ejecuta cuando un usuario autoriza la aplicación."""
-        await self.add_token(payload.access_token, payload.refresh_token)
-
-        if not payload.user_id or payload.user_id == self.bot_id:
-            return
-
-        subs = TokenRepository.get_user_subscriptions(payload.user_id, self.bot_id)
-        resp: twitchio.MultiSubscribePayload = await self.multi_subscribe(subs)
-        if resp.errors:
-            LOGGER.warning(
-                "Error al suscribirse a: %r, para el usuario: %s",
-                resp.errors,
+        """Guarda cada renovación: Twitch puede cambiar también el de renovar."""
+        try:
+            await self.token_repo.update_tokens(
                 payload.user_id,
+                payload.token,
+                payload.refresh_token,
+                payload.scopes.selected,
             )
+        except Exception as e:
+            LOGGER.error("No se pudo guardar la renovación de un token: %s", e)
+
+    async def save_tokens(self, path: str | None = None, /) -> None:
+        """No escribe .tio.tokens.json: los tokens solo se guardan en la base."""
+
+    def current_token(self, user_id: str) -> str | None:
+        """Token vigente de una cuenta; None si Twitch dejó de aceptarlo."""
+        data = self.tokens.get(user_id)
+        return data["token"] if data else None
 
     async def get_channels(self) -> list[dict[str, str]]:
-        """Retorna la lista de canales configurados (excluyendo al bot)."""
-        if self._channels_cache is not None:
-            return self._channels_cache
-        accounts = await self.token_repo.get_accounts_summary()
-        self._channels_cache = [
-            {"user_id": row["user_id"], "username": row["username"]}
-            for row in accounts
-            if row["user_id"] != self.bot_id
+        """Canales que el bot atiende: hoy, el del streamer."""
+        return [
+            {
+                "user_id": self.broadcaster.user_id,
+                "username": self.broadcaster.username,
+            }
         ]
-        return self._channels_cache
 
     async def event_websocket_welcome(self, payload: Any) -> None:
         """Se ejecuta cuando el websocket de EventSub se conecta con éxito."""
@@ -158,45 +168,24 @@ class Bot(TokenPersistMixin, commands.AutoBot):
             self._preload_task is None or self._preload_task.done()
         ):
             self._preload_task = asyncio.create_task(self._preload_user_cache())
-        accounts = await self.token_repo.get_accounts_summary()
-        self._channels_cache = [
-            {"user_id": row["user_id"], "username": row["username"]}
-            for row in accounts
-            if row["user_id"] != self.bot_id
-        ]
+        LOGGER.info(
+            "Bot conectado como %s en el canal %s",
+            self.account.username,
+            self.broadcaster.username,
+        )
 
-        bot_name = self.bot_id
-        canales: list[str] = [c["username"] for c in self._channels_cache]
-        for row in accounts:
-            if row["user_id"] == self.bot_id:
-                bot_name = row["username"]
-                break
-
-        LOGGER.info("Bot conectado como: %s (ID: %s)", bot_name, self.bot_id)
-        if canales:
-            LOGGER.info("Escuchando en canales: %s", ", ".join(canales))
-        else:
-            LOGGER.warning("No hay canales configurados.")
-
-        # Iniciar el cliente IRC
-        if not IRC_TOKEN:
-            LOGGER.warning(
-                "No se encontró el token de IRC (IRC_TOKEN) en el archivo .env. "
-                "El bot iniciará sin IRC."
-            )
-        elif canales:
-            self.irc = TwitchIRCClient(
-                bot=self,
-                database=self.database,
-                bot_username=bot_name,
-                token=IRC_TOKEN,
-                canales=canales,
-            )
-            self._irc_task = asyncio.create_task(self.irc.connect())
-            try:
-                await asyncio.wait_for(self.irc.connected_event.wait(), timeout=15.0)
-            except Exception:
-                LOGGER.warning("Continuando arranque sin esperar más al IRC.")
+        self.irc = TwitchIRCClient(
+            bot=self,
+            database=self.database,
+            bot_username=self.account.username,
+            get_token=lambda: self.current_token(self.account.user_id),
+            canales=[self.broadcaster.username],
+        )
+        self._irc_task = asyncio.create_task(self.irc.connect())
+        try:
+            await asyncio.wait_for(self.irc.connected_event.wait(), timeout=15.0)
+        except TimeoutError:
+            LOGGER.warning("Continuando arranque sin esperar más al IRC.")
 
         self.dispatch("bot_fully_connected")
 

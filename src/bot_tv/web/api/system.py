@@ -10,19 +10,22 @@ from typing import TYPE_CHECKING
 from starlette.requests import Request
 from starlette.responses import Response
 
-from bot_tv.actions.system import action_create_clip, action_exit
-from bot_tv.web.api.helpers import _err, _ok
+from bot_tv.actions.system import action_create_clip
+from bot_tv.web.api.helpers import (
+    _err,
+    _ok,
+    get_bot,
+)
 
 if TYPE_CHECKING:
-    from bot_tv.bot import Bot
     from bot_tv.web.ws_handler import WebSocketManager
 
 LOGGER = logging.getLogger(__name__)
 
 
 async def endpoint_exit(request: Request) -> Response:
-    bot: Bot = request.app.state.bot
-    LOGGER.info("Apagando bot via API web...")
+    """Apaga el proceso completo; `main` detiene el bot al cerrar el servidor."""
+    LOGGER.info("Apagando bot-tv desde la web...")
     response = _ok({"message": "Apagando bot..."})
     response.headers["Connection"] = "close"
 
@@ -51,15 +54,13 @@ async def endpoint_exit(request: Request) -> Response:
                 with contextlib.suppress(Exception):
                     server_state.connections.clear()
 
-        await action_exit(bot)
-
     task = asyncio.create_task(shutdown_task())
     task.add_done_callback(lambda _: None)
     return response
 
 
 async def endpoint_create_clip(request: Request) -> Response:
-    bot: Bot = request.app.state.bot
+    bot = get_bot(request)
     result = await action_create_clip(bot)
     if isinstance(result, str):
         return _err(result)

@@ -9,17 +9,22 @@ from starlette.requests import Request
 from starlette.responses import Response
 
 from bot_tv.actions.stream import action_search_categories, action_update_channel_info
-from bot_tv.web.api.helpers import _err, _ok, _parse_body
+from bot_tv.web.api.helpers import (
+    _err,
+    _ok,
+    _parse_body,
+    get_bot,
+)
 
 if TYPE_CHECKING:
-    from bot_tv.bot import Bot
+    pass
 
 LOGGER = logging.getLogger(__name__)
 
 
 async def endpoint_search_categories(request: Request) -> Response:
     """Endpoint GET /api/categories/search?query=..."""
-    bot: Bot = request.app.state.bot
+    bot = get_bot(request)
     query = request.query_params.get("query", "").strip()
     if not query:
         return _ok({"categories": []})
@@ -30,7 +35,7 @@ async def endpoint_search_categories(request: Request) -> Response:
 
 async def endpoint_update_stream_info(request: Request) -> Response:
     """Endpoint POST /api/stream/update_info."""
-    bot: Bot = request.app.state.bot
+    bot = get_bot(request)
     body = await _parse_body(request)
 
     raw_title = body.get("title")
