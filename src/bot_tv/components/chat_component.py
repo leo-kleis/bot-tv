@@ -4,11 +4,13 @@ import asyncio
 import logging
 import random
 from datetime import datetime
+from http import HTTPStatus
 from typing import TYPE_CHECKING
 
 import twitchio
 from twitchio.ext import commands
 
+from bot_tv.actions._helpers import BOT_NOT_MODERATOR_MSG
 from bot_tv.events import ChatMessageEvent
 from bot_tv.utils.colors import get_chatter_rgb
 
@@ -239,12 +241,18 @@ class ChatComponent(commands.Component):
         streamer no puede llevarla, así que responde con su propia cuenta.
         """
         account_id = self.bot.account.user_id
-        await ctx.channel.send_message(
-            text,
-            sender=account_id,
-            token_for=None if self.bot.separate_bot_id else account_id,
-            reply_to_message_id=ctx.message.id if ctx.message else None,
-        )
+        separate_bot_id = self.bot.separate_bot_id
+        try:
+            await ctx.channel.send_message(
+                text,
+                sender=account_id,
+                token_for=None if separate_bot_id else account_id,
+                reply_to_message_id=ctx.message.id if ctx.message else None,
+            )
+        except twitchio.HTTPException as e:
+            if e.status != HTTPStatus.FORBIDDEN or not separate_bot_id:
+                raise
+            LOGGER.warning("%s No pudo responder.", BOT_NOT_MODERATOR_MSG)
 
     @commands.command()
     async def hola(self, ctx: commands.Context) -> None:

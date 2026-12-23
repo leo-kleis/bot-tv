@@ -143,6 +143,8 @@ export function AccountRow({ account, isOptional, blocked, failure }: AccountRow
   const { start, isLeaving } = useConnect(role);
   const roleLabel = ROLE_LABELS[role];
   const isConnected = userId !== null;
+  // Con la cuenta en orden no hay nada que conectar: el botón solo confundiría.
+  const needsConnection = !isConnected || advice !== undefined;
   const connectRef = useRef<HTMLButtonElement>(null);
   const connectLabel = isLeaving
     ? 'Abriendo Twitch...'
@@ -195,18 +197,20 @@ export function AccountRow({ account, isOptional, blocked, failure }: AccountRow
               onDisconnected={() => connectRef.current?.focus()}
             />
           )}
-          <Button
-            ref={connectRef}
-            // Destacado mientras haya algo que hacer, igual en las dos cuentas.
-            variant={advice || (!isConnected && !isOptional) ? 'default' : 'secondary'}
-            aria-label={`${connectLabel} ${roleLabel}`}
-            blocked={blocked || isLeaving}
-            className="min-h-9 px-3.5 text-body-sm phone:min-h-11"
-            onClick={start}
-          >
-            {isLeaving ? <Spinner aria-hidden="true" /> : <TwitchIcon className="size-4" />}
-            {connectLabel}
-          </Button>
+          {needsConnection && (
+            <Button
+              ref={connectRef}
+              // Destacado igual en las dos cuentas, salvo la opcional que nunca se conectó.
+              variant={isConnected || !isOptional ? 'default' : 'secondary'}
+              aria-label={`${connectLabel} ${roleLabel}`}
+              blocked={blocked || isLeaving}
+              className="min-h-9 px-3.5 text-body-sm phone:min-h-11"
+              onClick={start}
+            >
+              {isLeaving ? <Spinner aria-hidden="true" /> : <TwitchIcon className="size-4" />}
+              {connectLabel}
+            </Button>
+          )}
         </div>
       </div>
       {failure && (

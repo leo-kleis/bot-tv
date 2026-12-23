@@ -5,11 +5,12 @@ from __future__ import annotations
 import logging
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from http import HTTPStatus
 from typing import TYPE_CHECKING
 
 import twitchio
 
-from bot_tv.actions._helpers import get_broadcaster_partial
+from bot_tv.actions._helpers import BOT_NOT_MODERATOR_MSG, get_broadcaster_partial
 from bot_tv.actions.users import resolve_user
 
 if TYPE_CHECKING:
@@ -64,6 +65,7 @@ async def _resolve_target_and_channel(
 
 
 async def _run_moderation_call(
+    bot: Bot,
     action: str,
     target_username: str,
     operation: Callable[[], Awaitable[None]],
@@ -79,11 +81,16 @@ async def _run_moderation_call(
         )
     except twitchio.HTTPException as e:
         LOGGER.error("%s '%s': %s", http_log_context, target_username, e)
+        lacks_role = e.status == HTTPStatus.FORBIDDEN and bot.separate_bot_id
         return ModerationActionResult(
             ok=False,
             action=action,
             target_username=target_username,
-            error=f"Error de Twitch (HTTP {e.status}).",
+            error=(
+                BOT_NOT_MODERATOR_MSG
+                if lacks_role
+                else f"Error de Twitch (HTTP {e.status})."
+            ),
         )
     except Exception as e:
         LOGGER.exception("%s '%s': %s", unexpected_log_context, target_username, e)
@@ -116,6 +123,7 @@ async def action_ban_user(
         )
 
     return await _run_moderation_call(
+        bot,
         "ban",
         target_username,
         _ban,
@@ -136,6 +144,7 @@ async def action_unban_user(bot: Bot, target_username: str) -> ModerationActionR
         LOGGER.info("Usuario '%s' desbaneado en el canal.", target_username)
 
     return await _run_moderation_call(
+        bot,
         "unban",
         target_username,
         _unban,
@@ -231,6 +240,7 @@ async def action_delete_messages(
         LOGGER.info("%s ejecutado en Twitch para '%s'", action_name, target_username)
 
     return await _run_moderation_call(
+        bot,
         "delete_message",
         target_username,
         _delete,
@@ -262,6 +272,7 @@ async def action_purge_user(bot: Bot, target_username: str) -> ModerationActionR
         )
 
     return await _run_moderation_call(
+        bot,
         "purge",
         target_username,
         _purge,

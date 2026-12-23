@@ -62,7 +62,7 @@ Construida el 2026-12-23 en `frontend/src/features/settings/`.
   1. **Cuentas de Twitch:** una fila por cuenta (Streamer y después Bot) con avatar, nombre y estado. El nombre lo entrega Twitch al conectar; nadie lo escribe. Estados: Conectada, Sin conectar, Faltan permisos o Sesión vencida
   2. **Aviso**, solo si la app no está escuchando el canal: el motivo y "Reintentar". Con todo en orden basta con "Conectada"
 - **Ayuda**, en la barra de la vista: ventana con los tres pasos para conectar, la dirección de retorno que se registra en la consola de Twitch y qué hacer si Twitch la rechaza. Si el servidor no tiene las credenciales de la aplicación, lo dice sobre las cuentas. El secreto y los tokens nunca se muestran
-- Acciones: conectar una cuenta, volver a conectarla, desconectarla (pide confirmación), iniciar, reintentar, abrir la ayuda, copiar la dirección de retorno
+- Acciones: conectar una cuenta, volver a conectarla (solo si faltan permisos o venció la sesión), desconectarla (pide confirmación), iniciar, reintentar, abrir la ayuda, copiar la dirección de retorno
 - Primera vez: sin cuentas conectadas, la app abre aquí. Las demás pestañas explican qué falta y llevan a Configuración
 - Al volver de Twitch: la fila muestra el resultado. Si se canceló, venció o falló, dice qué pasó y ofrece intentarlo de nuevo
 - Totales: ninguno
@@ -79,6 +79,64 @@ Diseño elegido el 2026-12-23. Todavía no está construida.
 - Otras pantallas: crear cuenta (con invitación), confirmar correo, vincular canal, recuperar contraseña, correo enviado y contraseña nueva
 - Avisos: datos incorrectos, junto al formulario y sin decir cuál falló; demasiados intentos, con la hora desde la que se puede volver a probar; sesión vencida, con la vista a la que se vuelve
 - Acciones: entrar con Twitch, con llave o con contraseña, mostrar la contraseña, recuperarla, crear la cuenta, enviar otro correo, vincular Twitch, agregar una llave, dejarlo para más tarde, abrir la ayuda y la privacidad
+- Totales: ninguno
+
+### Instalación
+
+Aprobada el 2026-12-23. Todavía no está construida. Solo se ve en un servidor sin instalar.
+
+- Tarea: dejar la app lista para usarse, con la cuenta de quien la administra
+- Plantilla: `onboarding` del plugin en su orden, con la distribución de Entrada: los pasos a la izquierda, con su estado, y el paso actual a la derecha. En el teléfono queda "Paso 2 de 7"
+- Pasos: código del servidor, base de datos, tu cuenta, clave maestra, aplicación de Twitch, correo y tu canal. El correo se puede dejar para más tarde
+- La clave maestra no deja seguir hasta descargar la copia y marcar que se guardó en otro lugar
+- Acciones: continuar, descargar la clave, copiar la dirección de retorno, enviar un correo de prueba, vincular Twitch, agregar una llave, usar solo una cuenta Bot
+- Totales: el paso actual sobre el total
+
+### Configuración por secciones
+
+Aprobada el 2026-12-23. Reemplaza a la vista de una sola sección cuando existan las cuentas.
+
+- Tarea: cambiar lo propio de la cuenta y revisar quién ha entrado con ella
+- Plantilla: `settings` del plugin. Las secciones van a la izquierda, y en el teléfono arriba, en dos filas. Se ve una a la vez
+- Cómo se llega: menú de la cuenta, que reemplaza al engranaje de la cabecera: Configuración, Administración (solo quien administra) y Cerrar sesión. El punto ámbar pasa a ese menú
+- Secciones:
+  1. **Cuenta:** correo y contraseña
+  2. **Seguridad:** llaves de acceso, dispositivos con su dirección y cómo entraron, y dos refuerzos opcionales
+  3. **Twitch:** lo que hoy es toda la vista, con su Ayuda
+  4. **Agente:** clave de Gemini, que nunca se vuelve a mostrar, modelo y condiciones de Google
+  5. **Preferencias:** tamaño del texto con una muestra, ocultar bots, y qué se guarda de otros canales y por cuánto tiempo
+  6. **Tus datos:** aviso de privacidad, exportar y borrar la cuenta
+- **Confirma que eres tú:** ventana antes de un cambio delicado, con llave, Twitch o contraseña. Dura 10 minutos
+- Los interruptores y selectores se aplican al tocarlos; lo demás se cambia con su botón
+- Acciones: cambiar el correo y la contraseña, agregar y quitar llaves, cerrar un dispositivo o todos los demás, activar los refuerzos, conectar y desconectar Twitch, reemplazar y quitar la clave de Gemini, elegir el modelo, exportar, borrar la cuenta
+- Totales: ninguno
+
+### Administración
+
+Aprobada el 2026-12-23. Todavía no está construida. Solo la ve quien administra la app.
+
+- Tarea: saber qué hizo una cuenta y cortarle el acceso
+- Plantilla: `audit-log` del plugin para Actividad; el resto, tablas y líneas de ajustes como en Configuración
+- Secciones, con la misma distribución de Configuración:
+  1. **Actividad:** si la auditoría está íntegra, filtros por texto, cuenta, grupo y resultado, y una tabla con fecha, cuenta, acción, resultado y desde dónde. Cada fila abre su detalle, con el valor anterior y el nuevo. Nada se edita ni se borra
+  2. **Cuentas:** correo, canal, estado, último acceso y acciones de hoy. La ficha suma dispositivos, errores y consultas al agente
+  3. **Registros:** los técnicos del servidor, en vivo, por nivel y con búsqueda
+  4. **Alertas:** las que faltan por revisar, y cuándo avisar
+  5. **Servidor:** aplicación de Twitch, correo, dirección pública, uso de la base, cuánto se guarda, clave maestra y apagar
+- Acciones: filtrar, abrir un detalle, comprobar la auditoría, exportar, invitar, cerrar sesiones, suspender y reactivar, pausar los registros, marcar una alerta como revisada, cambiar los servicios, probar el correo, descargar la clave maestra, apagar el servidor
+- Totales: el pie de Actividad es la suma de lo que muestran los filtros; "3 cuentas, 2 conectadas" sale de la misma tabla
+
+### Chat de otro canal
+
+Aprobada el 2026-12-23. Todavía no está construida.
+
+- Tarea: leer y escribir en el chat de otro canal, y moderar donde se es moderador
+- Cómo se llega: en Chat, dos opciones: **Mi canal** y **Otro canal**. Con la cuenta Bot sola, Chat abre directamente en la búsqueda y las demás vistas quedan apagadas
+- Búsqueda: el nombre del canal; debajo, "Donde moderas" y "Últimos visitados", con si está en vivo y el rol
+- Canal abierto: nombre, si está en vivo y el rol a la derecha, antes de escribir nada. El campo dice en qué canal se escribe y con qué cuenta
+- Borrar, purgar y banear aparecen en el menú del mensaje solo si se es moderador
+- El chat propio sigue recibiendo mensajes mientras se mira otro
+- Acciones: buscar, abrir, escribir, ver un perfil, borrar un mensaje, purgar, banear, salir del canal, volver a "Mi canal"
 - Totales: ninguno
 
 ## Criterios de aceptación
@@ -111,6 +169,7 @@ Pedido por: leo-kleis.
 | Qué cambió | Reglas | Por qué |
 |---|---|---|
 | Se define la pantalla de entrada, con dos zonas y Twitch como acción principal | `GOV-004`, `PAT-001`, `PAT-034` | Elegida entre dos diseños |
+| Se definen Instalación, Configuración por secciones, Administración y Chat de otro canal, con el menú de la cuenta en vez del engranaje | `GOV-004`, `LAY-020`, `PAT-029` | Necesarias para las cuentas. Mostradas como maquetas con las piezas de la app, no en la página de definición, porque la app conserva su aspecto (`GOV-005`) |
 
 ### 2026-12-23 · Movimiento de paneles y pestañas
 
@@ -134,6 +193,7 @@ Pedido por: leo-kleis.
 | El estado del bot deja de ser una sección: queda un aviso que aparece solo si algo falla | `LAY-020`, `CNT-026` | Pedido: con la cuenta "Conectada" ya se sabe |
 | "Aplicación de Twitch" deja de ser una sección y pasa a la ventana de Ayuda | `LAY-020` | Pedido: solo importa la primera vez, o cuando algo falla |
 | La cuenta Bot es opcional: con el streamer conectado, su botón deja de destacarse | `PAT-001` | Pedido: la app debe funcionar con una sola cuenta |
+| "Volver a conectar" aparece solo cuando faltan permisos o venció la sesión | `PAT-001` | Pedido: con la cuenta en orden no hace falta |
 | El streamer va primero, y las dos cuentas tienen el mismo botón mientras les falte algo | Desviación de `PAT-001` | Pedido: destacar solo el del bot lo hacía parecer más importante |
 | Engranaje en la cabecera | `PAT-001` | Una sexta pestaña no cabe en el teléfono, y esta vista se usa al empezar o cuando algo falla |
 | Las vistas que necesitan el bot dicen por qué no está y llevan a Configuración | `PAT-004`, `CNT-008` | Antes la app no abría sin cuentas |

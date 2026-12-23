@@ -9,6 +9,10 @@ import twitchio
 if TYPE_CHECKING:
     from bot_tv.bot import Bot
 
+BOT_NOT_MODERATOR_MSG = (
+    "La cuenta Bot no es moderadora de tu canal: agrégala como moderadora en Twitch."
+)
+
 
 def extract_twitch_error_message(exc: twitchio.HTTPException) -> str:
     """Extrae el mensaje legible de una excepción HTTPException de TwitchIO."""

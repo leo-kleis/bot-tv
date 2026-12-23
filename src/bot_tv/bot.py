@@ -42,6 +42,11 @@ if TYPE_CHECKING:
 
 LOGGER = logging.getLogger(__name__)
 
+# Cada cuánto se le pregunta a Twitch si sigue enviando los eventos, y cuántas veces
+# seguidas tienen que faltar: a la primera, la librería puede estar reconectando.
+_EVENTS_CHECK_SECONDS = 30.0
+_MAX_MISSED_CHECKS = 2
+
 
 class Bot(commands.Bot):
     """Escucha y atiende el canal del streamer.
@@ -66,6 +71,12 @@ class Bot(commands.Bot):
         self.event_bus = event_bus
         self._irc_task: asyncio.Task[None] | None = None
         self._preload_task: asyncio.Task[None] | None = None
+        self._watch_task: asyncio.Task[None] | None = None
+        self._close_task: asyncio.Task[None] | None = None
+        # Eventos que Twitch aceptó enviar, con la cuenta que pidió cada uno.
+        self._listening: set[tuple[str, str]] = set()
+        # Conexiones que abrió este bot. Otra copia de la app tiene las suyas.
+        self._event_sessions: set[str] = set()
         self._cache_ready: bool = False
         self.irc: TwitchIRCClient | None = None
         self.agent: TalkAgent | None = None
@@ -129,6 +140,7 @@ class Bot(commands.Bot):
         await self.add_component(StreamComponent(self))
         await self.add_component(TwitchEventsComponent(self))
         await self.listen_to_channel()
+        self._watch_task = asyncio.create_task(self._watch_events())
 
     async def listen_to_channel(self) -> None:
         """Pide los eventos del canal. Sin el chat no hay app; lo demás puede faltar."""
@@ -157,6 +169,44 @@ class Bot(commands.Bot):
     async def _subscribe(self, payload: SubscriptionPayload, account_id: str) -> None:
         # Sin `as_bot=False`, TwitchIO pide varios eventos con la cuenta del bot.
         await self.subscribe_websocket(payload, token_for=account_id, as_bot=False)
+        self._listening.add((payload.type, account_id))
+
+    async def _missing_events(self) -> set[str]:
+        """Eventos aceptados que Twitch ya no envía por las conexiones abiertas."""
+        active: set[tuple[str, str]] = set()
+        for account_id in {account_id for _, account_id in self._listening}:
+            answer = await self.fetch_eventsub_subscriptions(token_for=account_id)
+            async for item in answer.subscriptions:
+                is_mine = item.transport.session_id in self._event_sessions
+                if item.status == "enabled" and is_mine:
+                    active.add((item.type, account_id))
+        return {kind for kind, _ in self._listening - active}
+
+    async def _watch_events(self) -> None:
+        """Cierra el bot si dejó de recibir eventos: `BotRuntime` lo inicia de nuevo.
+
+        Tras algunos cortes, TwitchIO no vuelve a pedir los eventos ni lo avisa. Se le
+        pregunta a Twitch porque lo que recuerda la librería puede estar viejo.
+        """
+        missed = 0
+        while missed < _MAX_MISSED_CHECKS:
+            await asyncio.sleep(_EVENTS_CHECK_SECONDS)
+            if any(self.current_token(who) is None for _, who in self._listening):
+                LOGGER.warning("Twitch dejó de aceptar la sesión de una cuenta.")
+                break
+            try:
+                missing = await self._missing_events()
+            except Exception as e:
+                # Sin respuesta no se sabe si faltan: se pregunta en la próxima vuelta.
+                LOGGER.debug("No se pudo revisar los eventos: %s", type(e).__name__)
+                continue
+            missed = missed + 1 if missing else 0
+            if missing:
+                LOGGER.warning(
+                    "Twitch no está enviando: %s", ", ".join(sorted(missing))
+                )
+        # En otra tarea: cerrar cancela esta.
+        self._close_task = asyncio.create_task(self.close())
 
     async def load_credentials(self, *credentials: AccountCredentials) -> None:
         """Entrega a TwitchIO los tokens de las cuentas; desde ahí los renueva solo."""
@@ -198,8 +248,9 @@ class Bot(commands.Bot):
             }
         ]
 
-    async def event_websocket_welcome(self, payload: Any) -> None:
+    async def event_websocket_welcome(self, payload: twitchio.WebsocketWelcome) -> None:
         """Se ejecuta cuando el websocket de EventSub se conecta con éxito."""
+        self._event_sessions.add(payload.id)
         LOGGER.info("Conexión con EventSub (Chat/Eventos) establecida con éxito.")
 
     async def event_ready(self) -> None:
@@ -243,6 +294,9 @@ class Bot(commands.Bot):
             except Exception as e:
                 LOGGER.warning("Error al cerrar sesión en shutdown: %s", e)
 
+        if self._watch_task is not None:
+            self._watch_task.cancel()
+
         if self._preload_task and not self._preload_task.done():
             self._preload_task.cancel()
             with contextlib.suppress(asyncio.CancelledError):
@@ -262,6 +316,11 @@ class Bot(commands.Bot):
         if self.irc is not None:
             await self.irc.close()
 
+        # TwitchIO no cancela los intentos de reconexión: abrirían otra al terminar.
+        for sockets in self._websockets.values():
+            for socket in sockets.values():
+                for task in socket._connection_tasks:
+                    task.cancel()
         await super().close(**options)
 
     async def event_message(self, payload: twitchio.ChatMessage) -> None:
