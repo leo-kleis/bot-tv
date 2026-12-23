@@ -195,9 +195,15 @@ export function reducer(state, action) {
     case 'prediction_progress':
       return state;
 
-    case 'ADD_TOAST':
-      if (!action.toast) return state;
-      return { ...state, toasts: [...state.toasts, action.toast].slice(-MAX_TOASTS) };
+    case 'ADD_TOAST': {
+      const { toast } = action;
+      if (!toast) return state;
+      // Un aviso repetido reemplaza al anterior en vez de apilarse
+      const others = state.toasts.filter(
+        t => t.type !== toast.type || t.data?.message !== toast.data?.message
+      );
+      return { ...state, toasts: [...others, toast].slice(-MAX_TOASTS) };
+    }
 
     case 'REMOVE_TOAST': {
       const filtered = state.toasts.filter(t => t.id !== action.id);

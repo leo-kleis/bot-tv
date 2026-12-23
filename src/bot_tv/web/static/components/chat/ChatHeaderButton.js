@@ -28,7 +28,7 @@ export const ChatHeaderButton = memo(function ChatHeaderButton({
       class="chat-header-btn ${loading ? 'is-loading' : ''}"
       onClick=${onClick}
       disabled=${disabled || loading}
-      title=${title}
+      data-tooltip=${title}
     >
       ${
         loading

@@ -6,7 +6,7 @@ export function AnalyticsEmptyState({ message, description, onRefresh }) {
       <div class="analytics-empty-icon-wrap">
         <i class="fas fa-chart-line"></i>
       </div>
-      <h3 class="analytics-empty-title">${message || 'No hay datos de analíticas disponibles'}</h3>
+      <h2 class="analytics-empty-title">${message || 'No hay datos de analíticas disponibles'}</h2>
       <p class="analytics-empty-desc">
         ${
           description ||

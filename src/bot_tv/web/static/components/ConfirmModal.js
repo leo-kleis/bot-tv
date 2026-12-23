@@ -108,7 +108,7 @@ export function ConfirmModal({
           <i class="fa-solid fa-triangle-exclamation"></i>
         </span>
 
-        <h3 id="confirm-modal-title">${title}</h3>
+        <h2 id="confirm-modal-title">${title}</h2>
 
         ${message ? html`<p id="confirm-modal-desc">${message}</p>` : null}
         ${

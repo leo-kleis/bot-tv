@@ -168,12 +168,15 @@ class StreamComponent(commands.Component):
 
         titulo = ""
         categoria = ""
-        with contextlib.suppress(Exception):
-            streams = self.bot.fetch_streams(user_ids=[int(payload.broadcaster.id)])
-            async for stream in streams:
-                titulo = stream.title or ""
-                categoria = stream.game_name or ""
-                break
+        # La lista de directos puede no incluir aún uno recién iniciado;
+        # la información del canal siempre trae el título y la categoría vigentes.
+        try:
+            info = await self.bot.fetch_channel(broadcaster_id=int(channel_id))
+            if info:
+                titulo = info.title or ""
+                categoria = info.game_name or ""
+        except Exception as e:
+            LOGGER.warning("Error al consultar título y categoría del canal: %s", e)
 
         nombre = payload.broadcaster.display_name or payload.broadcaster.name or ""
 
@@ -188,8 +191,8 @@ class StreamComponent(commands.Component):
                 channel_id=channel_id,
                 stream_id=payload.id,
                 started_at=started_at,
-                title=titulo,
-                category_name=categoria,
+                title=titulo or None,
+                category_name=categoria or None,
             )
         except Exception as e:
             LOGGER.warning("Error al registrar inicio de sesión de stream: %s", e)

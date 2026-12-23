@@ -1,4 +1,5 @@
 import { html } from 'preact-setup';
+import { APP_LOCALE } from 'lib/utils';
 
 export function FollowersSummary({
   sync,
@@ -16,13 +17,13 @@ export function FollowersSummary({
       <!-- Columna Izquierda: Resumen y Sincronizador -->
       <div class="two-col">
         <div class="section">
-          <div class="section-header">
+          <h2 class="section-header">
             <span class="section-icon"><i class="fa-solid fa-chart-simple"></i></span> Resumen
-          </div>
+          </h2>
           <div class="section-body">
             <div class="followers-stat">
               <div class="stat-card">
-                <div class="stat-value">${sync?.total ?? '—'}</div>
+                <div class="stat-value">${sync?.total?.toLocaleString(APP_LOCALE) ?? '—'}</div>
                 <div class="stat-label">Total</div>
               </div>
               <div class="stat-card new">
@@ -42,7 +43,7 @@ export function FollowersSummary({
                       <div class="progress-text" style="margin-bottom:6px">
                         ${
                           prog.total > 0
-                            ? `${prog.count} / ${prog.total} seguidores`
+                            ? `${prog.count.toLocaleString(APP_LOCALE)} / ${prog.total.toLocaleString(APP_LOCALE)} seguidores`
                             : 'Iniciando sincronización...'
                         }
                       </div>
@@ -82,8 +83,7 @@ export function FollowersSummary({
           !sync
             ? html`
                 <div style="text-align:center;color:var(--text-muted);font-size:13px;padding:20px">
-                  Sin datos de sync. Presiona "Sincronizar ahora" o espera la sincronización
-                  automática al iniciar.
+                  Los seguidores aparecerán cuando termine la primera sincronización.
                 </div>
               `
             : null
@@ -100,10 +100,10 @@ export function FollowersSummary({
                   allNewLabels.length > 0
                     ? html`
                         <div class="section">
-                          <div class="section-header" style="color:var(--success)">
+                          <h2 class="section-header" style="color:var(--success)">
                             <span class="section-icon"><i class="fa-solid fa-user-plus"></i></span>
                             Nuevos (${allNewLabels.length})
-                          </div>
+                          </h2>
                           <div class="section-body">
                             <div class="follower-list">
                               ${allNewLabels.map(
@@ -121,10 +121,10 @@ export function FollowersSummary({
                   allLostLabels.length > 0
                     ? html`
                         <div class="section">
-                          <div class="section-header" style="color:var(--danger)">
+                          <h2 class="section-header" style="color:var(--danger)">
                             <span class="section-icon"><i class="fa-solid fa-user-minus"></i></span>
                             Dejaron de seguir (${allLostLabels.length})
-                          </div>
+                          </h2>
                           <div class="section-body">
                             <div class="follower-list">
                               ${allLostLabels.map(

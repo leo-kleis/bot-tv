@@ -272,16 +272,16 @@ export function ChatTab({
     <div class="chat-tab ${showIrcMobile ? 'irc-open-mobile' : ''}">
       <div class="chat-panel">
         <div class="chat-panel-header">
-          <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+          <div class="chat-panel-title">
             <span>Chat</span>
-            <span style="color:var(--text-muted);font-size:11px">${chatMessages.length} msgs</span>
+            <span class="chat-panel-count">${chatMessages.length} mensajes</span>
           </div>
-          <div style="display:flex;gap:8px;min-width:0;">
+          <div class="chat-panel-actions">
             <${ChatHeaderButton}
               id="btn-chat-clear"
               icon="fa-broom"
-              label="Limpiar Chat"
-              title="Borrar sala de chat pública (/clear)"
+              label="Limpiar chat"
+              title="Borrar los mensajes del chat de Twitch"
               disabled=${clearingChat}
               loading=${clearingChat}
               onClick=${handleOpenConfirmClear}
@@ -290,7 +290,7 @@ export function ChatTab({
               id="btn-chat-clip"
               icon="fa-scissors"
               label="Clip"
-              title=${!streamOnline ? 'El canal debe estar en vivo para clipear' : 'Crear clip (F6)'}
+              title=${!streamOnline ? 'El canal debe estar en vivo para crear un clip' : 'Crear clip (F6)'}
               disabled=${clipping || !streamOnline}
               loading=${clipping}
               onClick=${handleCreateClip}
@@ -346,7 +346,7 @@ export function ChatTab({
       isOpen=${confirmClearOpen}
       title="¿Limpiar el chat?"
       message="Se borrarán los mensajes visibles en Twitch."
-      confirmText="Confirmar limpieza"
+      confirmText="Limpiar chat"
       isDanger=${true}
       onConfirm=${handleExecuteClearChat}
       onClose=${handleCloseConfirmClear}

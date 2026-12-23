@@ -56,7 +56,7 @@ function getFontSizeLabel(size) {
   if (size <= 15) return 'Normal';
   if (size <= 17) return 'Mediano';
   if (size <= 19) return 'Grande';
-  return 'Muy Grande';
+  return 'Muy grande';
 }
 
 /**
@@ -265,6 +265,7 @@ export const DisplaySettingsMenu = memo(function DisplaySettingsMenu({
                   <button
                     type="button"
                     class="btn"
+                    data-tooltip="Reducir"
                     aria-label="Reducir tamaño de texto"
                     disabled=${fontSize <= MIN_FONT_SIZE}
                     onClick=${() => applyFontSize(fontSize - FONT_SIZE_STEP)}
@@ -285,6 +286,7 @@ export const DisplaySettingsMenu = memo(function DisplaySettingsMenu({
                   <button
                     type="button"
                     class="btn"
+                    data-tooltip="Aumentar"
                     aria-label="Aumentar tamaño de texto"
                     disabled=${fontSize >= MAX_FONT_SIZE}
                     onClick=${() => applyFontSize(fontSize + FONT_SIZE_STEP)}
@@ -326,7 +328,7 @@ export const DisplaySettingsMenu = memo(function DisplaySettingsMenu({
       aria-expanded=${open}
       aria-controls=${open ? popoverId : undefined}
       aria-label=${label}
-      title=${label}
+      data-tooltip=${compact ? label : undefined}
       onClick=${handleTogglePopover}
     >
       <i class="fa-solid fa-sliders" aria-hidden="true"></i>

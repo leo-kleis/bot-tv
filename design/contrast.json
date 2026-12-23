@@ -57,9 +57,15 @@
     },
     {
       "fg": "--c-white",
-      "bg": ["--accent", "--accent-dim", "--danger"],
+      "bg": ["--accent-dim", "--accent-deep"],
       "use": "text",
-      "note": "Texto sobre botones de color"
+      "note": "Texto sobre la acción principal (--accent-fill) y opciones seleccionadas"
+    },
+    {
+      "fg": "--on-bright",
+      "bg": ["--danger", "--alert-sub"],
+      "use": "text",
+      "note": "Texto sobre rellenos claros"
     },
     {
       "fg": "--danger",

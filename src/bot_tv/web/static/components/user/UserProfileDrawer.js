@@ -4,6 +4,7 @@ import { ConfirmModal } from '/static/components/ConfirmModal.js';
 import { useMessageHistory, formatCount } from '/static/hooks/useMessageHistory.js';
 import { getFocusableElements, trapFocus, setupInertIsolation } from '/static/lib/a11y.js';
 import { UserInfoTabPanel, UserRolesTabPanel, UserHistoryTabPanel } from './UserProfileTabs.js';
+import { UserRoles } from './UserStatus.js';
 
 const TAB_IDS = ['info', 'roles', 'history'];
 
@@ -516,7 +517,7 @@ export function UserProfileDrawer({ user, onClose, dispatch }) {
               target="_blank"
               rel="noopener noreferrer"
               class="history-twitch-link"
-              title="Abrir canal en Twitch"
+              data-tooltip="Abrir canal en Twitch"
             >
               <i class="fa-brands fa-twitch"></i>
               <span>Twitch</span>
@@ -529,51 +530,15 @@ export function UserProfileDrawer({ user, onClose, dispatch }) {
                 ? html`<span class="history-header-username">@${username}</span>`
                 : null
             }
-            ${
-              tempRoles.is_moderator
-                ? html`<span
-                    class="irc-badge badge-moderator"
-                    style="font-size:11px;padding:1px 5px"
-                    >Mod</span
-                  >`
-                : null
-            }
-            ${
-              tempRoles.is_vip
-                ? html`<span class="irc-badge badge-vip" style="font-size:11px;padding:1px 5px"
-                    >VIP</span
-                  >`
-                : null
-            }
-            ${
-              tempRoles.is_subscriber
-                ? html`<span
-                    class="irc-badge badge-subscriber"
-                    style="font-size:11px;padding:1px 5px"
-                    >Sub</span
-                  >`
-                : null
-            }
-            ${
-              tempRoles.is_bot
-                ? html`<span class="irc-badge badge-bot" style="font-size:11px;padding:1px 5px"
-                    >Bot</span
-                  >`
-                : null
-            }
-            ${
-              userData.is_banned
-                ? html`<span class="irc-badge badge-banned" style="font-size:11px;padding:1px 5px"
-                    >Baneado</span
-                  >`
-                : null
-            }
+            <${UserRoles}
+              user=${{ ...tempRoles, sub_tier: user.sub_tier, is_banned: userData.is_banned }}
+            />
           </div>
         </div>
         <button
           class="history-header-close"
           onClick=${handleClose}
-          title="Cerrar perfil"
+          data-tooltip="Cerrar"
           aria-label="Cerrar perfil"
         >
           <i class="fa-solid fa-xmark"></i>
@@ -592,7 +557,7 @@ export function UserProfileDrawer({ user, onClose, dispatch }) {
           onClick=${() => setActiveTab('info')}
           onKeyDown=${e => handleTabKeyDown(e, 'info')}
         >
-          <i class="fa-solid fa-user-gear"></i> Detalle y Apodo
+          <i class="fa-solid fa-user-gear"></i> Detalle y apodo
         </button>
         <button
           id="drawer-tab-roles"
@@ -604,7 +569,7 @@ export function UserProfileDrawer({ user, onClose, dispatch }) {
           onClick=${() => setActiveTab('roles')}
           onKeyDown=${e => handleTabKeyDown(e, 'roles')}
         >
-          <i class="fa-solid fa-shield-halved"></i> Roles y Moderación
+          <i class="fa-solid fa-shield-halved"></i> Roles y moderación
         </button>
         <button
           id="drawer-tab-history"
@@ -687,7 +652,7 @@ export function UserProfileDrawer({ user, onClose, dispatch }) {
       isOpen=${confirmBanOpen}
       title="¿Banear a ${displayName}?"
       message="El usuario perderá el acceso al chat del canal de Twitch."
-      confirmText="Confirmar baneo"
+      confirmText="Banear usuario"
       isDanger=${true}
       hasInput=${true}
       inputPlaceholder="Razón del baneo (opcional)"
@@ -700,7 +665,7 @@ export function UserProfileDrawer({ user, onClose, dispatch }) {
       isOpen=${confirmPurgeOpen}
       title="¿Purgar a ${displayName}?"
       message="Se limpiarán sus mensajes recientes en el chat de Twitch."
-      confirmText="Confirmar purga"
+      confirmText="Purgar mensajes"
       isDanger=${false}
       onConfirm=${handleExecutePurge}
       onClose=${() => setConfirmPurgeOpen(false)}
@@ -711,7 +676,7 @@ export function UserProfileDrawer({ user, onClose, dispatch }) {
       isOpen=${confirmUnbanOpen}
       title="¿Desbanear a ${displayName}?"
       message="El usuario recuperará el acceso para enviar mensajes en el chat de Twitch."
-      confirmText="Confirmar desbaneo"
+      confirmText="Desbanear usuario"
       isDanger=${false}
       onConfirm=${handleExecuteUnban}
       onClose=${() => setConfirmUnbanOpen(false)}

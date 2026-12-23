@@ -5,6 +5,7 @@ import { FollowersFilterBar } from './FollowersFilterBar.js';
 import { FollowersTable } from './FollowersTable.js';
 import { FollowersPagination } from './FollowersPagination.js';
 import { UserProfileDrawer } from '/static/components/user/UserProfileDrawer.js';
+import { APP_LOCALE } from 'lib/utils';
 
 /**
  * @param {{
@@ -245,17 +246,17 @@ export function FollowersTab({ followers, dispatch }) {
           class="section-header"
           style="display:flex; justify-content:space-between; align-items:center;"
         >
-          <div>
-            <span class="section-icon"><i class="fa-solid fa-users"></i></span> Buscador de Usuarios
-            y Seguidores
-          </div>
+          <h2 class="header-title">
+            <span class="section-icon"><i class="fa-solid fa-users"></i></span> Usuarios y
+            seguidores
+          </h2>
           ${
             !loadingUsers && totalUsers > 0
               ? html`
                   <span style="font-size: 12px; color: var(--text-muted); font-weight: normal;">
-                    Total:
-                    <strong style="color: var(--accent-text);">${totalUsers}</strong> usuarios
-                    encontrados
+                    <strong style="color: var(--accent-text);"
+                      >${totalUsers.toLocaleString(APP_LOCALE)}</strong
+                    >${' usuarios'}
                   </span>
                 `
               : null

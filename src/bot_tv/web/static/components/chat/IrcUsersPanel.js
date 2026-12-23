@@ -1,12 +1,16 @@
 import { html, memo, useEffect, useMemo, useRef, useState } from 'preact-setup';
 import { toRgb, fmtTime } from 'lib/utils';
 import { UserAvatar } from '../UserAvatar.js';
+import { RoleIcons, getChatRoles } from '../user/UserStatus.js';
 import { getFocusableElements, trapFocus, setupInertIsolation } from '/static/lib/a11y.js';
 
 /** @typedef {import('/static/state/types.js').IrcUser} IrcUser */
 /** @typedef {import('/static/state/types.js').IrcUsersMap} IrcUsersMap */
 
 const IRC_DRAWER_MEDIA_QUERY = '(max-width: 1024px) and (min-height: 481px), (max-height: 480px)';
+
+/** El servidor envía en `role` la fecha de seguimiento (DD/MM/AA) cuando el usuario sigue el canal. */
+const FOLLOW_DATE_PATTERN = /^\d{2}\/\d{2}\/\d{2}$/;
 
 /**
  * Fila de usuario en la lista lateral de IRC.
@@ -17,38 +21,17 @@ const IrcUserRow = memo(function IrcUserRow({ user, onUserClick }) {
   const nameStr = user.display_name || user.username || 'usuario';
   const isParted = user.present === false;
 
-  let followStatus = '';
-  if (user.role === 'Broadcaster') {
-    followStatus = '[Broadcaster]';
-  } else if (user.role === 'Bot' || user.is_bot) {
-    followStatus = '[Bot]';
-  } else if (user.role && user.role !== 'Visita' && user.role !== 'Desconocido') {
-    followStatus = `[${user.role}]`;
-  } else {
-    followStatus = '[Visita]';
-  }
-
-  const badges = [];
-  if (user.is_moderator) {
-    badges.push(html`<span class="irc-badge badge-moderator">Mod</span>`);
-  }
-  if (user.is_vip) {
-    badges.push(html`<span class="irc-badge badge-vip">VIP</span>`);
-  }
-  if (user.is_subscriber) {
-    const label =
-      user.sub_tier === '3000' ? 'Sub T3' : user.sub_tier === '2000' ? 'Sub T2' : 'Sub T1';
-    badges.push(html`<span class="irc-badge badge-subscriber">${label}</span>`);
-  }
-
-  const metaText = user.nickname ? `${user.nickname} · ${followStatus}` : followStatus;
+  const roles = getChatRoles(user);
+  const followText = FOLLOW_DATE_PATTERN.test(user.role || '') ? `Sigue desde ${user.role}` : '';
+  const metaText = [user.nickname, followText].filter(Boolean).join(' · ');
+  const profileLabel = [`Ver perfil de ${nameStr}`, ...roles.map(role => role.label)].join(', ');
 
   return html`
     <div
       class="irc-user ${isParted ? 'is-parted' : ''}"
       role="button"
       tabindex=${0}
-      aria-label=${`Ver perfil de ${nameStr}`}
+      aria-label=${profileLabel}
       onClick=${() => onUserClick(user)}
       onKeyDown=${
         /** @param {KeyboardEvent} e */ e => {
@@ -63,8 +46,8 @@ const IrcUserRow = memo(function IrcUserRow({ user, onUserClick }) {
       <${UserAvatar} userId=${user.user_id} displayName=${nameStr} color=${color} size="md" />
       <div class="irc-user-details">
         <div class="irc-user-top">
+          <${RoleIcons} roles=${roles} />
           <span class="irc-name" style="color:${color}">${nameStr}</span>
-          ${badges.length > 0 ? html`<div class="irc-user-badges">${badges}</div>` : null}
         </div>
         <div class="irc-user-bottom">
           <span class="irc-meta">${metaText}</span>
@@ -136,13 +119,14 @@ export const IrcUsersPanel = memo(function IrcUsersPanel({
     }
     const restoreInert = setupInertIsolation(panelEl);
 
+    // Sin preventScroll, el navegador desplaza todo el chat hacia el panel, que aún está fuera
     const focusTimer = requestAnimationFrame(() => {
       if (ircPanelRef.current) {
         const first = getFocusableElements(ircPanelRef.current)[0];
         if (first) {
-          first.focus();
+          first.focus({ preventScroll: true });
         } else {
-          ircPanelRef.current.focus();
+          ircPanelRef.current.focus({ preventScroll: true });
         }
       }
     });
@@ -167,7 +151,7 @@ export const IrcUsersPanel = memo(function IrcUsersPanel({
       restoreInert();
       const prevEl = ircTriggerRef.current;
       if (prevEl instanceof HTMLElement && document.body.contains(prevEl)) {
-        prevEl.focus();
+        prevEl.focus({ preventScroll: true });
       }
     };
   }, [showIrcMobile]);
@@ -218,12 +202,12 @@ export const IrcUsersPanel = memo(function IrcUsersPanel({
       aria-label=${showIrcMobile ? undefined : 'Usuarios en el canal'}
     >
       <div class="irc-panel-header">
-        <span id="irc-panel-title">En canal</span>
+        <h2 id="irc-panel-title" class="header-title">En canal</h2>
         <div style="display:flex;align-items:center;gap:6px;">
           ${
             !ircConnected &&
             html`
-              <span class="irc-status-warning" title="IRC Desconectado (Reintentando...)">
+              <span class="irc-status-warning" data-tooltip="IRC desconectado, reintentando">
                 <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
               </span>
             `
@@ -235,6 +219,7 @@ export const IrcUsersPanel = memo(function IrcUsersPanel({
                     type="button"
                     class="history-header-close"
                     style="width:24px;height:24px;font-size:12px;"
+                    data-tooltip="Cerrar"
                     aria-label="Cerrar panel de usuarios"
                     onClick=${() => onToggleIrc(false)}
                   >
@@ -254,7 +239,7 @@ export const IrcUsersPanel = memo(function IrcUsersPanel({
               <span class="alert-icon" aria-hidden="true"
                 ><i class="fa-solid fa-triangle-exclamation"></i
               ></span>
-              <span class="alert-title">IRC Desconectado</span>
+              <span class="alert-title">IRC desconectado</span>
               <span class="alert-desc">Intentando reconectar automáticamente...</span>
             </div>
           `

@@ -3,6 +3,32 @@
 La entrada más reciente va primero. No se reescribe una entrada anterior: se agrega una nueva que
 la reemplaza (GOV-005).
 
+Desde el 2026-12-23 los cambios de diseño se anotan en la sección "Cambios" de [brief.md](brief.md).
+Aquí quedan solo las desviaciones respecto del plugin.
+
+## 2026-12-23 · Desviaciones vigentes con el plugin 0.26
+
+- Cambio: el plugin pasó de 326 a 118 reglas y tiene un solo tema (Base). bot-tv mantiene su identidad propia. Esta tabla reemplaza a la de "Se conserva la identidad visual propia de bot-tv":
+
+| Regla | Antes | Alcance en bot-tv |
+|---|---|---|
+| `FND-001` | igual | Los tokens son los de `variables.css`; no se escriben colores a mano |
+| `FND-003` | `FND-003`, `FND-004`, `FND-005` | No existen los tokens `control`, `link` ni `input` |
+| `FND-009`, `FND-014`, `FND-015` | igual | Radios, tipografía (Outfit) y espaciado propios; piso de 11 px |
+| `FND-011` | igual | Se mantienen gradientes, brillos suaves y superficies translúcidas, limitados a lo que dice "Base de esta app" en el brief |
+| `FND-018` | igual | Sin componentes del registro (no hay versión para Preact) |
+| `FND-019` | igual | Solo modo oscuro |
+| `FND-020` | igual | Iconos Font Awesome |
+| `A11Y-019` | — | Hay tooltips en controles deshabilitados (Enviar, Clip, Stream) y en contadores que no reciben foco. Solo repiten lo que ya dice el nombre accesible, un texto `sr-only` o la cabecera; nunca son la única fuente |
+| `LAY-005` | `FND-010` | Scrollbars propios |
+| `DVZ-008` | `FND-016` | Paleta de gráficos propia (`chartTheme.js`) |
+
+- Otras equivalencias: `FND-002` es ahora `PAT-001`, `FND-007` es `FND-014` y `GOV-011` es `GOV-005`. `GOV-007` y `GOV-008` (auditoría) ya no existen.
+- El plugin ya no trae lint ni auditoría. `design/deviations.json` se eliminó (2026-12-23) porque ninguna herramienta lo leía; tampoco se leen los comentarios `design-lint-ignore`, y nada avisa si se escribe un color a mano: se revisa al construir.
+- Reglas: GOV-001, GOV-005
+- Por qué: el plugin cambió de enfoque y las referencias anteriores apuntaban a reglas y skills que ya no existen
+- Pedido por: leo-kleis
+
 ## 2026-12-06 · Colores de la interfaz solo desde variables.css
 
 - Cambio: los 290 colores escritos a mano en estilos, gráficos e `index.html` pasan a variables de `variables.css` (`var()` y, con opacidad, `color-mix(in srgb, var(--...) N%, transparent)`; en Chart.js, `cssVar` y `cssVarAlpha` de `chartTheme.js`). Los colores que no estaban en la paleta quedan como `--c-<tono>-<luminosidad>` en la sección "Paleta base". Ningún color cambió de valor. Reemplaza lo dicho para `FND-001` en la entrada "Se conserva la identidad visual propia de bot-tv": ya no hay deuda de colores literales y `design/deviations.json` no acepta `FND-001`, así que el lint marca cualquier color literal nuevo.

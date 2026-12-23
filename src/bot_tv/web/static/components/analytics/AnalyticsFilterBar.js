@@ -52,7 +52,7 @@ export function AnalyticsFilterBar({
     return sessions
       .filter(s => s && s.stream_id != null && String(s.stream_id).trim() !== '')
       .map(s => {
-        const liveTag = s.is_live ? '[EN VIVO] ' : '';
+        const liveTag = s.is_live ? 'En vivo · ' : '';
         const date = s.started_at ? formatShortDate(s.started_at) : '';
         const rawTitle = s.title || 'Directo sin título';
         const truncatedTitle = rawTitle.length > 36 ? rawTitle.slice(0, 36) + '...' : rawTitle;
@@ -69,7 +69,7 @@ export function AnalyticsFilterBar({
       <div class="analytics-filter-item session-filter">
         <label class="analytics-filter-label" for="analytics-session-select">
           <i class="fas fa-video" aria-hidden="true"></i>
-          <span>Sesión de Stream</span>
+          <span>Sesión del stream</span>
         </label>
         <div class="analytics-select-wrap">
           <${CustomSelect}
@@ -89,7 +89,7 @@ export function AnalyticsFilterBar({
           class="analytics-refresh-btn"
           onClick=${onRefresh}
           disabled=${loading}
-          title="Actualizar datos de analíticas"
+          data-tooltip="Actualizar datos de analíticas"
           aria-label="Actualizar datos de analíticas"
         >
           <i class="fas fa-sync-alt ${loading ? 'fa-spin' : ''}" aria-hidden="true"></i>

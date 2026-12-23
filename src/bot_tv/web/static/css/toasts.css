@@ -1,104 +1,85 @@
+/* Sobre la cabecera, lo único igual en todas las vistas: nunca cae en medio del contenido */
 .toast-overlay {
+  --toast-h: 46px;
   position: fixed;
-  top: 16px;
-  right: 16px;
+  top: max(4px, calc((var(--header-h) - var(--toast-h)) / 2));
+  left: 0;
+  right: 0;
   z-index: var(--z-toast);
   isolation: isolate;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  max-width: 380px;
-  width: calc(100% - 32px);
+  align-items: center;
+  padding: 0 12px;
   pointer-events: none;
 }
 
+/* Una sola línea: el icono da el tono y el mensaje va directo, sin título genérico */
 .toast-card {
+  --toast-tone: var(--success);
   display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 14px 16px;
-  background: color-mix(in srgb, var(--c-gray-191) 97%, transparent);
-  border: 1px solid var(--border-light);
-  border-radius: 12px;
-  box-shadow: 0 10px 30px color-mix(in srgb, var(--c-black) 50%, transparent);
+  align-items: center;
+  gap: 10px;
+  max-width: min(480px, 100%);
+  min-height: var(--toast-h);
+  padding: 6px 6px 6px 14px;
+  background: var(--surface2-solid);
+  border: 1px solid color-mix(in srgb, var(--toast-tone) 40%, var(--surface2-solid));
+  border-radius: var(--radius-sm);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--c-black) 55%, transparent);
   pointer-events: auto;
-  animation: toast-slide-in 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-  position: relative;
-  overflow: hidden;
-  transition:
-    opacity 0.3s ease,
-    transform 0.3s ease;
+  animation: toast-in 0.22s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-@keyframes toast-slide-in {
+.toast-danger {
+  --toast-tone: var(--danger);
+}
+
+.toast-warning {
+  --toast-tone: var(--warning);
+}
+
+@keyframes toast-in {
   from {
     opacity: 0;
-    transform: translateX(100px) scale(0.9);
+    transform: translateY(-10px);
   }
-  to {
-    opacity: 1;
-    transform: translateX(0) scale(1);
-  }
-}
-
-.toast-card::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 4px;
-  height: 100%;
 }
 
 .toast-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  font-size: 16px;
   flex-shrink: 0;
-}
-
-.toast-content {
-  flex: 1;
-  min-width: 0;
-}
-
-.toast-title {
-  font-weight: 700;
-  font-size: 14px;
-  color: var(--text);
-  margin-bottom: 2px;
+  font-size: 16px;
+  color: var(--toast-tone);
 }
 
 .toast-text {
-  font-size: 12.5px;
-  color: var(--text-muted);
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 500;
   line-height: 1.4;
-  word-break: break-word;
-  overflow-wrap: break-word;
+  color: var(--text);
+  overflow-wrap: anywhere;
 }
 
 .toast-close {
-  background: none;
-  border: none;
-  color: var(--text-muted);
-  font-size: 14px;
-  cursor: pointer;
-  padding: 6px;
-  min-width: var(--target-size-min, 24px);
-  min-height: var(--target-size-min, 24px);
-  border-radius: 4px;
-  margin-left: 8px;
-  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  font-size: 13px;
+  color: var(--text-muted);
+  background: none;
+  border: none;
+  border-radius: var(--radius-xs);
+  cursor: pointer;
   transition:
-    color 0.2s ease,
-    background 0.2s ease;
+    color var(--transition-fast),
+    background var(--transition-fast);
 }
 
 .toast-close:focus-visible {
@@ -108,85 +89,5 @@
 
 .toast-close:hover {
   color: var(--text);
-  background: var(--border-light);
-}
-
-/* Colores específicos de Alertas */
-
-/* 1. Raid (Magenta) */
-.toast-card.toast-raid::before {
-  background: var(--alert-raid);
-}
-.toast-card.toast-raid .toast-icon {
-  background: color-mix(in srgb, var(--c-pink-607) 15%, transparent);
-  color: var(--alert-raid-icon);
-}
-
-/* 2. Subs (Verde) */
-.toast-card.toast-sub::before,
-.toast-card.toast-sub-gift::before,
-.toast-card.toast-sub-resub::before {
-  background: var(--alert-sub);
-}
-.toast-card.toast-sub .toast-icon,
-.toast-card.toast-sub-gift .toast-icon,
-.toast-card.toast-sub-resub .toast-icon {
-  background: color-mix(in srgb, var(--c-green-634) 15%, transparent);
-  color: var(--alert-sub-icon);
-}
-
-/* 3. Cheers (Amarillo/Oro) */
-.toast-card.toast-cheer::before {
-  background: var(--alert-cheer);
-}
-.toast-card.toast-cheer .toast-icon {
-  background: color-mix(in srgb, var(--c-yellow-844) 15%, transparent);
-  color: var(--alert-cheer-icon);
-}
-
-/* 4. Puntos (Cyan) */
-.toast-card.toast-points::before {
-  background: var(--alert-points);
-}
-.toast-card.toast-points .toast-icon {
-  background: color-mix(in srgb, var(--c-sky-714) 15%, transparent);
-  color: var(--alert-points-icon);
-}
-
-/* 5. Predicciones (Violeta/Azul) */
-.toast-card.toast-prediction::before {
-  background: var(--alert-prediction);
-}
-.toast-card.toast-prediction .toast-icon {
-  background: color-mix(in srgb, var(--c-violet-569) 15%, transparent);
-  color: var(--alert-prediction-icon);
-}
-
-/* 6. Moderación (Rojo / Verde si es Unban) */
-.toast-card.toast-mod::before {
-  background: var(--alert-mod);
-}
-.toast-card.toast-mod .toast-icon {
-  background: color-mix(in srgb, var(--c-red-614) 15%, transparent);
-  color: var(--alert-mod-icon);
-}
-
-.toast-card.toast-mod-green::before {
-  background: var(--alert-sub);
-}
-.toast-card.toast-mod-green .toast-icon {
-  background: color-mix(in srgb, var(--c-green-634) 15%, transparent);
-  color: var(--alert-sub-icon);
-}
-
-@media (max-height: 480px) {
-  .toast-overlay {
-    top: calc(var(--header-h, 44px) + 6px);
-    right: 10px;
-    max-width: 320px;
-    gap: 8px;
-  }
-  .toast-card {
-    padding: 10px 12px;
-  }
+  background: var(--surface3);
 }

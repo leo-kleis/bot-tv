@@ -1,11 +1,10 @@
 import { html, useState, useEffect } from 'preact-setup';
 import { ConnectionIndicator } from '/static/components/ConnectionIndicator.js';
-import { Tooltip } from '/static/components/Tooltip.js';
+import { APP_LOCALE } from 'lib/utils';
 
 function fmtViewers(n) {
   if (n == null) return '—';
-  if (n >= 1000) return (n / 1000).toFixed(1) + 'k';
-  return String(n);
+  return n.toLocaleString(APP_LOCALE);
 }
 
 export function StreamWidget({
@@ -16,7 +15,7 @@ export function StreamWidget({
   exited,
   ircCount = 0,
   showIrcMobile,
-  onToggleIrc,
+  onOpenUsers,
   onOpenEditStream,
   onRequestExit,
 }) {
@@ -75,60 +74,56 @@ export function StreamWidget({
           }
         </div>
 
-        <${Tooltip}
-          text="Hacer clic para editar el título o categoría del stream"
-          position="bottom-start"
+        <button
+          type="button"
+          class="stream-meta-btn"
+          onClick=${onOpenEditStream}
+          aria-label="Editar información del stream"
+          data-tooltip="Editar título o categoría"
         >
-          <button
-            type="button"
-            class="stream-meta-btn"
-            onClick=${onOpenEditStream}
-            aria-label="Editar información del stream"
-          >
-            ${category ? html`<span class="stream-category-tag">${category}</span>` : null}
-            ${
-              title
-                ? html`<span class="stream-title-text">${title}</span>`
-                : html`<span class="stream-title-text stream-title-placeholder"
-                    >Editar título / categoría</span
-                  >`
-            }
-            <i class="fa-solid fa-pen-to-square stream-edit-icon" aria-hidden="true"></i>
-          </button>
-        </${Tooltip}>
+          ${category ? html`<span class="stream-category-tag">${category}</span>` : null}
+          ${
+            title
+              ? html`<span class="stream-title-text">${title}</span>`
+              : html`<span class="stream-title-text stream-title-placeholder"
+                  >Editar título / categoría</span
+                >`
+          }
+          <i class="fa-solid fa-pen-to-square stream-edit-icon" aria-hidden="true"></i>
+        </button>
       </div>
 
       ${
         online && viewerCount != null
           ? html`
-              <div class="viewers-badge" title="Espectadores en vivo">
-                <span class="eye-icon"><i class="fa-solid fa-eye"></i></span>
+              <div class="viewers-badge" data-tooltip="Espectadores en vivo">
+                <span class="eye-icon"><i class="fa-solid fa-eye" aria-hidden="true"></i></span>
+                <span class="sr-only">Espectadores en vivo: </span>
                 <span>${fmtViewers(viewerCount)}</span>
               </div>
+            `
+          : null
+      }
+      ${
+        onOpenUsers
+          ? html`
               <button
+                type="button"
                 class="viewers-badge clickable ${showIrcMobile ? 'active' : ''}"
-                onClick=${onToggleIrc}
-                title="Ver usuarios en el chat"
+                onClick=${onOpenUsers}
+                data-tooltip="Ver usuarios en el chat"
                 aria-label="Ver usuarios en el chat"
               >
-                <span class="users-icon">
-                  <i class="fa-solid fa-users"></i>
-                </span>
+                <span class="users-icon"><i class="fa-solid fa-users" aria-hidden="true"></i></span>
                 <span>${ircCount}</span>
               </button>
             `
           : html`
-              <button
-                class="viewers-badge clickable ${showIrcMobile ? 'active' : ''}"
-                onClick=${onToggleIrc}
-                title="Ver usuarios en el chat"
-                aria-label="Ver usuarios en el chat"
-              >
-                <span class="users-icon">
-                  <i class="fa-solid fa-users"></i>
-                </span>
+              <div class="viewers-badge" data-tooltip="Usuarios en el chat">
+                <span class="users-icon"><i class="fa-solid fa-users" aria-hidden="true"></i></span>
+                <span class="sr-only">Usuarios en el chat: </span>
                 <span>${ircCount}</span>
-              </button>
+              </div>
             `
       }
     </div>

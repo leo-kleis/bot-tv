@@ -194,7 +194,8 @@ export function ConnectionIndicator({
         type="button"
         ref=${dotRef}
         class="conn-indicator-dot status-${status}"
-        aria-label="Estado de conexiones — click para detalles"
+        data-tooltip="Estado de conexiones"
+        aria-label="Estado de conexiones"
         aria-expanded=${open}
         aria-haspopup="dialog"
         aria-controls=${open ? 'conn-popover' : undefined}

@@ -1,5 +1,6 @@
 import { html } from 'preact-setup';
-import { formatDate } from './followersUtils.js';
+import { FollowStatus, UserRoles } from '../user/UserStatus.js';
+import { APP_LOCALE } from 'lib/utils';
 
 export function FollowersTable({
   users = [],
@@ -49,7 +50,7 @@ export function FollowersTable({
                           onSort('username');
                         }
                       }}
-                      title="Ordenar por usuario (alfabético)"
+                      data-tooltip="Ordenar por nombre"
                     >
                       Usuario
                       ${
@@ -78,7 +79,7 @@ export function FollowersTable({
                           onSort('role');
                         }
                       }}
-                      title="Ordenar por rol prioritario (Moderador -> VIP -> Suscriptor -> Bot)"
+                      data-tooltip="Ordenar por rol: moderador, VIP, suscriptor y bot"
                     >
                       Roles
                       ${
@@ -107,9 +108,9 @@ export function FollowersTable({
                           onSort('follow_date');
                         }
                       }}
-                      title="Ordenar por fecha y hora de seguimiento / unfollow"
+                      data-tooltip="Ordenar por fecha de seguimiento"
                     >
-                      Estado Seguimiento
+                      Estado de seguimiento
                       ${
                         sortBy === 'follow_date'
                           ? html`<i
@@ -141,7 +142,9 @@ export function FollowersTable({
                                     <div class="user-sub-names">
                                       ${
                                         u.nickname
-                                          ? html`<span class="user-nickname-tag"
+                                          ? html`<span
+                                              class="user-nickname-tag"
+                                              data-tooltip="Apodo en la app"
                                               ><i class="fa-solid fa-signature"></i>
                                               ${u.nickname}</span
                                             >`
@@ -161,12 +164,15 @@ export function FollowersTable({
                               u.message_count > 0
                                 ? html`
                                     <div class="user-sub-names" style="margin-top:2px;">
-                                      <span style="color:var(--text-muted);font-size:11px;">
+                                      <span
+                                        style="color:var(--text-muted);font-size:11px;"
+                                        data-tooltip="Mensajes registrados"
+                                      >
                                         <i
                                           class="fa-solid fa-message"
                                           style="font-size:11px;margin-right:3px;"
                                         ></i>
-                                        ${u.message_count.toLocaleString('es-ES')}
+                                        ${u.message_count.toLocaleString(APP_LOCALE)}
                                       </span>
                                     </div>
                                   `
@@ -181,28 +187,7 @@ export function FollowersTable({
                           onClick=${() => onOpenProfile(u)}
                           style="cursor:pointer;"
                         >
-                          <div class="irc-user-badges">
-                            ${
-                              u.is_moderator
-                                ? html`<span class="irc-badge badge-moderator">Mod</span>`
-                                : null
-                            }
-                            ${u.is_vip ? html`<span class="irc-badge badge-vip">VIP</span>` : null}
-                            ${
-                              u.is_subscriber
-                                ? html`<span class="irc-badge badge-subscriber"
-                                    >${
-                                      u.sub_tier === '3000'
-                                        ? 'Sub T3'
-                                        : u.sub_tier === '2000'
-                                          ? 'Sub T2'
-                                          : 'Sub T1'
-                                    }</span
-                                  >`
-                                : null
-                            }
-                            ${u.is_bot ? html`<span class="irc-badge badge-bot">Bot</span>` : null}
-                          </div>
+                          <${UserRoles} user=${u} />
                         </td>
 
                         <!-- Estado Seguimiento -->
@@ -211,36 +196,7 @@ export function FollowersTable({
                           onClick=${() => onOpenProfile(u)}
                           style="cursor:pointer;"
                         >
-                          ${
-                            u.is_broadcaster
-                              ? html`<span class="irc-badge badge-broadcaster">Broadcaster</span>`
-                              : u.is_follower
-                                ? html`
-                                    <div class="follow-status-wrap">
-                                      <span class="irc-badge badge-follower">Seguidor</span>
-                                      <span class="follow-date-text"
-                                        >desde ${formatDate(u.followed_at)}</span
-                                      >
-                                    </div>
-                                  `
-                                : u.unfollowed_at
-                                  ? html`
-                                      <div class="follow-status-wrap">
-                                        <span class="irc-badge badge-unfollower"
-                                          >Dejó de seguir</span
-                                        >
-                                        <span class="follow-date-text"
-                                          >Seguidor: ${formatDate(u.followed_at)}</span
-                                        >
-                                        <span class="follow-date-text"
-                                          >Unfollow: ${formatDate(u.unfollowed_at)}</span
-                                        >
-                                      </div>
-                                    `
-                                  : html`<span class="irc-badge badge-never-follower"
-                                      >Nunca ha seguido</span
-                                    >`
-                          }
+                          <${FollowStatus} user=${u} />
                         </td>
 
                         <!-- Acciones unificadas -->
@@ -250,10 +206,10 @@ export function FollowersTable({
                               type="button"
                               class="btn btn-secondary btn-sm"
                               onClick=${() => onOpenProfile(u)}
-                              title="Ver perfil y gestionar usuario"
+                              data-tooltip="Ver perfil y gestionar usuario"
                               aria-label="Ver perfil de ${u.display_name || u.username}"
                             >
-                              <i class="fa-solid fa-user-gear"></i> Ver Perfil
+                              <i class="fa-solid fa-user-gear"></i> Ver perfil
                             </button>
                           </div>
                         </td>

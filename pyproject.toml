@@ -1,6 +1,6 @@
 [project]
 name = "bot-tv"
-version = "1.0.0b1"
+version = "1.0.0-beta.2"
 description = "Dashboard Web y Bot de Twitch con Agente IA"
 license = { file = "LICENSE" }
 authors = [{ name = "leo-kleis" }]

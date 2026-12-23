@@ -1,4 +1,5 @@
 import { html } from 'preact-setup';
+import { APP_LOCALE } from 'lib/utils';
 
 /**
  * @param {number | string | null | undefined} val
@@ -6,7 +7,7 @@ import { html } from 'preact-setup';
  */
 function formatNumber(val) {
   if (val == null || val === '' || Number.isNaN(Number(val))) return '—';
-  return new Intl.NumberFormat('es-ES').format(Number(val));
+  return new Intl.NumberFormat(APP_LOCALE).format(Number(val));
 }
 
 /**
@@ -98,16 +99,14 @@ export function AnalyticsSummaryCards({
       <!-- 1. Estado / Duración -->
       <div class="analytics-card ${isLive ? 'status-live' : 'status-offline'}">
         <div class="analytics-card-header">
-          <span class="analytics-card-label">Estado / Duración</span>
+          <span class="analytics-card-label">Estado y duración</span>
           <div class="analytics-card-icon">
             <i class="fas ${isLive ? 'fa-broadcast-tower' : 'fa-clock'}" aria-hidden="true"></i>
           </div>
         </div>
         <div class="analytics-card-body">
-          <div class="analytics-card-value">
-            <span class="status-indicator-badge ${isLive ? 'live' : 'offline'}">
-              ${isLive ? 'EN VIVO' : 'FINALIZADO'}
-            </span>
+          <div class="analytics-card-value ${isLive ? 'positive' : ''}">
+            ${isLive ? 'En vivo' : 'Finalizado'}
           </div>
           <div class="analytics-card-subtitle">
             <span>Duración: ${formatDuration(durationSeconds)}</span>
@@ -118,7 +117,7 @@ export function AnalyticsSummaryCards({
       <!-- 2. Pico de espectadores -->
       <div class="analytics-card">
         <div class="analytics-card-header">
-          <span class="analytics-card-label">Pico de Espectadores</span>
+          <span class="analytics-card-label">Pico de espectadores</span>
           <div class="analytics-card-icon icon-primary">
             <i class="fas fa-users" aria-hidden="true"></i>
           </div>
@@ -138,7 +137,7 @@ export function AnalyticsSummaryCards({
       <!-- 3. Volumen de chat -->
       <div class="analytics-card">
         <div class="analytics-card-header">
-          <span class="analytics-card-label">Volumen de Chat</span>
+          <span class="analytics-card-label">Volumen de chat</span>
           <div class="analytics-card-icon icon-accent">
             <i class="fas fa-comments" aria-hidden="true"></i>
           </div>
@@ -158,7 +157,7 @@ export function AnalyticsSummaryCards({
       <!-- 4. Eventos del directo -->
       <div class="analytics-card">
         <div class="analytics-card-header">
-          <span class="analytics-card-label">Eventos del Directo</span>
+          <span class="analytics-card-label">Eventos del directo</span>
           <div class="analytics-card-icon icon-events">
             <i class="fas fa-bolt" aria-hidden="true"></i>
           </div>
@@ -183,7 +182,7 @@ export function AnalyticsSummaryCards({
         disabled=${!canOpenFollowersDetail}
       >
         <div class="analytics-card-header">
-          <span class="analytics-card-label">Balance de Seguidores</span>
+          <span class="analytics-card-label">Balance de seguidores</span>
           <div
             class="analytics-card-icon ${
               netFollowers != null && netFollowers < 0 ? 'icon-danger' : 'icon-growth'

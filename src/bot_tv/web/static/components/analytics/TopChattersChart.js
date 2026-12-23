@@ -1,5 +1,6 @@
 import { html, useEffect, useRef, useMemo } from 'preact-setup';
 import { Chart } from 'chart.js';
+import { APP_LOCALE } from 'lib/utils';
 import { getChartTheme, getBaseChartOptions, cssVarAlpha } from './chartTheme.js';
 
 /**
@@ -62,6 +63,10 @@ export function TopChattersChart({ data = [], onSelectChatter }) {
   }, [data]);
 
   dataRef.current = normalizedData;
+
+  const chartLabel = `Mensajes por usuario: ${normalizedData
+    .map(u => `${u.displayName}, ${u.count.toLocaleString(APP_LOCALE)}`)
+    .join('; ')}`;
 
   useEffect(() => {
     return () => {
@@ -207,11 +212,9 @@ export function TopChattersChart({ data = [], onSelectChatter }) {
         <div class="analytics-chart-title-wrap">
           <i class="fas fa-trophy chart-icon icon-gold" aria-hidden="true"></i>
           <div>
-            <h4 class="analytics-chart-title">Top 10 Chatters</h4>
-            <span class="analytics-chart-subtitle">
-              Usuarios más participativos de la sesión seleccionada
-            </span>
-            <span class="analytics-chart-hint">Clic en una barra para ver mensajes</span>
+            <h2 class="analytics-chart-title">Top 10 chatters</h2>
+            <span class="analytics-chart-subtitle"> Mensajes por usuario </span>
+            <span class="analytics-chart-hint">Selecciona una barra para ver sus mensajes</span>
           </div>
         </div>
       </div>
@@ -226,7 +229,7 @@ export function TopChattersChart({ data = [], onSelectChatter }) {
               `
             : html`
                 <div class="analytics-chart-container">
-                  <canvas ref=${canvasRef}></canvas>
+                  <canvas ref=${canvasRef} role="img" aria-label=${chartLabel}></canvas>
                 </div>
               `
         }

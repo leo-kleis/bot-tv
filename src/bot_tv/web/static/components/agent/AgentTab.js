@@ -203,8 +203,7 @@ export function AgentTab({ conversations = [], dispatch }) {
   const rpmMetaContent = rpm
     ? html`
         <span class="composer-rpm-badge ${rpm.is_blocked ? 'is-blocked' : ''}">
-          ${rpm.rpm_used}/${rpm.rpm_limit}
-          RPM${rpm.is_blocked && rpm.next_slot_in ? ` · ${Math.ceil(rpm.next_slot_in)}s` : ''}
+          ${rpm.rpm_used}/${rpm.rpm_limit}${' RPM'}${rpm.is_blocked && rpm.next_slot_in ? ` · ${Math.ceil(rpm.next_slot_in)}s` : ''}
         </span>
       `
     : null;
@@ -214,7 +213,7 @@ export function AgentTab({ conversations = [], dispatch }) {
       <div class="agent-header">
         <div class="agent-header-title">
           <i class="fa-solid fa-robot" aria-hidden="true"></i>
-          <span>Agente IA</span>
+          <h2 class="header-title">Agente IA</h2>
         </div>
         <div class="agent-header-actions">
           <${DisplaySettingsMenu} showHideBots=${false} buttonId="agent-display-btn" />
@@ -226,7 +225,7 @@ export function AgentTab({ conversations = [], dispatch }) {
                     class="btn btn-secondary btn-sm"
                     onClick=${clearChat}
                     disabled=${loading}
-                    title="Borrar conversación y empezar un nuevo chat con el agente"
+                    data-tooltip="Borrar la conversación y empezar otra"
                   >
                     <i class="fa-solid fa-trash" aria-hidden="true"></i> Limpiar chat
                   </button>

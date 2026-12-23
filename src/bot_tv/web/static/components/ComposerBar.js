@@ -36,6 +36,7 @@ const NOOP_CHANGE = _val => {};
  * @param {import('preact').ComponentChildren} [props.metaContent]
  * @param {(e: KeyboardEvent) => void} [props.onInputKeyDown]
  * @param {string} [props.className]
+ * @param {boolean} [props.inline=false] - Todo en una fila: selector, texto, dato y envío.
  */
 export const ComposerBar = memo(function ComposerBar({
   value,
@@ -63,6 +64,7 @@ export const ComposerBar = memo(function ComposerBar({
   metaContent,
   onInputKeyDown,
   className,
+  inline = false,
 }) {
   /** @type {import('preact').RefObject<HTMLTextAreaElement | null>} */
   const localInputRef = useRef(null);
@@ -120,12 +122,51 @@ export const ComposerBar = memo(function ComposerBar({
   }
 
   const hasSelect = Array.isArray(selectOptions) && selectOptions.length > 0;
-  const showToolbar = hasSelect || Boolean(metaContent);
+  const showToolbar = !inline && (hasSelect || Boolean(metaContent));
+
+  const selectControl = hasSelect
+    ? html`
+        <${CustomSelect}
+          id=${selectId}
+          className="composer-select"
+          value=${selectValue || ''}
+          onChange=${onSelectChange || NOOP_CHANGE}
+          options=${selectOptions}
+          disabled=${Boolean(selectDisabled || disabled)}
+          placeholder=${selectPlaceholder}
+          ariaLabel=${selectAriaLabel}
+          tooltip=${inline ? selectAriaLabel : undefined}
+          triggerPrefix=${selectTriggerPrefix}
+        />
+      `
+    : null;
+
+  const sendButton = html`
+    <button
+      id=${submitId}
+      type="submit"
+      class="composer-send-btn"
+      data-tooltip=${submitAriaLabel}
+      aria-label=${submitAriaLabel}
+      disabled=${isSubmitDisabled}
+    >
+      ${
+        sending
+          ? html`<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i>`
+          : html`<i class="fa-solid fa-arrow-up" aria-hidden="true"></i>`
+      }
+    </button>
+  `;
 
   return html`
-    <div class="composer-wrap ${disabled ? 'composer-disabled' : ''} ${className || ''}">
+    <div
+      class="composer-wrap ${inline ? 'composer-inline' : ''} ${
+        disabled ? 'composer-disabled' : ''
+      } ${className || ''}"
+    >
       <form class="composer-box" onSubmit=${handleFormSubmit}>
         <div class="composer-input-row">
+          ${inline ? selectControl : null}
           <textarea
             id=${inputId}
             ref=${setTextareaRef}
@@ -139,44 +180,18 @@ export const ComposerBar = memo(function ComposerBar({
             onInput=${handleInput}
             onKeyDown=${handleKeyDown}
           ></textarea>
-          <button
-            id=${submitId}
-            type="submit"
-            class="composer-send-btn"
-            aria-label=${submitAriaLabel}
-            disabled=${isSubmitDisabled}
-          >
-            ${
-              sending
-                ? html`<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i>`
-                : html`<i class="fa-solid fa-arrow-up" aria-hidden="true"></i>`
-            }
-          </button>
+          ${
+            inline
+              ? html`<div class="composer-send-col">${metaContent || null}${sendButton}</div>`
+              : sendButton
+          }
         </div>
 
         ${
           showToolbar
             ? html`
                 <div class="composer-toolbar">
-                  <div class="composer-toolbar-left">
-                    ${
-                      hasSelect
-                        ? html`
-                            <${CustomSelect}
-                              id=${selectId}
-                              className="composer-select"
-                              value=${selectValue || ''}
-                              onChange=${onSelectChange || NOOP_CHANGE}
-                              options=${selectOptions}
-                              disabled=${Boolean(selectDisabled || disabled)}
-                              placeholder=${selectPlaceholder}
-                              ariaLabel=${selectAriaLabel}
-                              triggerPrefix=${selectTriggerPrefix}
-                            />
-                          `
-                        : null
-                    }
-                  </div>
+                  <div class="composer-toolbar-left">${selectControl}</div>
                   <div class="composer-toolbar-right">${metaContent || null}</div>
                 </div>
               `

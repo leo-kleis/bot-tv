@@ -111,8 +111,9 @@ export function handleStreamOnline(state, data) {
       ...state.stream,
       online: true,
       broadcasterName: data.broadcaster_name,
-      title: data.title,
-      category: data.category,
+      // Vacío significa que Twitch no respondió: se conserva lo último conocido
+      title: data.title || state.stream.title,
+      category: data.category || state.stream.category,
       startedAt: data.started_at,
     },
   };

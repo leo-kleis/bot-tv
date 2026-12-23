@@ -124,7 +124,8 @@ En landscape el espacio vertical es altamente restringido (~374px disponibles tr
 ## 7. Movimiento Reducido y Modos de Visualización del Sistema
 
 1. **Movimiento Reducido (`prefers-reduced-motion`)**:
-   - Todo keyframe de animación continua (por ejemplo, pulsos `pulse-live`, animaciones continuas de radar) y transiciones estructurales superiores a `0.15s` deben quedar anulados o reducidos a opacidades inmediatas cuando el usuario active la preferencia de sistema:
+   - Nada se anima en reposo (`FLU-019`): un estado permanente (LIVE, conexión caída) se muestra fijo, con texto y color. La animación continua se reserva para la carga en curso.
+   - Todo keyframe de animación continua y transiciones estructurales superiores a `0.15s` deben quedar anulados o reducidos a opacidades inmediatas cuando el usuario active la preferencia de sistema:
      ```css
      @media (prefers-reduced-motion: reduce) {
        *, *::before, *::after {
@@ -167,7 +168,8 @@ Todos los componentes deben acoplarse estrictamente a las variables CSS de la ta
 | Popovers | `--z-popover` | `520` | Popovers contextuales fixed (`.conn-popover`). |
 | Modales | `--z-modal` | `610` | Diálogos modales de confirmación (`.modal-backdrop`). |
 | Modal Dropdowns | `--z-modal-dropdown` | `620` | Menús desplegables y popovers activados dentro de diálogos modales en portales (`.category-dropdown-list`). |
-| Toasts | `--z-toast` | `700` | Contenedor global de notificaciones toast (`.toast-container`). |
+| Toasts | `--z-toast` | `700` | Contenedor global de notificaciones toast (`.toast-overlay`), sobre la cabecera en todas las vistas. |
+| Tooltip | `--z-tooltip` | `710` | Tooltip único de la app (`TooltipLayer`): se pide con `data-tooltip` en el elemento, nunca con `title`. |
 
 ### Principios de Contexto de Apilamiento (Stacking Context)
 - Si un componente contiene un `--z-dropdown`, su contenedor padre DEBE elevar su orden visual mediante `z-index: var(--z-dropdown-wrap)` o usar `isolation: isolate` para evitar que quede recortado por `overflow: hidden` de contenedores hermanos.

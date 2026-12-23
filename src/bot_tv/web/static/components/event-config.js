@@ -5,8 +5,6 @@ export const EVENT_CONFIG = {
   twitch_follow: {
     icon: 'fa-heart',
     sysClassName: 'sys-sub',
-    toastClassName: 'toast-sub',
-    toastTitle: '¡Nuevo Seguidor!',
     chatHtml: (data, html) =>
       html`<strong>${data.display_name}</strong>${' comenzó a seguir el canal!'}`,
     toastText: data => `${data.display_name} comenzó a seguirte.`,
@@ -14,8 +12,6 @@ export const EVENT_CONFIG = {
   twitch_raid: {
     icon: 'fa-people-group',
     sysClassName: 'sys-raid',
-    toastClassName: 'toast-raid',
-    toastTitle: '¡Raid Recibida!',
     chatHtml: (data, html) =>
       html`<strong>${data.from_display_name}</strong
         >${' nos hizo raid con '}<strong>${data.viewer_count}</strong>${' espectadores!'}`,
@@ -24,8 +20,6 @@ export const EVENT_CONFIG = {
   twitch_subscribe: {
     icon: 'fa-star',
     sysClassName: 'sys-sub',
-    toastClassName: 'toast-sub',
-    toastTitle: '¡Nueva Suscripción!',
     chatHtml: (data, html) => {
       const regalo = data.is_gift ? ' (Regalo)' : '';
       return html`<strong>${data.display_name}</strong
@@ -39,8 +33,6 @@ export const EVENT_CONFIG = {
   twitch_sub_gift: {
     icon: 'fa-gift',
     sysClassName: 'sys-sub-gift',
-    toastClassName: 'toast-sub-gift',
-    toastTitle: '¡Suscripciones Regaladas!',
     chatHtml: (data, html) => {
       const donante = data.is_anonymous ? 'Anónimo' : data.display_name;
       const acum = data.cumulative_total ? ` (Total: ${data.cumulative_total})` : '';
@@ -56,8 +48,6 @@ export const EVENT_CONFIG = {
   twitch_sub_message: {
     icon: 'fa-comments',
     sysClassName: 'sys-sub-resub',
-    toastClassName: 'toast-sub-resub',
-    toastTitle: '¡Resuscripción!',
     chatHtml: (data, html) => {
       const msgStr = data.message ? ` - "${data.message}"` : '';
       const rachaStr = data.streak_months ? ` (Racha: ${data.streak_months} meses)` : '';
@@ -73,8 +63,6 @@ export const EVENT_CONFIG = {
   twitch_cheer: {
     icon: 'fa-gem',
     sysClassName: 'sys-cheer',
-    toastClassName: 'toast-cheer',
-    toastTitle: '¡Cheer con Bits!',
     chatHtml: (data, html) => {
       const cheerDonante = data.is_anonymous ? 'Anónimo' : data.display_name;
       const cheerMsg = data.message ? ` - "${data.message}"` : '';
@@ -90,8 +78,6 @@ export const EVENT_CONFIG = {
   twitch_points_redeem: {
     icon: 'fa-ticket',
     sysClassName: 'sys-points',
-    toastClassName: 'toast-points',
-    toastTitle: '¡Canje de Puntos!',
     chatHtml: (data, html) => {
       const inputStr = data.user_input ? ` ("${data.user_input}")` : '';
       return html`<strong>${data.display_name}</strong
@@ -105,8 +91,6 @@ export const EVENT_CONFIG = {
   prediction_begin: {
     icon: 'fa-circle-question',
     sysClassName: 'sys-prediction',
-    toastClassName: 'toast-prediction',
-    toastTitle: '¡Predicción Iniciada!',
     chatHtml: (data, html) =>
       html`${'Predicción iniciada: "'}<strong>${data.title}</strong>${'" - Opciones: '}${data.outcomes.join(
         ', '
@@ -116,8 +100,6 @@ export const EVENT_CONFIG = {
   prediction_lock: {
     icon: 'fa-lock',
     sysClassName: 'sys-prediction',
-    toastClassName: 'toast-prediction',
-    toastTitle: '¡Apuestas Cerradas!',
     chatHtml: (data, html) =>
       html`${'Apuestas cerradas para: "'}<strong>${data.title}</strong>${'"'}`,
     toastText: data => `Las apuestas de la predicción "${data.title}" se han cerrado.`,
@@ -125,8 +107,6 @@ export const EVENT_CONFIG = {
   prediction_end: {
     icon: 'fa-flag-checkered',
     sysClassName: 'sys-prediction',
-    toastClassName: 'toast-prediction',
-    toastTitle: '¡Predicción Finalizada!',
     chatHtml: (data, html) => {
       const resultado = data.winning_outcome_title
         ? html`${'Ganador: '}<strong>${data.winning_outcome_title}</strong>`
@@ -143,8 +123,6 @@ export const EVENT_CONFIG = {
   twitch_ban: {
     icon: 'fa-ban',
     sysClassName: 'sys-mod',
-    toastClassName: 'toast-mod',
-    toastTitle: 'Usuario Sancionado',
     chatHtml: (data, html) => {
       const tipo = data.permanent ? 'Baneo permanente' : `Timeout de ${data.duration_seconds}s`;
       const razon = data.reason ? ` (Razón: "${data.reason}")` : '';
@@ -160,8 +138,6 @@ export const EVENT_CONFIG = {
   twitch_unban: {
     icon: 'fa-key',
     sysClassName: 'sys-mod-green',
-    toastClassName: 'toast-mod-green',
-    toastTitle: 'Usuario Desbaneado',
     chatHtml: (data, html) =>
       html`<strong>${data.display_name}</strong
         >${' desbaneado por '}<strong>${data.moderator_name}</strong>.`,
@@ -171,16 +147,12 @@ export const EVENT_CONFIG = {
   twitch_chat_clear: {
     icon: 'fa-trash-can',
     sysClassName: 'sys-mod',
-    toastClassName: 'toast-mod',
-    toastTitle: 'Chat Limpiado',
     chatHtml: () => 'El chat fue limpiado por un moderador.',
     toastText: () => 'Un moderador borró todos los mensajes del chat.',
   },
   twitch_chat_clear_user: {
     icon: 'fa-broom',
     sysClassName: 'sys-mod',
-    toastClassName: 'toast-mod',
-    toastTitle: 'Mensajes Purgados',
     chatHtml: (data, html) =>
       html`${'Los mensajes de '}<strong>${data.display_name}</strong>${' fueron eliminados por un moderador.'}`,
     toastText: data => `Los mensajes de ${data.display_name} fueron eliminados por un moderador.`,
@@ -188,8 +160,6 @@ export const EVENT_CONFIG = {
   twitch_message_delete: {
     icon: 'fa-eraser',
     sysClassName: 'sys-mod',
-    toastClassName: 'toast-mod',
-    toastTitle: 'Mensaje Eliminado',
     chatHtml: (data, html) =>
       html`${'Se eliminó un mensaje de '}<strong>${data.display_name}</strong>.`,
     toastText: data => `Se borró un mensaje del usuario ${data.display_name}.`,
@@ -197,8 +167,6 @@ export const EVENT_CONFIG = {
   user_nickname_updated: {
     icon: 'fa-signature',
     sysClassName: 'sys-mod-green',
-    toastClassName: 'toast-mod-green',
-    toastTitle: 'Apodo Actualizado',
     chatHtml: (data, html) => {
       const apodoStr = data.nickname ? `"${data.nickname}"` : 'eliminado';
       return html`${'Se actualizó el apodo de '}<strong>${data.display_name}</strong>${' a: '}${apodoStr}.`;
@@ -211,8 +179,6 @@ export const EVENT_CONFIG = {
   user_role_updated: {
     icon: 'fa-user-gear',
     sysClassName: 'sys-mod-green',
-    toastClassName: 'toast-mod-green',
-    toastTitle: 'Rol Actualizado',
     chatHtml: (data, html) => {
       const roles = [];
       if (data.is_moderator) roles.push('Moderador');
@@ -234,8 +200,6 @@ export const EVENT_CONFIG = {
   clip_created: {
     icon: 'fa-clapperboard',
     sysClassName: 'sys-mod-green',
-    toastClassName: 'toast-mod-green',
-    toastTitle: '¡Clip Creado!',
     chatHtml: (data, html) => {
       const safeUrl = sanitizeHttpUrl(data.url);
       return safeUrl
@@ -253,24 +217,18 @@ export const EVENT_CONFIG = {
   api_success: {
     icon: 'fa-circle-check',
     sysClassName: 'sys-mod-green',
-    toastClassName: 'toast-mod-green',
-    toastTitle: 'Éxito',
     chatHtml: (data, html) => html`${data.message}`,
     toastText: data => data.message,
   },
   api_error: {
     icon: 'fa-circle-exclamation',
     sysClassName: 'sys-mod',
-    toastClassName: 'toast-mod',
-    toastTitle: 'Error',
     chatHtml: (data, html) => html`${data.message}`,
     toastText: data => data.message,
   },
   follower_new: {
     icon: 'fa-user-plus',
     sysClassName: 'sys-mod-green',
-    toastClassName: 'toast-mod-green',
-    toastTitle: '¡Nuevo Seguidor!',
     chatHtml: (data, html) =>
       html`<strong>${data.display_name || data.name}</strong>${' comenzó a seguir el canal.'}`,
     toastText: data =>
@@ -279,8 +237,6 @@ export const EVENT_CONFIG = {
   follower_lost: {
     icon: 'fa-user-minus',
     sysClassName: 'sys-mod',
-    toastClassName: 'toast-mod',
-    toastTitle: 'Seguidor Perdido',
     chatHtml: (data, html) =>
       html`<strong>${data.display_name || data.name}</strong>${' dejó de seguir el canal.'}`,
     toastText: data => data.message || `${data.display_name || data.name} dejó de seguir el canal.`,
@@ -290,8 +246,6 @@ export const EVENT_CONFIG = {
 export const DEFAULT_CONFIG = {
   icon: 'fa-bell',
   sysClassName: 'sys-default',
-  toastClassName: '',
-  toastTitle: 'Notificación',
   chatHtml: () => 'Alerta del sistema recibida.',
   toastText: () => 'Se recibió un evento de Twitch.',
 };

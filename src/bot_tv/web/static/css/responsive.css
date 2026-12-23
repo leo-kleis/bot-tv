@@ -96,6 +96,16 @@
   .composer-select {
     max-width: 170px;
   }
+  .composer-inline {
+    padding: 6px 10px;
+  }
+  .composer-inline .composer-box {
+    padding: 3px 4px;
+  }
+  .composer-inline .composer-select .custom-select-trigger {
+    width: var(--touch-target-min);
+    min-height: var(--touch-target-min);
+  }
   .display-menu-popover {
     max-width: calc(100vw - 20px);
   }
@@ -114,7 +124,7 @@
       'header header'
       'sidebar content';
     grid-template-rows: var(--header-h) 1fr;
-    grid-template-columns: 64px 1fr;
+    grid-template-columns: 76px 1fr;
     height: 100dvh;
   }
 
@@ -161,9 +171,6 @@
   #app-root .tab-btn .tab-icon {
     font-size: 18px;
   }
-  #app-root .tab-btn .tab-label {
-    font-size: var(--font-xs, 11px);
-  }
   #app-root .tab-btn .tab-badge {
     top: 4px;
     right: calc(50% - 15px);
@@ -192,6 +199,20 @@
 
   #app-root .stream-widget {
     gap: 8px;
+  }
+  /* 44 px de cabecera no alcanzan para dos líneas: nombre y título van en una */
+  #app-root .stream-info {
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 8px;
+  }
+  #app-root .stream-name-row {
+    flex-shrink: 0;
+  }
+  #app-root .stream-info .stream-meta-btn {
+    align-self: center;
+    min-width: 0;
   }
   #app-root .stream-broadcaster {
     font-size: 13px;
@@ -231,6 +252,10 @@
   #app-root .composer-input {
     max-height: 84px;
     padding: 4px 2px;
+  }
+  #app-root .composer-inline .composer-input {
+    max-height: calc(var(--composer-lines) * 1.45em + 12px);
+    padding: 6px 4px;
   }
   .display-menu-popover {
     padding: 10px 12px;
@@ -293,7 +318,7 @@
     border-bottom: none;
     background: color-mix(in srgb, var(--surface-solid) 97%, transparent);
     box-shadow: none;
-    border-radius: 20px 0 0 20px;
+    border-radius: var(--radius) 0 0 var(--radius);
     transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
   }
 
@@ -302,12 +327,10 @@
     box-shadow: -10px 0 35px color-mix(in srgb, var(--c-black) 65%, transparent);
   }
 
+  /* Cubre toda la ventana para que tocar la cabecera o las pestañas también cierre el panel */
   .irc-overlay-mobile {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
+    position: fixed;
+    inset: 0;
     background: color-mix(in srgb, var(--c-black) 65%, transparent);
     z-index: calc(var(--z-irc-drawer) - 1);
     animation: fade-in 0.25s ease-out;
@@ -336,14 +359,6 @@
   }
 }
 
-/* TABLETS Y PANTALLAS MEDIANAS (601px a 1024px) — IRC como Drawer Deslizable a demanda */
-@media (min-width: 601px) and (max-width: 1024px) and (min-height: 481px) {
-  .viewers-badge.clickable {
-    cursor: pointer;
-    pointer-events: auto;
-  }
-}
-
 /* PANTALLAS GRANDES Y ESCRITORIO (>= 1025px) — IRC visible inline fijo */
 @media (min-width: 1025px) and (min-height: 481px) {
   .chat-tab .irc-panel {
@@ -362,11 +377,6 @@
 
   .irc-overlay-mobile {
     display: none;
-  }
-
-  .viewers-badge.clickable {
-    cursor: default;
-    pointer-events: none;
   }
 }
 
@@ -408,10 +418,6 @@
   }
   .tab-btn .tab-icon {
     font-size: 17px;
-  }
-  .tab-btn .tab-label {
-    font-size: var(--font-xs, 11px);
-    letter-spacing: 0.02em;
   }
   .tab-btn .tab-badge {
     top: 2px;

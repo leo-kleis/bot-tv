@@ -56,10 +56,9 @@
   color: var(--danger);
   margin-bottom: 20px;
   display: inline-block;
-  text-shadow: 0 0 16px color-mix(in srgb, var(--c-rose-645) 30%, transparent);
 }
 
-.modal-card h3 {
+.modal-card h2 {
   font-size: 18px;
   font-weight: 800;
   margin-bottom: 12px;
@@ -76,13 +75,14 @@
 
 .modal-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 12px;
   min-width: 0;
 }
 
 .modal-actions .btn {
   flex: 1;
-  min-width: 0;
+  min-width: max-content;
 }
 
 @keyframes modal-in {
@@ -109,7 +109,7 @@
     font-size: 24px;
     margin-bottom: 6px;
   }
-  .modal-card h3 {
+  .modal-card h2 {
     font-size: 15px;
     margin-bottom: 4px;
   }

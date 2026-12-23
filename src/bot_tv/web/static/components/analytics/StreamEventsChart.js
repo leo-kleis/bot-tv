@@ -1,6 +1,7 @@
 import { html, useState, useEffect, useRef, useMemo, useCallback } from 'preact-setup';
 import { Chart } from 'chart.js';
 import { getChartTheme, getBaseChartOptions, formatShortDateTime, cssVar } from './chartTheme.js';
+import { APP_LOCALE } from 'lib/utils';
 
 /** Variables de variables.css para las recompensas; se leen al dibujar. */
 const REWARD_PALETTE = [
@@ -16,7 +17,7 @@ const REWARD_PALETTE = [
 
 /** @type {Record<string, string>} */
 const EVENT_LABELS = {
-  subscription_gift: 'Regalos de Sub',
+  subscription_gift: 'Regalos de sub',
   subscription_message: 'Resubs',
   subscription: 'Suscripciones',
   cheer: 'Bits / Cheers',
@@ -80,15 +81,15 @@ function extractTimelineDetail(ev, eventType) {
   const dataObj = /** @type {Record<string, unknown>} */ (ed);
   if (eventType === 'cheer') {
     const bits = Number(dataObj.bits ?? ev.metric_value ?? 0);
-    return bits > 0 ? `${bits.toLocaleString('es-ES')} bits` : '';
+    return bits > 0 ? `${bits.toLocaleString(APP_LOCALE)} bits` : '';
   }
   if (eventType === 'raid') {
     const viewers = Number(dataObj.viewer_count ?? dataObj.viewers ?? ev.metric_value ?? 0);
-    return viewers > 0 ? `${viewers.toLocaleString('es-ES')} espectadores` : '';
+    return viewers > 0 ? `${viewers.toLocaleString(APP_LOCALE)} espectadores` : '';
   }
   if (eventType === 'channel_points') {
     const cost = Number(dataObj.reward_cost ?? dataObj.cost ?? ev.metric_value ?? 0);
-    return cost > 0 ? `${cost.toLocaleString('es-ES')} pts` : '';
+    return cost > 0 ? `${cost.toLocaleString(APP_LOCALE)} pts` : '';
   }
   if (eventType === 'subscription_gift') {
     const total = Number(dataObj.total ?? dataObj.gift_count ?? ev.metric_value ?? 0);
@@ -233,12 +234,12 @@ export function StreamEventsChart({ data = null, session = null }) {
       if (!eventType || count <= 0) continue;
 
       const rewardTitle =
-        eventType === 'channel_points' ? String(item.reward_title || 'Canje de Puntos') : null;
+        eventType === 'channel_points' ? String(item.reward_title || 'Canje de puntos') : null;
       const metricTotal = item.total_metric_value != null ? Number(item.total_metric_value) : 0;
 
       const label =
         eventType === 'channel_points'
-          ? rewardTitle || 'Canje de Puntos'
+          ? rewardTitle || 'Canje de puntos'
           : EVENT_LABELS[eventType] || eventType;
 
       let color = semanticColors[eventType];
@@ -304,7 +305,7 @@ export function StreamEventsChart({ data = null, session = null }) {
       const color = segmentColorMap.get(key) || theme.accent;
       const label =
         evType === 'channel_points'
-          ? rewardTitle || 'Canje de Puntos'
+          ? rewardTitle || 'Canje de puntos'
           : EVENT_LABELS[evType] || evType;
       const user = extractTimelineUser(ev);
       const detailText = extractTimelineDetail(ev, evType);
@@ -411,11 +412,14 @@ export function StreamEventsChart({ data = null, session = null }) {
               const seg = segmentsRef.current[context.dataIndex];
               const val = context.parsed;
               const total = context.dataset.data.reduce((a, b) => a + b, 0);
-              const pct = total > 0 ? ((val / total) * 100).toFixed(1) : '0';
-              const lines = [` ${context.label}: ${val} (${pct}%)`];
+              const pct = (total > 0 ? val / total : 0).toLocaleString(APP_LOCALE, {
+                style: 'percent',
+                maximumFractionDigits: 1,
+              });
+              const lines = [` ${context.label}: ${val} (${pct})`];
               if (seg && seg.metricTotal > 0) {
                 lines.push(
-                  ` Total: ${seg.metricTotal.toLocaleString('es-ES')} ${formatMetricUnit(seg.eventType)}`
+                  ` Total: ${seg.metricTotal.toLocaleString(APP_LOCALE)} ${formatMetricUnit(seg.eventType)}`
                 );
               }
               if (seg && seg.recentUsers.length > 0) {
@@ -456,7 +460,7 @@ export function StreamEventsChart({ data = null, session = null }) {
         <div class="analytics-chart-title-wrap">
           <i class="fas fa-bolt chart-icon icon-events" aria-hidden="true"></i>
           <div>
-            <h4 class="analytics-chart-title">Eventos del Directo</h4>
+            <h2 class="analytics-chart-title">Eventos del directo</h2>
             <span class="analytics-chart-subtitle">
               ${totalEvents > 0 ? `${totalEvents} eventos registrados` : 'Distribución por tipo'}
             </span>
@@ -475,7 +479,7 @@ export function StreamEventsChart({ data = null, session = null }) {
             : html`
                 <div class="analytics-events-visual">
                   <div class="analytics-chart-container doughnut-container">
-                    <canvas ref=${canvasRef}></canvas>
+                    <canvas ref=${canvasRef} aria-hidden="true"></canvas>
                   </div>
                 </div>
                 <div class="analytics-events-breakdown">
@@ -580,7 +584,7 @@ export function StreamEventsChart({ data = null, session = null }) {
                               ${eventSegments.map(seg => {
                                 const metricLabel =
                                   seg.metricTotal > 0
-                                    ? `${seg.metricTotal.toLocaleString('es-ES')} ${formatMetricUnit(seg.eventType)}`
+                                    ? `${seg.metricTotal.toLocaleString(APP_LOCALE)} ${formatMetricUnit(seg.eventType)}`
                                     : '';
                                 return html`
                                   <li class="analytics-events-breakdown-item" key=${seg.key}>

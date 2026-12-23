@@ -231,7 +231,7 @@ export function AnalyticsMessagesDrawer({
             type="button"
             class="history-header-close"
             onClick=${handleClose}
-            title="Cerrar panel de mensajes"
+            data-tooltip="Cerrar"
             aria-label="Cerrar panel de mensajes"
           >
             <i class="fa-solid fa-xmark" aria-hidden="true"></i>

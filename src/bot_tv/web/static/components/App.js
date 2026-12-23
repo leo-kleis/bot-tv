@@ -5,6 +5,7 @@ import { ChatTab } from '/static/components/chat/ChatTab.js';
 import { FollowersTab } from '/static/components/followers/FollowersTab.js';
 import { AgentTab } from '/static/components/agent/AgentTab.js';
 import { ToastOverlay } from '/static/components/ToastOverlay.js';
+import { TooltipLayer } from '/static/components/Tooltip.js';
 import { StreamEditModal } from '/static/components/stream/StreamEditModal.js';
 import { ConfirmModal } from '/static/components/ConfirmModal.js';
 import { apiPost } from '/static/components/api.js';
@@ -59,6 +60,10 @@ export function App({ state, dispatch }) {
     if (typeof window === 'undefined') return false;
     return window.matchMedia(SMALL_SCREEN_QUERY).matches;
   });
+  const [isDesktop, setIsDesktop] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    return window.matchMedia(DESKTOP_QUERY).matches;
+  });
   const [isLandscape, setIsLandscape] = useState(() => {
     if (typeof window === 'undefined') return false;
     return window.matchMedia(LANDSCAPE_QUERY).matches;
@@ -82,6 +87,7 @@ export function App({ state, dispatch }) {
     const handleSmall = e => setIsSmallScreen(e.matches);
     /** @param {MediaQueryListEvent} e */
     const handleDesktop = e => {
+      setIsDesktop(e.matches);
       if (e.matches) {
         setShowIrcMobile(false);
       }
@@ -105,6 +111,11 @@ export function App({ state, dispatch }) {
     }
   }, [state.stream.online, active, isSmallScreen]);
 
+  useEffect(() => {
+    const label = TABS.find(t => t.id === active)?.label;
+    document.title = label ? `${label} – bot-tv` : 'bot-tv';
+  }, [active]);
+
   // Limpiar contador no leído al ingresar a la pestaña de usuarios
   useEffect(() => {
     if (active === 'users' && (state.followers?.unreadCount || 0) > 0) {
@@ -117,6 +128,9 @@ export function App({ state, dispatch }) {
     if (!window.history.state || (!window.history.state.tab && !window.history.state.exitGuard)) {
       window.history.replaceState({ exitGuard: true }, '');
       window.history.pushState({ tab: 'chat' }, '');
+    } else if (window.history.state.tab) {
+      // Al recargar se vuelve a Chat: el historial debe decir lo mismo
+      window.history.replaceState({ tab: 'chat' }, '');
     }
   }, []);
 
@@ -247,6 +261,18 @@ export function App({ state, dispatch }) {
     []
   );
 
+  // El panel de usuarios vive en Chat: desde otra pestaña primero se va allí
+  const handleUsersButton = useCallback(() => {
+    if (showIrcMobile) {
+      handleToggleIrc(false);
+      return;
+    }
+    handleTabSelect('chat');
+    if (!isDesktop) {
+      handleToggleIrc(true);
+    }
+  }, [showIrcMobile, isDesktop, handleTabSelect, handleToggleIrc]);
+
   const handleOpenEditStream = useCallback(() => {
     window.history.pushState({ modal: 'stream-edit' }, '');
     setEditStreamModalOpen(true);
@@ -258,6 +284,12 @@ export function App({ state, dispatch }) {
       window.history.back();
     }
   }, []);
+
+  const handleStreamInfoSaved = useCallback(
+    /** @param {{ title: string, category: string }} info */
+    info => dispatch({ type: 'stream_update', data: info }),
+    [dispatch]
+  );
 
   const handleCancelExit = useCallback(() => {
     setConfirmExitOpen(false);
@@ -298,6 +330,7 @@ export function App({ state, dispatch }) {
   );
 
   const unreadCount = state.followers?.unreadCount || 0;
+  const activeLabel = TABS.find(t => t.id === active)?.label ?? '';
 
   return html`
     <div id="app-root">
@@ -310,7 +343,7 @@ export function App({ state, dispatch }) {
           exited=${state.exited}
           ircCount=${filteredIrcCount}
           showIrcMobile=${showIrcMobile}
-          onToggleIrc=${() => handleToggleIrc(!showIrcMobile)}
+          onOpenUsers=${isDesktop && active === 'chat' ? null : handleUsersButton}
           onOpenEditStream=${handleOpenEditStream}
           onRequestExit=${handleOpenConfirmExitBot}
         />
@@ -342,7 +375,7 @@ export function App({ state, dispatch }) {
                   handleTabSelect(t.id);
                 }
               }}
-              title=${isDisabled ? 'El stream está offline' : ''}
+              data-tooltip=${isDisabled ? 'El canal está offline' : undefined}
             >
               <span class="tab-icon">${t.icon}</span>
               ${
@@ -363,6 +396,7 @@ export function App({ state, dispatch }) {
         aria-labelledby="tab-btn-${active}"
         tabindex="0"
       >
+        <h1 class="sr-only">${activeLabel}</h1>
         ${
           active === 'chat' &&
           html`
@@ -389,6 +423,7 @@ export function App({ state, dispatch }) {
         }
       </main>
       <${ToastOverlay} toasts=${state.toasts} dispatch=${dispatch} activeTab=${active} />
+      <${TooltipLayer} />
 
       ${
         editStreamModalOpen
@@ -397,6 +432,7 @@ export function App({ state, dispatch }) {
                 initialTitle=${state.stream.title || ''}
                 initialCategory=${state.stream.category || ''}
                 onClose=${handleCloseEditStream}
+                onSaved=${handleStreamInfoSaved}
               />
             `
           : null

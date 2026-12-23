@@ -1,11 +1,15 @@
 import { html, memo, useCallback, useEffect, useMemo, useRef, useState } from 'preact-setup';
 import { apiPost } from '../api.js';
 import { ComposerBar } from '../ComposerBar.js';
+import { UserAvatar } from '../UserAvatar.js';
 
 /** @typedef {import('/static/state/types.js').AppDispatch} AppDispatch */
 
 const FOCUS_RESTORE_DELAY_MS = 50;
 const TWITCH_MESSAGE_MAX_LENGTH = 500;
+/** El contador solo aparece cuando el límite está cerca. */
+const COUNTER_VISIBLE_CHARS_LEFT = 100;
+const COUNTER_WARNING_CHARS_LEFT = 30;
 
 /**
  * @typedef {Object} ChatAccount
@@ -100,21 +104,40 @@ export const ChatInputBar = memo(function ChatInputBar({
     [inputText, selectedSenderId, sendingMsg, dispatch]
   );
 
+  const sender = accounts.find(acc => acc.user_id === selectedSenderId);
+
   const senderPrefix = useMemo(
-    () => html`<i class="fa-solid fa-user-circle" aria-hidden="true"></i>`,
-    []
+    () =>
+      html`<${UserAvatar}
+        key=${sender?.user_id}
+        userId=${sender?.user_id}
+        displayName=${sender?.username || ''}
+        color=${sender?.type === 'bot' ? 'var(--c-fuchsia-745)' : 'var(--accent-text)'}
+        size="md"
+      />`,
+    [sender]
   );
 
+  const charsUsed = inputText.length;
+  const charsLeft = TWITCH_MESSAGE_MAX_LENGTH - charsUsed;
+  const counterState =
+    charsLeft <= 0 ? 'is-at-limit' : charsLeft <= COUNTER_WARNING_CHARS_LEFT ? 'is-near-limit' : '';
   const counterMeta =
-    inputText.length > 0
-      ? html`<span class="composer-rpm-badge"
-          >${inputText.length}/${TWITCH_MESSAGE_MAX_LENGTH}</span
-        >`
+    charsLeft <= COUNTER_VISIBLE_CHARS_LEFT
+      ? html`
+          <span class="composer-counter ${counterState}"
+            >${charsUsed}/${TWITCH_MESSAGE_MAX_LENGTH}</span
+          >
+          <span class="sr-only" role="status"
+            >${charsLeft <= 0 ? 'Llegaste al máximo de caracteres' : ''}</span
+          >
+        `
       : null;
 
   return html`
     <${ComposerBar}
       className="chat-composer"
+      inline=${true}
       inputId="chat-composer-input"
       submitId="chat-composer-send"
       inputRef=${inputRef}
@@ -123,7 +146,7 @@ export const ChatInputBar = memo(function ChatInputBar({
       onSubmit=${handleSend}
       multiline=${false}
       maxLength=${TWITCH_MESSAGE_MAX_LENGTH}
-      placeholder="Escribe un mensaje al chat..."
+      placeholder=${sender ? `Mensaje como ${sender.username}` : 'Mensaje al chat'}
       ariaLabel="Escribe un mensaje al chat"
       submitAriaLabel="Enviar mensaje"
       disabled=${sendingMsg}
@@ -133,7 +156,7 @@ export const ChatInputBar = memo(function ChatInputBar({
       selectOptions=${accountOptions}
       selectValue=${selectedSenderId}
       onSelectChange=${onSelectSender}
-      selectAriaLabel="Cuenta para enviar mensaje"
+      selectAriaLabel=${sender ? `Enviar como ${sender.username}. Cambiar cuenta` : 'Elegir cuenta'}
       selectDisabled=${sendingMsg}
       selectTriggerPrefix=${senderPrefix}
       metaContent=${counterMeta}

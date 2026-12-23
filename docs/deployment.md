@@ -1,6 +1,6 @@
 # Guía de Despliegue con Tailscale, Prisma Console y Encendido Bajo Demanda
 
-Esta guía detalla cómo operar **bot-tv (`v1.0.0-beta.1`)** aprovechando la infraestructura configurada:
+Esta guía detalla cómo operar **bot-tv (`v1.0.0-beta.2`)** aprovechando la infraestructura configurada:
 
 1. **Base de datos lista en la nube**: Utiliza **Prisma Console (Prisma Postgres)**, por lo que **no se requiere base de datos adicional**. Tanto en modo `development` (local) como en `production` (servidor), el bot lee tokens cifrados y datos directamente de Prisma Console.
 2. **Acceso Privado con Tailscale (`tailscale serve`)**: Acceso restringido exclusivamente a tus dispositivos autorizados (PC y móvil), sin exponer puertos públicamente y con **certificado HTTPS válido automático (`https://<nodo>.<tailnet>.ts.net`)** para instalar la PWA en el móvil.

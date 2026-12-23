@@ -29,20 +29,23 @@
 .section-header {
   padding: 8px 0;
   border-bottom: none;
-  font-size: 13px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 15px;
+  font-weight: 600;
   color: var(--text-2);
   display: flex;
   align-items: center;
   gap: 10px;
   background: transparent;
 }
+.section-header .header-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
 .section-header .section-icon {
   font-size: 15px;
   color: var(--accent-text);
-  text-shadow: 0 0 8px var(--accent-glow);
 }
 
 .section-body {
@@ -277,7 +280,7 @@ select option {
 
 .custom-select-item.selected,
 .custom-select-option.selected {
-  background: var(--accent);
+  background: var(--accent-dim);
   color: var(--c-white);
   font-weight: 600;
 }
@@ -367,9 +370,14 @@ select option {
   box-shadow: none;
 }
 
+/* El foco lo dibuja la caja completa: un segundo borde dentro se vería doble */
 .composer-input:focus-visible {
+  outline: none;
+}
+
+.composer-box:has(.composer-input:focus-visible) {
   outline: var(--focus-ring);
-  outline-offset: var(--focus-offset);
+  outline-offset: -1px;
 }
 
 .composer-input:disabled {
@@ -383,7 +391,7 @@ select option {
   min-height: 36px;
   border-radius: 999px;
   border: 1px solid var(--accent);
-  background: linear-gradient(180deg, var(--accent) 0%, var(--accent-dim) 100%);
+  background: var(--accent-fill);
   color: var(--c-white);
   display: inline-flex;
   align-items: center;
@@ -462,6 +470,110 @@ select option {
   border-color: var(--border-light);
   box-shadow: none;
   gap: 6px;
+}
+
+/* Compositor en una fila: el selector se reduce al avatar de la cuenta */
+.composer-inline {
+  padding: 8px 12px;
+}
+
+.composer-inline .composer-box {
+  padding: 5px 6px;
+}
+
+.composer-inline .composer-input-row {
+  gap: 8px;
+}
+
+.composer-inline .composer-input {
+  --composer-lines: 3;
+  align-self: center;
+  max-height: calc(var(--composer-lines) * 1.45em + 12px);
+  overflow-x: hidden;
+  /* Al desplazarse, oculta las líneas a medias que asoman en el relleno */
+  mask-image: linear-gradient(
+    transparent 6px,
+    var(--c-black) 6px calc(100% - 6px),
+    transparent calc(100% - 6px)
+  );
+}
+
+.composer-inline .composer-input::placeholder {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Columna de ancho fijo: el contador aparece sobre el botón sin mover el texto */
+.composer-inline .composer-send-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+  width: 46px;
+}
+
+.composer-counter {
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.composer-counter.is-near-limit {
+  color: var(--warning);
+}
+
+.composer-counter.is-at-limit {
+  color: var(--danger);
+}
+
+.composer-inline .composer-select {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* Separa el botón de cuenta del texto */
+.composer-inline .composer-select::after {
+  content: '';
+  width: 1px;
+  height: 20px;
+  background: var(--border);
+}
+
+.composer-inline .composer-select .custom-select-trigger {
+  width: 36px;
+  min-height: 36px;
+  padding: 0;
+  justify-content: center;
+  background: transparent;
+  border-color: transparent;
+}
+
+.composer-inline .composer-select .custom-select-trigger:hover:not(:disabled),
+.composer-inline .composer-select.open .custom-select-trigger {
+  background: var(--surface3);
+}
+
+/* El nombre ya va en el texto del campo y en la etiqueta accesible del botón */
+.composer-inline .composer-select .custom-select-value,
+.composer-inline .composer-select .custom-select-arrow {
+  display: none;
+}
+
+.composer-inline .composer-select .custom-select-prefix {
+  margin: 0;
+}
+
+.composer-inline .composer-select .user-avatar {
+  width: 28px;
+  height: 28px;
+  font-size: 13px;
 }
 
 .composer-rpm-badge {

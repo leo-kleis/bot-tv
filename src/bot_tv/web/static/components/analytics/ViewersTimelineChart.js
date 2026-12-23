@@ -1,5 +1,6 @@
 import { html, useEffect, useRef, useMemo } from 'preact-setup';
 import { Chart } from 'chart.js';
+import { APP_LOCALE } from 'lib/utils';
 import {
   getChartTheme,
   createAreaGradient,
@@ -94,6 +95,13 @@ export function ViewersTimelineChart({ data = [], session = null }) {
   }, [data, session]);
 
   dataRef.current = normalizedData;
+
+  const chartLabel = useMemo(() => {
+    if (normalizedData.length === 0) return '';
+    const peak = normalizedData.reduce((max, p) => (p.viewers > max.viewers ? p : max));
+    const last = normalizedData[normalizedData.length - 1];
+    return `Espectadores por minuto. Máximo: ${peak.viewers.toLocaleString(APP_LOCALE)} en el minuto ${peak.minute}. Último: ${last.viewers.toLocaleString(APP_LOCALE)}`;
+  }, [normalizedData]);
 
   useEffect(() => {
     return () => {
@@ -223,10 +231,8 @@ export function ViewersTimelineChart({ data = [], session = null }) {
         <div class="analytics-chart-title-wrap">
           <i class="fas fa-chart-area chart-icon icon-primary" aria-hidden="true"></i>
           <div>
-            <h4 class="analytics-chart-title">Evolución de Espectadores</h4>
-            <span class="analytics-chart-subtitle">
-              Línea de tiempo con minuto relativo y hora exacta
-            </span>
+            <h2 class="analytics-chart-title">Evolución de espectadores</h2>
+            <span class="analytics-chart-subtitle"> Por minuto del directo </span>
           </div>
         </div>
       </div>
@@ -241,7 +247,7 @@ export function ViewersTimelineChart({ data = [], session = null }) {
               `
             : html`
                 <div class="analytics-chart-container">
-                  <canvas ref=${canvasRef}></canvas>
+                  <canvas ref=${canvasRef} role="img" aria-label=${chartLabel}></canvas>
                 </div>
               `
         }

@@ -57,6 +57,7 @@
 .history-drawer-tab-btn {
   flex: 1;
   min-width: 0;
+  font-family: inherit;
   min-height: 36px;
   border-radius: 0 !important;
   border: none !important;
@@ -119,9 +120,7 @@
   font-size: 15px;
   font-weight: 700;
   color: var(--text);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 
 .history-header-meta {
@@ -440,7 +439,13 @@
   }
 
   .history-drawer-tab-btn {
+    flex: 1 1 auto;
     min-height: var(--touch-target-min, 44px);
+  }
+
+  /* Sin icono cabe el nombre completo de las tres pestañas en 320 px */
+  .history-drawer-tab-btn i {
+    display: none;
   }
 }
 

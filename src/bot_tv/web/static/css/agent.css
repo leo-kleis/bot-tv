@@ -11,10 +11,8 @@
   padding: 10px 16px;
   background: var(--surface-solid);
   border-bottom: 1px solid var(--border-2);
-  font-size: var(--font-xs);
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 600;
   color: var(--text-muted);
   display: flex;
   align-items: center;
@@ -170,5 +168,17 @@
   }
   .convo-meta {
     font-size: var(--font-xs);
+  }
+}
+
+@media (max-width: 340px) {
+  .agent-header {
+    padding-inline: 12px;
+  }
+  .agent-header-title i {
+    display: none;
+  }
+  .agent-header-actions {
+    gap: 6px;
   }
 }

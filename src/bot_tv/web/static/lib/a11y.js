@@ -1,3 +1,6 @@
+/** Fondos que cierran su panel al tocarlos: deben seguir recibiendo el clic. */
+const BACKDROP_CLASSES = ['history-backdrop', 'irc-overlay-mobile'];
+
 const FOCUSABLE_SELECTOR =
   'a[href], area[href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -71,7 +74,7 @@ export function setupInertIsolation(modalElement) {
       const parent = current.parentElement;
       if (parent) {
         for (const child of parent.children) {
-          const isBackdrop = child.classList && child.classList.contains('history-backdrop');
+          const isBackdrop = BACKDROP_CLASSES.some(name => child.classList.contains(name));
           if (
             child !== current &&
             !child.contains(modalElement) &&

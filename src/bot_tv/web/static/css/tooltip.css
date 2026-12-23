@@ -1,187 +1,51 @@
-/* tooltip.css — Componente Reutilizable de Tooltip con Indicador Visual */
-
-.ui-tooltip-wrapper {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  align-self: flex-start;
-  width: fit-content;
-  max-width: 100%;
-  min-width: 0;
-  flex-shrink: 0;
-}
+/* tooltip.css — Tooltip único de la app (TooltipLayer, texto en data-tooltip) */
 
 .ui-tooltip {
-  position: absolute;
-  z-index: var(--z-popover);
-  isolation: isolate;
-  padding: 6px 12px;
-  font-size: 11.5px;
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: var(--z-tooltip);
+  width: max-content;
+  max-width: min(280px, calc(100vw - 16px));
+  padding: 6px 10px;
+  font-size: 12px;
   line-height: 1.4;
   font-weight: 500;
   color: var(--text);
+  text-align: center;
+  overflow-wrap: break-word;
   background: var(--c-violet-197);
   border: 1px solid var(--border);
   border-radius: var(--radius-xs);
-  box-shadow:
-    0 4px 16px color-mix(in srgb, var(--c-black) 60%, transparent),
-    0 0 1px color-mix(in srgb, var(--accent) 30%, transparent);
-  width: max-content;
-  max-width: min(360px, calc(100vw - 24px));
-  white-space: normal;
-  word-break: normal;
-  overflow-wrap: break-word;
-  text-align: center;
-  pointer-events: none;
-  opacity: 0;
-  animation: tooltip-fade-in 0.15s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--c-black) 60%, transparent);
+  animation: tooltip-fade-in 0.12s ease-out;
 }
 
-/* Flechas conectoras de dirección */
-.ui-tooltip:not(.ui-tooltip-cursor)::before,
-.ui-tooltip:not(.ui-tooltip-cursor)::after {
+/* Flecha: cuadrado girado que apunta al centro del elemento */
+.ui-tooltip::before {
   content: '';
   position: absolute;
-  width: 0;
-  height: 0;
-  border-style: solid;
-  pointer-events: none;
+  left: var(--tooltip-arrow-x, 50%);
+  width: 8px;
+  height: 8px;
+  margin-left: -4px;
+  background: inherit;
+  border: solid var(--border);
+  transform: rotate(45deg);
 }
 
-/* Posición Bottom (predeterminada: centrada bajo el botón con flecha apuntando arriba) */
-.ui-tooltip-bottom,
-.ui-tooltip-bottom-center {
-  top: calc(100% + 8px);
-  left: 50%;
-  transform: translateX(-50%);
+.ui-tooltip[data-side='bottom']::before {
+  top: -5px;
+  border-width: 1px 0 0 1px;
 }
 
-.ui-tooltip-bottom::before,
-.ui-tooltip-bottom-center::before {
-  bottom: 100%;
-  left: 50%;
-  transform: translateX(-50%);
-  border-width: 0 6px 7px 6px;
-  border-color: transparent transparent var(--border) transparent;
-}
-
-.ui-tooltip-bottom::after,
-.ui-tooltip-bottom-center::after {
-  bottom: 100%;
-  left: 50%;
-  transform: translateX(-50%);
-  border-width: 0 5px 6px 5px;
-  border-color: transparent transparent var(--c-violet-197) transparent;
-}
-
-/* Posición Bottom-Start (alineado al inicio del elemento) */
-.ui-tooltip-bottom-start,
-.ui-tooltip-bottom-left {
-  top: calc(100% + 8px);
-  left: 0;
-  transform: none;
-}
-
-.ui-tooltip-bottom-start::before,
-.ui-tooltip-bottom-left::before {
-  bottom: 100%;
-  left: 16px;
-  transform: none;
-  border-width: 0 6px 7px 6px;
-  border-color: transparent transparent var(--border) transparent;
-}
-
-.ui-tooltip-bottom-start::after,
-.ui-tooltip-bottom-left::after {
-  bottom: 100%;
-  left: 17px;
-  transform: none;
-  border-width: 0 5px 6px 5px;
-  border-color: transparent transparent var(--c-violet-197) transparent;
-}
-
-/* Posición Top (sobre el elemento) */
-.ui-tooltip-top {
-  bottom: calc(100% + 8px);
-  left: 50%;
-  transform: translateX(-50%);
-}
-
-.ui-tooltip-top::before {
-  top: 100%;
-  left: 50%;
-  transform: translateX(-50%);
-  border-width: 7px 6px 0 6px;
-  border-color: var(--border) transparent transparent transparent;
-}
-
-.ui-tooltip-top::after {
-  top: 100%;
-  left: 50%;
-  transform: translateX(-50%);
-  border-width: 6px 5px 0 5px;
-  border-color: var(--c-violet-197) transparent transparent transparent;
-}
-
-/* Posición Left */
-.ui-tooltip-left {
-  right: calc(100% + 8px);
-  top: 50%;
-  transform: translateY(-50%);
-}
-
-.ui-tooltip-left::before {
-  left: 100%;
-  top: 50%;
-  transform: translateY(-50%);
-  border-width: 6px 0 6px 7px;
-  border-color: transparent transparent transparent var(--border);
-}
-
-.ui-tooltip-left::after {
-  left: 100%;
-  top: 50%;
-  transform: translateY(-50%);
-  border-width: 5px 0 5px 6px;
-  border-color: transparent transparent transparent var(--c-violet-197);
-}
-
-/* Posición Right */
-.ui-tooltip-right {
-  left: calc(100% + 8px);
-  top: 50%;
-  transform: translateY(-50%);
-}
-
-.ui-tooltip-right::before {
-  right: 100%;
-  top: 50%;
-  transform: translateY(-50%);
-  border-width: 6px 7px 6px 0;
-  border-color: transparent var(--border) transparent transparent;
-}
-
-.ui-tooltip-right::after {
-  right: 100%;
-  top: 50%;
-  transform: translateY(-50%);
-  border-width: 5px 6px 5px 0;
-  border-color: transparent var(--c-violet-197) transparent transparent;
+.ui-tooltip[data-side='top']::before {
+  bottom: -5px;
+  border-width: 0 1px 1px 0;
 }
 
 @keyframes tooltip-fade-in {
   from {
     opacity: 0;
-    transform: translateY(3px) scale(0.96);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-@media (hover: none) {
-  .ui-tooltip {
-    display: none !important;
   }
 }

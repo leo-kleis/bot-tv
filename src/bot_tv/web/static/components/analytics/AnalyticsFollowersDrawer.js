@@ -223,18 +223,17 @@ export function AnalyticsFollowersDrawer({ isOpen, onClose, streamId, sessionTit
         <div class="history-header">
           <div class="history-header-info">
             <span class="history-header-name" id="analytics-followers-drawer-title">
-              Balance de Seguidores (${netLabel})
+              Balance de seguidores (${netLabel})
             </span>
             <span class="analytics-drawer-subtitle">
-              ${sessionTitle ? `${sessionTitle} · ` : ''}+${newCount} nuevos / -${lostCount}
-              unfollows
+              ${sessionTitle ? `${sessionTitle} · ` : ''}${`+${newCount} nuevos / -${lostCount} perdidos`}
             </span>
           </div>
           <button
             type="button"
             class="history-header-close"
             onClick=${handleClose}
-            title="Cerrar detalle de seguidores"
+            data-tooltip="Cerrar"
             aria-label="Cerrar detalle de seguidores"
           >
             <i class="fa-solid fa-xmark" aria-hidden="true"></i>
@@ -283,7 +282,7 @@ export function AnalyticsFollowersDrawer({ isOpen, onClose, streamId, sessionTit
             onClick=${() => setActiveTab('unfollow')}
             onKeyDown=${e => handleTabKeyDown(e, 'unfollow')}
           >
-            Unfollows (${lostCount})
+            Perdidos (${lostCount})
           </button>
         </div>
 
@@ -357,7 +356,7 @@ export function AnalyticsFollowersDrawer({ isOpen, onClose, streamId, sessionTit
                               <${UserAvatar}
                                 userId=${ev.user_id}
                                 displayName=${displayName}
-                                color="var(--surface3)"
+                                color="var(--accent-text)"
                                 size="md"
                               />
                               <div class="analytics-follower-info">
@@ -366,11 +365,15 @@ export function AnalyticsFollowersDrawer({ isOpen, onClose, streamId, sessionTit
                               </div>
                               <div class="analytics-follower-meta">
                                 <span
-                                  class="analytics-follower-badge ${
+                                  class="analytics-follower-kind ${
                                     isFollow ? 'is-follow' : 'is-unfollow'
                                   }"
                                 >
-                                  ${isFollow ? 'Nuevo seguidor' : 'Unfollow'}
+                                  <i
+                                    class="fa-solid ${isFollow ? 'fa-heart' : 'fa-heart-crack'}"
+                                    aria-hidden="true"
+                                  ></i>
+                                  ${isFollow ? 'Nuevo seguidor' : 'Dejó de seguir'}
                                 </span>
                                 <span class="analytics-follower-time">
                                   ${formatShortDateTime(ev.timestamp)}

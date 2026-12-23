@@ -1,5 +1,6 @@
 /* variables.css — Diseño de Sistema, Resets & Atmósfera Base */
 :root {
+  color-scheme: dark;
   --bg: #08070d;
   --bg-gradient: radial-gradient(circle at top, #151125 0%, #07060a 100%);
   --surface: rgba(18, 16, 23, 0.75);
@@ -11,6 +12,11 @@
   --accent-dim: #8c4eeb;
   --accent-glow: rgba(169, 112, 255, 0.15);
   --accent-text: #d8c4ff;
+  /* Relleno de acciones principales: ambos extremos mantienen 4.5:1 con texto blanco */
+  --accent-deep: #7a3fd4;
+  --accent-fill: linear-gradient(180deg, var(--accent-dim) 0%, var(--accent-deep) 100%);
+  /* Texto sobre rellenos claros (peligro, contador de novedades) */
+  --on-bright: #08070d;
   --text: #f5f4f8;
   --text-2: #cfcbd8;
   --text-muted: #938ea5;
@@ -32,8 +38,8 @@
   --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.6);
   --shadow-lg: 0 12px 40px rgba(0, 0, 0, 0.7);
 
-  --radius: 18px;
-  --radius-sm: 12px;
+  --radius: 14px;
+  --radius-sm: 10px;
   --radius-xs: 8px;
   --font: 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-size: 14.5px;
@@ -52,7 +58,6 @@
   --alert-points-icon: #7dd3fc;
   --alert-prediction: #c084fc;
   --alert-prediction-icon: #d8b4fe;
-  --alert-mod: #f87171;
   --alert-mod-icon: #fca5a5;
   /* Paleta base: colores que antes estaban escritos a mano en estilos y gráficos.
      Úsalos con var() o color-mix(in srgb, var(--c-...) N%, transparent). */
@@ -65,14 +70,12 @@
   --c-orange-758: #fb923c;
   --c-amber-769: #f59e0b;
   --c-yellow-844: #ecc94b;
-  --c-green-523: #2e7d32;
   --c-green-634: #38a169;
   --c-green-673: #4caf50;
   --c-green-723: #22c55e;
   --c-emerald-696: #10b981;
   --c-teal-785: #2dd4bf;
   --c-sky-714: #00b5d8;
-  --c-blue-618: #1e88e5;
   --c-blue-658: #2196f3;
   --c-blue-714: #60a5fa;
   --c-indigo-680: #818cf8;
@@ -84,24 +87,19 @@
   --c-violet-228: #1e1a26;
   --c-violet-248: #231e2d;
   --c-violet-263: #25232d;
-  --c-violet-547: #8348d6;
   --c-violet-569: #805ad5;
   --c-violet-578: #8257e5;
   --c-violet-591: #9146ff;
   --c-violet-592: #9147ff;
   --c-violet-628: #9b5cff;
-  --c-violet-672: #ab70ff;
   --c-violet-709: #a78bfa;
-  --c-violet-720: #a5a1b8;
   --c-purple-286: #2d263a;
   --c-purple-749: #bf94ff;
-  --c-fuchsia-577: #9b59b6;
   --c-fuchsia-745: #c39bd3;
   --c-gray-103: #040307;
   --c-gray-126: #07060a;
   --c-gray-150: #0c0a10;
   --c-gray-163: #0e0d12;
-  --c-gray-191: #14131a;
   --c-black: #000000;
   --c-white: #ffffff;
 
@@ -138,6 +136,7 @@
   --z-modal: 610;
   --z-modal-dropdown: 620;
   --z-toast: 700;
+  --z-tooltip: 710;
 }
 
 *,
@@ -174,10 +173,26 @@ button,
 .custom-select-trigger,
 .custom-select-arrow,
 .viewers-badge,
-.tab-badge,
-.irc-badge {
+.tab-badge {
   -webkit-user-select: none;
   user-select: none;
+}
+
+/* Texto solo para lectores de pantalla */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Títulos semánticos que conservan el aspecto de su cabecera */
+.header-title {
+  font: inherit;
+  color: inherit;
 }
 
 /* Indicador de foco por teclado universal accesible */
@@ -236,8 +251,6 @@ button,
   .font-btn,
   .viewers-badge,
   .tab-badge,
-  .irc-badge,
-  .status-indicator-badge,
   .stream-category-tag,
   .user-nickname-tag,
   .role-toggle-slider,

@@ -225,11 +225,27 @@ export function handleUserRoleUpdated(state, data) {
 
   const updatedMessages = updateChatUserMessages(state.chatMessages, user_id, username, m => {
     const updatedIsBot = is_bot !== undefined ? is_bot : m.is_bot;
+    const updatedIsMod = is_moderator !== undefined ? is_moderator : m.is_moderator;
+    const updatedIsVip = is_vip !== undefined ? is_vip : m.is_vip;
+    const updatedIsSub = is_subscriber !== undefined ? is_subscriber : m.is_subscriber;
     const updatedRole = resolveBotRole(m.role, updatedIsBot);
-    if (m.is_bot === updatedIsBot && m.role === updatedRole) {
+    if (
+      m.is_bot === updatedIsBot &&
+      m.is_moderator === updatedIsMod &&
+      m.is_vip === updatedIsVip &&
+      m.is_subscriber === updatedIsSub &&
+      m.role === updatedRole
+    ) {
       return m;
     }
-    return { ...m, is_bot: updatedIsBot, role: updatedRole };
+    return {
+      ...m,
+      is_bot: updatedIsBot,
+      is_moderator: updatedIsMod,
+      is_vip: updatedIsVip,
+      is_subscriber: updatedIsSub,
+      role: updatedRole,
+    };
   });
 
   const nextMessages = appendSystemMessage(updatedMessages, 'user_role_updated', data);

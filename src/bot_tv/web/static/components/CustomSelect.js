@@ -25,6 +25,7 @@ const MAX_DROPDOWN_WIDTH_PX = 300;
  * @param {string} [props.placeholder]
  * @param {string} [props.ariaLabel]
  * @param {string} [props.ariaLabelledBy]
+ * @param {string} [props.tooltip]
  * @param {import('preact').ComponentChildren} [props.triggerPrefix]
  */
 export function CustomSelect({
@@ -37,6 +38,7 @@ export function CustomSelect({
   placeholder,
   ariaLabel,
   ariaLabelledBy,
+  tooltip,
   triggerPrefix,
 }) {
   const [open, setOpen] = useState(false);
@@ -276,6 +278,7 @@ export function CustomSelect({
         onKeyDown=${handleKeyDown}
         disabled=${disabled}
         aria-label=${ariaLabel}
+        data-tooltip=${tooltip}
         aria-labelledby=${ariaLabelledBy}
         aria-haspopup="listbox"
         aria-expanded=${open}

@@ -4,7 +4,7 @@ export const MAX_CHAT = 300;
 export const MAX_PARTED_USERS = 200;
 export const MAX_AGENT_CONVERSATIONS = 100;
 export const MAX_FOLLOWER_LABELS = 500;
-export const MAX_TOASTS = 20;
+export const MAX_TOASTS = 3;
 export const MAX_CLIPS = 20;
 
 let nextMsgUid = 1;

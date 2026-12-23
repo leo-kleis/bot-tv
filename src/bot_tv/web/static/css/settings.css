@@ -123,10 +123,8 @@
 }
 
 .font-preview-label {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
 }
 
 /* Fila de Toggle (Ej. Ocultar bots) */

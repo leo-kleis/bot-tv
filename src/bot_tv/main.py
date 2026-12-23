@@ -52,7 +52,7 @@ def main() -> None:
 
     async def runner() -> None:
         LOGGER.info(
-            "Iniciando bot-tv (v1.0.0-beta.1) | Entorno: %s (max_ws=%d, idle=%ds)",
+            "Iniciando bot-tv (v1.0.0-beta.2) | Entorno: %s (max_ws=%d, idle=%ds)",
             APP_ENV.upper(),
             MAX_WS_CLIENTS,
             IDLE_SHUTDOWN_SECONDS,

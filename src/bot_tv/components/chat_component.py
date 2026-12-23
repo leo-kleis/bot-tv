@@ -210,6 +210,9 @@ class ChatComponent(commands.Component):
                 text=payload.text,
                 channel_id=payload.broadcaster.id,
                 is_bot=es_bot,
+                is_moderator=chatter.moderator,
+                is_vip=chatter.vip,
+                is_subscriber=chatter.subscriber,
                 emotes=twitch_emotes,
                 profile_image_url=profile_image_url,
             )

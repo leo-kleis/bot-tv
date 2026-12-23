@@ -2,6 +2,7 @@ import { html, memo } from 'preact-setup';
 import { getEventDetails } from '../event-config.js';
 import { toRgb, fmtTime } from 'lib/utils';
 import { UserAvatar } from '../UserAvatar.js';
+import { RoleIcons, getChatRoles } from '../user/UserStatus.js';
 import { parseEmotes } from '/static/lib/emotes.js';
 
 /** @typedef {import('/static/lib/emotes.js').EmotesMap} EmotesMap */
@@ -9,17 +10,7 @@ import { parseEmotes } from '/static/lib/emotes.js';
 /** @typedef {import('/static/state/types.js').SystemChatMessage} SystemChatMessage */
 
 /**
- * Normaliza la etiqueta de rol visible en el mensaje.
- * @param {string | undefined} role
- * @returns {string}
- */
-function roleDisplay(role) {
-  if (!role || role === 'Visita') return 'Visita';
-  return role;
-}
-
-/**
- * Encabezado de grupo de mensajes: avatar accesible + nombre + rol + hora + texto.
+ * Encabezado de grupo de mensajes: avatar accesible + iconos de rol + nombre + hora + texto.
  */
 export const ChatMessageGroup = memo(function ChatMessageGroup({
   msg,
@@ -28,7 +19,6 @@ export const ChatMessageGroup = memo(function ChatMessageGroup({
   onMsgContext,
 }) {
   const color = toRgb(msg.color_rgb);
-  const rLabel = roleDisplay(msg.role);
   const userLabel = msg.display_name || msg.username || 'usuario';
 
   /** @param {MouseEvent} e */
@@ -61,6 +51,7 @@ export const ChatMessageGroup = memo(function ChatMessageGroup({
       </button>
       <div class="chat-msg-content">
         <div class="chat-msg-header">
+          <${RoleIcons} roles=${getChatRoles(msg)} />
           <span
             class="chat-author"
             role="button"
@@ -77,7 +68,6 @@ export const ChatMessageGroup = memo(function ChatMessageGroup({
                 : html`<span class="chat-nickname">${msg.display_name}</span>`
             }
           </span>
-          ${rLabel ? html`<span class="chat-role">(${rLabel})</span>` : null}
           <span class="chat-time">${fmtTime(msg.timestamp)}</span>
         </div>
         <div class="chat-msg-body">${parseEmotes(msg.text, emotesMap, msg.emotes)}</div>

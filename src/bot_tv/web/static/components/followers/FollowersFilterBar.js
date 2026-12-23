@@ -25,7 +25,7 @@ export function FollowersFilterBar({
     <div class="filters-bar">
       <!-- Buscar por Nombre -->
       <div class="filter-group">
-        <label class="filter-label" for="followers-name-search">Nombre / Apodo</label>
+        <label class="filter-label" for="followers-name-search">Nombre o apodo</label>
         <input
           id="followers-name-search"
           type="text"
@@ -37,7 +37,7 @@ export function FollowersFilterBar({
 
       <!-- Estado de Seguidor -->
       <div class="filter-group">
-        <label class="filter-label">Estado Seguimiento</label>
+        <label class="filter-label">Estado de seguimiento</label>
         <${CustomSelect} value=${isFollower} onChange=${setIsFollower} options=${SELECT_OPTIONS} />
       </div>
 
@@ -49,7 +49,7 @@ export function FollowersFilterBar({
 
       <!-- Historial de Chat -->
       <div class="filter-group">
-        <label class="filter-label">Historial Chat</label>
+        <label class="filter-label">Historial de chat</label>
         <${CustomSelect} value=${hasHistory} onChange=${setHasHistory} options=${HISTORY_OPTIONS} />
       </div>
 
@@ -147,7 +147,7 @@ export function FollowersFilterBar({
           type="button"
           class="btn btn-secondary btn-icon"
           onClick=${onClearFilters}
-          title="Limpiar filtros"
+          data-tooltip="Limpiar filtros"
           aria-label="Limpiar filtros"
         >
           <i class="fa-solid fa-filter-circle-xmark"></i> Limpiar

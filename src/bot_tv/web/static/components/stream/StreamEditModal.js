@@ -3,56 +3,82 @@ import { apiGet, apiPost } from '/static/components/api.js';
 import { getFocusableElements, trapFocus, setupInertIsolation } from '/static/lib/a11y.js';
 import { sanitizeHttpUrl } from 'lib/utils';
 
+/** Valor de `category_id` con el que Twitch quita la categoría del canal. */
+const UNSET_CATEGORY_ID = '0';
+
+const DROPDOWN_GAP_PX = 6;
+const DROPDOWN_MAX_HEIGHT_PX = 220;
+const VIEWPORT_MARGIN_PX = 8;
+
 export function StreamEditModal({ initialTitle = '', initialCategory = '', onClose, onSaved }) {
   const [title, setTitle] = useState(initialTitle);
+  const [titleChanged, setTitleChanged] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState(
     initialCategory ? { id: '', name: initialCategory } : null
   );
+  // Solo se envía la categoría a Twitch si la persona la cambió en este modal
+  const [categoryChanged, setCategoryChanged] = useState(false);
 
   // Estados del buscador reactivo con debounce (patrón FollowersFilterBar/FollowersTab)
   const [categoryInput, setCategoryInput] = useState('');
   const [categorySearch, setCategorySearch] = useState('');
   const [searchResults, setSearchResults] = useState([]);
   const [searching, setSearching] = useState(false);
+  const [searchMessage, setSearchMessage] = useState('');
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
-  const [dropdownPos, setDropdownPos] = useState({ top: 0, left: 0, width: 0 });
+  const [dropdownPos, setDropdownPos] = useState({
+    vertical: 'top:0',
+    left: 0,
+    width: 0,
+    maxHeight: 0,
+  });
   const [portalRoot, setPortalRoot] = useState(null);
 
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState(null);
 
   const categoryBoxRef = useRef(null);
+  const searchBoxRef = useRef(null);
   const modalRef = useRef(null);
   const dialogRef = useRef(null);
   const triggerRef = useRef(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
+  // Los datos del canal pueden llegar con el modal ya abierto: se aplican a lo que no se haya editado
+  useEffect(() => {
+    if (!titleChanged) setTitle(initialTitle);
+  }, [initialTitle]);
+
+  useEffect(() => {
+    if (categoryChanged) return;
+    setSelectedCategory(prev => {
+      if (!initialCategory) return null;
+      return prev?.name === initialCategory ? prev : { id: '', name: initialCategory };
+    });
+  }, [initialCategory]);
+
   // Cargar metadatos completos (portada box_art_url) si existe una categoría inicial
   useEffect(() => {
-    if (!initialCategory || (selectedCategory && selectedCategory.box_art_url)) return;
+    if (!initialCategory) return;
     const controller = new AbortController();
     apiGet(`/api/categories/search?query=${encodeURIComponent(initialCategory)}`, {
       signal: controller.signal,
     })
       .then(res => {
         if (controller.signal.aborted) return;
-        if (
-          res &&
-          res.ok &&
-          Array.isArray(res.data?.categories) &&
-          res.data.categories.length > 0
-        ) {
-          const match =
-            res.data.categories.find(c => c.name.toLowerCase() === initialCategory.toLowerCase()) ||
-            res.data.categories[0];
-          setSelectedCategory({
-            id: match.id,
-            name: match.name,
-            box_art_url: match.box_art_url,
-          });
-        }
+        if (!res?.ok || !Array.isArray(res.data?.categories)) return;
+        const match = res.data.categories.find(
+          c => c.name.toLowerCase() === initialCategory.toLowerCase()
+        );
+        if (!match) return;
+        // Si ya se eligió o quitó una categoría, la respuesta tardía no la pisa
+        setSelectedCategory(prev =>
+          prev && !prev.id && prev.name === initialCategory
+            ? { id: match.id, name: match.name, box_art_url: match.box_art_url }
+            : prev
+        );
       })
       .catch(() => {});
     return () => controller.abort();
@@ -124,12 +150,20 @@ export function StreamEditModal({ initialTitle = '', initialCategory = '', onClo
 
   // Calcular posición del dropdown flotante
   const updateDropdownPos = () => {
-    if (!categoryBoxRef.current) return;
-    const rect = categoryBoxRef.current.getBoundingClientRect();
+    if (!searchBoxRef.current) return;
+    const rect = searchBoxRef.current.getBoundingClientRect();
+    const reserved = DROPDOWN_GAP_PX + VIEWPORT_MARGIN_PX;
+    const spaceBelow = window.innerHeight - rect.bottom - reserved;
+    const spaceAbove = rect.top - reserved;
+    // En horizontal o con el teclado abierto no cabe debajo: se abre hacia arriba
+    const opensUp = spaceBelow < DROPDOWN_MAX_HEIGHT_PX && spaceAbove > spaceBelow;
     setDropdownPos({
-      top: rect.bottom + 6,
+      vertical: opensUp
+        ? `bottom:${window.innerHeight - rect.top + DROPDOWN_GAP_PX}px`
+        : `top:${rect.bottom + DROPDOWN_GAP_PX}px`,
       left: rect.left,
       width: rect.width,
+      maxHeight: Math.min(DROPDOWN_MAX_HEIGHT_PX, opensUp ? spaceAbove : spaceBelow),
     });
   };
 
@@ -165,7 +199,9 @@ export function StreamEditModal({ initialTitle = '', initialCategory = '', onClo
   // Consulta de categorías contra la API de Twitch
   useEffect(() => {
     const query = categorySearch.trim();
+    setSearchMessage('');
     if (!query) {
+      setSearching(false);
       setSearchResults([]);
       setDropdownOpen(false);
       setActiveIndex(-1);
@@ -186,7 +222,11 @@ export function StreamEditModal({ initialTitle = '', initialCategory = '', onClo
           setSearchResults(res.data.categories);
           setDropdownOpen(res.data.categories.length > 0);
           setActiveIndex(-1);
+          if (res.data.categories.length === 0) {
+            setSearchMessage(`Sin resultados para "${query}".`);
+          }
         } else {
+          setSearchMessage('No se pudo buscar en Twitch. Inténtalo de nuevo.');
           setSearchResults([]);
           setDropdownOpen(false);
           setActiveIndex(-1);
@@ -211,6 +251,7 @@ export function StreamEditModal({ initialTitle = '', initialCategory = '', onClo
       name: cat.name,
       box_art_url: cat.box_art_url,
     });
+    setCategoryChanged(true);
     setCategoryInput('');
     setSearchResults([]);
     setDropdownOpen(false);
@@ -219,6 +260,9 @@ export function StreamEditModal({ initialTitle = '', initialCategory = '', onClo
 
   function handleRemoveCategory() {
     setSelectedCategory(null);
+    setCategoryChanged(true);
+    // El botón desaparece: el foco pasa al buscador para no perderse
+    document.getElementById('stream-category-search')?.focus();
   }
 
   function handleCategoryKeyDown(e) {
@@ -288,8 +332,8 @@ export function StreamEditModal({ initialTitle = '', initialCategory = '', onClo
     const body = {
       title: title.trim(),
     };
-    if (selectedCategory && selectedCategory.id) {
-      body.category_id = selectedCategory.id;
+    if (categoryChanged) {
+      body.category_id = selectedCategory ? selectedCategory.id : UNSET_CATEGORY_ID;
     }
 
     const res = await apiPost('/api/stream/update_info', body);
@@ -299,7 +343,7 @@ export function StreamEditModal({ initialTitle = '', initialCategory = '', onClo
       if (onSaved) {
         onSaved({
           title: title.trim(),
-          category: selectedCategory ? selectedCategory.name : initialCategory,
+          category: selectedCategory ? selectedCategory.name : '',
         });
       }
       onClose();
@@ -334,12 +378,12 @@ export function StreamEditModal({ initialTitle = '', initialCategory = '', onClo
         <!-- Cabecera del Modal -->
         <div class="stream-modal-header">
           <div class="stream-modal-title">
-            <span id="stream-edit-modal-title">Editar Información del Stream</span>
+            <h2 id="stream-edit-modal-title" class="header-title">Editar información del stream</h2>
           </div>
           <button
             class="stream-modal-close-btn"
             onClick=${onClose}
-            title="Cerrar modal"
+            data-tooltip="Cerrar"
             aria-label="Cerrar modal"
           >
             <i class="fa-solid fa-xmark"></i>
@@ -362,7 +406,7 @@ export function StreamEditModal({ initialTitle = '', initialCategory = '', onClo
           <!-- Campo Título -->
           <div class="stream-modal-field">
             <div class="stream-modal-label-row">
-              <label class="stream-modal-label" for="stream-title-input"> Título del Stream </label>
+              <label class="stream-modal-label" for="stream-title-input"> Título del stream </label>
               <span
                 class="stream-modal-char-count ${titleLength > maxTitleLength ? 'exceeded' : ''}"
               >
@@ -376,7 +420,10 @@ export function StreamEditModal({ initialTitle = '', initialCategory = '', onClo
               maxlength=${maxTitleLength}
               placeholder="Escribe el título de tu transmisión..."
               value=${title}
-              onInput=${e => setTitle(e.target.value)}
+              onInput=${e => {
+                setTitle(e.target.value);
+                setTitleChanged(true);
+              }}
               disabled=${saving}
             />
           </div>
@@ -414,7 +461,7 @@ export function StreamEditModal({ initialTitle = '', initialCategory = '', onClo
                         type="button"
                         class="twitch-category-remove-btn"
                         onClick=${handleRemoveCategory}
-                        title="Cambiar categoría"
+                        data-tooltip="Quitar categoría"
                         aria-label="Quitar categoría seleccionada"
                         disabled=${saving}
                       >
@@ -426,7 +473,7 @@ export function StreamEditModal({ initialTitle = '', initialCategory = '', onClo
             }
 
             <!-- Buscador de Categorías con Debounce -->
-            <div class="category-search-box">
+            <div class="category-search-box" ref=${searchBoxRef}>
               <i class="fa-solid fa-magnifying-glass search-box-icon"></i>
               <input
                 id="stream-category-search"
@@ -460,6 +507,7 @@ export function StreamEditModal({ initialTitle = '', initialCategory = '', onClo
                   : null
               }
             </div>
+            <p class="category-search-message" role="status">${searchMessage}</p>
           </div>
         </div>
 
@@ -477,12 +525,12 @@ export function StreamEditModal({ initialTitle = '', initialCategory = '', onClo
             type="button"
             class="btn btn-primary stream-modal-btn"
             onClick=${handleSave}
-            disabled=${saving || titleLength > maxTitleLength}
+            disabled=${saving || !title.trim() || titleLength > maxTitleLength}
           >
             ${
               saving
                 ? html`<i class="fa-solid fa-spinner fa-spin"></i> Guardando...`
-                : html`<i class="fa-solid fa-check"></i> Guardar Cambios`
+                : html`<i class="fa-solid fa-check"></i> Guardar cambios`
             }
           </button>
         </div>
@@ -497,7 +545,7 @@ export function StreamEditModal({ initialTitle = '', initialCategory = '', onClo
                   role="listbox"
                   aria-label="Categorías disponibles"
                   class="category-dropdown-list"
-                  style="position:fixed;top:${dropdownPos.top}px;left:${dropdownPos.left}px;width:${dropdownPos.width}px;z-index:var(--z-modal-dropdown);"
+                  style="position:fixed;${dropdownPos.vertical};max-height:${dropdownPos.maxHeight}px;left:${dropdownPos.left}px;width:${dropdownPos.width}px;z-index:var(--z-modal-dropdown);"
                 >
                   ${searchResults.map((cat, idx) => {
                     const rawArt = cat.box_art_url

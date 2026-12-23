@@ -1,4 +1,4 @@
-# Comandos (`v1.0.0-beta.1` — 100% Web App & PWA)
+# Comandos (`v1.0.0-beta.2` — 100% Web App & PWA)
 
 ## Proyecto (Ejecución y Entornos `development` vs `production`)
 

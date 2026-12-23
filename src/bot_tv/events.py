@@ -30,6 +30,9 @@ class ChatMessageEvent:
     text: str
     channel_id: str
     is_bot: bool
+    is_moderator: bool = False
+    is_vip: bool = False
+    is_subscriber: bool = False
     id: str | None = None
     emotes: list[dict[str, str]] = field(default_factory=list)
     profile_image_url: str | None = None

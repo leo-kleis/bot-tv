@@ -101,6 +101,7 @@ HISTORY_EVENT_TYPES: list[type] = [
     UserNicknameUpdatedEvent,
     StreamOnlineEvent,
     StreamOfflineEvent,
+    StreamUpdateEvent,
     ViewerUpdateEvent,
     FollowerSyncEvent,
     AgentResponseEvent,

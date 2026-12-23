@@ -1,5 +1,6 @@
 import { html } from 'preact-setup';
 import { formatDate } from '/static/components/followers/followersUtils.js';
+import { FollowStatus, UserRoles } from './UserStatus.js';
 import { formatCount, formatTimestamp } from '/static/hooks/useMessageHistory.js';
 
 export function UserInfoTabPanel({
@@ -28,8 +29,7 @@ export function UserInfoTabPanel({
         <div
           style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;"
         >
-          <span
-            style="font-size:11px; font-weight:700; text-transform:uppercase; color:var(--text-muted);"
+          <span style="font-size:12px; font-weight:600; color:var(--text-muted);"
             >Apodo en la app</span
           >
           ${
@@ -101,34 +101,11 @@ export function UserInfoTabPanel({
       <div
         style="background:var(--surface2); border:1px solid var(--border-2); border-radius:var(--radius-sm); padding:14px; display:flex; flex-direction:column; gap:10px;"
       >
-        <span
-          style="font-size:11px; font-weight:700; text-transform:uppercase; color:var(--text-muted);"
-          >Estado en el Canal</span
+        <span style="font-size:12px; font-weight:600; color:var(--text-muted);"
+          >Estado en el canal</span
         >
 
-        <div style="font-size:13px;">
-          ${
-            userData.is_broadcaster
-              ? html`<span class="irc-badge badge-broadcaster">Broadcaster</span>`
-              : userData.is_follower
-                ? html`
-                    <span class="irc-badge badge-follower" style="margin-right:6px;">Seguidor</span>
-                    <span style="color:var(--text-muted);"
-                      >desde ${formatDate(userData.followed_at)}</span
-                    >
-                  `
-                : userData.unfollowed_at
-                  ? html`
-                      <span class="irc-badge badge-unfollower" style="margin-right:6px;"
-                        >Dejó de seguir</span
-                      >
-                      <span style="color:var(--text-muted);"
-                        >(${formatDate(userData.unfollowed_at)})</span
-                      >
-                    `
-                  : html`<span class="irc-badge badge-never-follower">Nunca ha seguido</span>`
-          }
-        </div>
+        <${FollowStatus} user=${userData} />
 
         <div
           style="font-size:12px; color:var(--text-muted); display:flex; justify-content:space-between; margin-top:4px;"
@@ -170,9 +147,8 @@ export function UserRolesTabPanel({
         <div
           style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;"
         >
-          <span
-            style="font-size:11px; font-weight:700; text-transform:uppercase; color:var(--text-muted);"
-            >Gestión de Roles</span
+          <span style="font-size:12px; font-weight:600; color:var(--text-muted);"
+            >Gestión de roles</span
           >
           ${
             syncingRoles
@@ -219,7 +195,7 @@ export function UserRolesTabPanel({
               syncingRoles || savingRoles ? 'not-allowed' : 'pointer'
             }; opacity:${syncingRoles ? '0.6' : '1'};"
           >
-            <span style="font-size:13px; color:var(--text);">Bot de Chat</span>
+            <span style="font-size:13px; color:var(--text);">Bot de chat</span>
             <input
               type="checkbox"
               class="role-toggle-checkbox"
@@ -241,7 +217,7 @@ export function UserRolesTabPanel({
               ? html`<i class="fa-solid fa-spinner fa-spin"></i> Sincronizando roles...`
               : savingRoles
                 ? html`<i class="fa-solid fa-spinner fa-spin"></i> Guardando...`
-                : 'Guardar Roles'
+                : 'Guardar roles'
           }
         </button>
         ${
@@ -253,16 +229,15 @@ export function UserRolesTabPanel({
         }
       </div>
 
-      <!-- Acciones de Moderación Directa -->
+      <!-- Acciones de moderación Directa -->
       <div
         style="background:var(--surface2); border:1px solid var(--border-2); border-radius:var(--radius-sm); padding:14px; display:flex; flex-direction:column; gap:12px;"
       >
         <div style="display:flex; justify-content:space-between; align-items:center;">
-          <span
-            style="font-size:11px; font-weight:700; text-transform:uppercase; color:var(--text-muted);"
-            >Acciones de Moderación</span
+          <span style="font-size:12px; font-weight:600; color:var(--text-muted);"
+            >Acciones de moderación</span
           >
-          ${userData.is_banned ? html`<span class="irc-badge badge-banned">Baneado</span>` : null}
+          ${userData.is_banned ? html`<${UserRoles} user=${{ is_banned: true }} />` : null}
         </div>
 
         ${
@@ -303,14 +278,14 @@ export function UserRolesTabPanel({
             : null
         }
 
-        <div style="display:flex; gap:10px; min-width:0;">
+        <div style="display:flex; flex-wrap:wrap; gap:10px; min-width:0;">
           <button
             class="btn"
-            style="flex:1; min-width:0; background:rgba(255,255,255,0.05); border:1px solid var(--border-2); color:var(--text-2); font-size:12px; padding:10px;"
+            style="flex:1 1 136px; background:color-mix(in srgb, var(--c-white) 5%, transparent); border:1px solid var(--border-2); color:var(--text-2); font-size:12px; padding:10px;"
             onClick=${onOpenPurge}
             disabled=${actionInProgress}
           >
-            <i class="fa-solid fa-broom" style="margin-right:6px; color:var(--warning);"></i>
+            <i class="fa-solid fa-broom" style="color:var(--warning);"></i>
             Purgar mensajes
           </button>
           ${
@@ -318,22 +293,22 @@ export function UserRolesTabPanel({
               ? html`
                   <button
                     class="btn"
-                    style="flex:1; min-width:0; font-size:12px; padding:10px; background:rgba(245, 158, 11, 0.15); border:1px solid rgba(245, 158, 11, 0.4); color:var(--warning);"
+                    style="flex:1 1 136px; font-size:12px; padding:10px; background:color-mix(in srgb, var(--c-amber-769) 15%, transparent); border:1px solid color-mix(in srgb, var(--c-amber-769) 40%, transparent); color:var(--warning);"
                     onClick=${onOpenUnban}
                     disabled=${actionInProgress}
                   >
-                    <i class="fa-solid fa-user-check" style="margin-right:6px;"></i>
+                    <i class="fa-solid fa-user-check"></i>
                     Desbanear usuario
                   </button>
                 `
               : html`
                   <button
                     class="btn btn-danger"
-                    style="flex:1; min-width:0; font-size:12px; padding:10px;"
+                    style="flex:1 1 136px; font-size:12px; padding:10px;"
                     onClick=${onOpenBan}
                     disabled=${actionInProgress}
                   >
-                    <i class="fa-solid fa-ban" style="margin-right:6px;"></i> Banear usuario
+                    <i class="fa-solid fa-ban"></i> Banear usuario
                   </button>
                 `
           }
@@ -391,7 +366,7 @@ export function UserHistoryTabPanel({
             value=${since}
             onChange=${e => setSince(e.target.value)}
             max=${until || ''}
-            title="Desde"
+            data-tooltip="Desde"
             aria-label="Fecha desde"
           />
           <span class="history-search-sep">—</span>
@@ -400,7 +375,7 @@ export function UserHistoryTabPanel({
             value=${until}
             onChange=${e => setUntil(e.target.value)}
             min=${since || ''}
-            title="Hasta"
+            data-tooltip="Hasta"
             aria-label="Fecha hasta"
           />
           ${

@@ -1,5 +1,6 @@
 import { html, useEffect, useRef, useMemo } from 'preact-setup';
 import { Chart } from 'chart.js';
+import { APP_LOCALE } from 'lib/utils';
 import { CustomSelect } from '/static/components/CustomSelect.js';
 import { getChartTheme, getBaseChartOptions, cssVarAlpha } from './chartTheme.js';
 
@@ -99,6 +100,12 @@ export function ChatActivityChart({ data = [], interval = 5, onIntervalChange, o
   }, [data, interval]);
 
   dataRef.current = normalizedData;
+
+  const chartLabel = useMemo(() => {
+    if (normalizedData.length === 0) return '';
+    const peak = normalizedData.reduce((max, b) => (b.count > max.count ? b : max));
+    return `Mensajes cada ${interval} min. Máximo: ${peak.count.toLocaleString(APP_LOCALE)} a las ${peak.label}`;
+  }, [normalizedData, interval]);
 
   useEffect(() => {
     return () => {
@@ -240,11 +247,9 @@ export function ChatActivityChart({ data = [], interval = 5, onIntervalChange, o
         <div class="analytics-chart-title-wrap">
           <i class="fas fa-comment-dots chart-icon icon-accent" aria-hidden="true"></i>
           <div>
-            <h4 class="analytics-chart-title">Actividad del Chat</h4>
-            <span class="analytics-chart-subtitle">
-              Volumen de mensajes en intervalos de ${interval} min
-            </span>
-            <span class="analytics-chart-hint">Clic en una barra para ver mensajes</span>
+            <h2 class="analytics-chart-title">Actividad del chat</h2>
+            <span class="analytics-chart-subtitle"> Mensajes cada ${interval} min </span>
+            <span class="analytics-chart-hint">Selecciona una barra para ver sus mensajes</span>
           </div>
         </div>
         ${
@@ -274,7 +279,7 @@ export function ChatActivityChart({ data = [], interval = 5, onIntervalChange, o
               `
             : html`
                 <div class="analytics-chart-container">
-                  <canvas ref=${canvasRef}></canvas>
+                  <canvas ref=${canvasRef} role="img" aria-label=${chartLabel}></canvas>
                 </div>
               `
         }

@@ -48,37 +48,11 @@
 .conn-indicator-dot.status-warn {
   background: var(--c-amber-769);
   box-shadow: 0 0 8px color-mix(in srgb, var(--c-amber-769) 50%, transparent);
-  animation: conn-pulse-warn 2s infinite ease-in-out;
 }
 
 .conn-indicator-dot.status-error {
   background: var(--danger);
   box-shadow: 0 0 8px color-mix(in srgb, var(--c-rose-645) 50%, transparent);
-  animation: conn-pulse-error 2s infinite ease-in-out;
-}
-
-@keyframes conn-pulse-warn {
-  0%,
-  100% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 0.7;
-    transform: scale(1.1);
-  }
-}
-
-@keyframes conn-pulse-error {
-  0%,
-  100% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 0.75;
-    transform: scale(1.15);
-  }
 }
 
 /* ── Popover (position:fixed para escapar el stacking context del header) ── */
@@ -108,10 +82,8 @@
 }
 
 .conn-popover-title {
-  font-size: var(--font-xs);
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 600;
   color: var(--text-muted);
   margin-bottom: 10px;
 }

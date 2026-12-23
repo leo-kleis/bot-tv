@@ -6,6 +6,35 @@ import { getEventDetails } from './event-config.js';
 
 const TOAST_AUTO_DISMISS_MS = 6000;
 
+const DANGER_STYLE = { icon: 'fa-circle-exclamation', tone: 'danger', label: 'Error' };
+const SUCCESS_STYLE = { icon: 'fa-circle-check', tone: 'success', label: 'Listo' };
+const WARNING_STYLE = { icon: 'fa-triangle-exclamation', tone: 'warning', label: 'Aviso' };
+const NEW_FOLLOWER_STYLE = { icon: 'fa-heart', tone: 'success', label: 'Nuevo seguidor' };
+
+/** @type {Record<string, { icon: string, tone: string, label: string }>} */
+const TOAST_STYLES = {
+  api_error: DANGER_STYLE,
+  error: DANGER_STYLE,
+  danger: DANGER_STYLE,
+  warning: WARNING_STYLE,
+  api_success: SUCCESS_STYLE,
+  success: SUCCESS_STYLE,
+  mod_action: SUCCESS_STYLE,
+  follower_new: NEW_FOLLOWER_STYLE,
+  twitch_follow: NEW_FOLLOWER_STYLE,
+  follower_lost: { icon: 'fa-heart-crack', tone: 'danger', label: 'Seguidor perdido' },
+};
+
+/**
+ * @param {ToastItem} toast
+ * @returns {{ icon: string, tone: string, label: string }}
+ */
+function getToastStyle(toast) {
+  if (toast.isError === true) return DANGER_STYLE;
+  if (toast.isWarning === true) return WARNING_STYLE;
+  return TOAST_STYLES[(toast.type || '').toLowerCase()] || WARNING_STYLE;
+}
+
 /**
  * Determina si un toast representa un fallo crítico que requiere anuncio inmediato.
  * @param {ToastItem} toast
@@ -30,28 +59,25 @@ function ToastItemView({ toast, dispatch }) {
     return () => clearTimeout(timer);
   }, [toast.id, dispatch]);
 
-  const details = getEventDetails(toast.type);
+  const style = getToastStyle(toast);
+  const message = toast.data?.message || getEventDetails(toast.type).toastText(toast.data || {});
   const isCritical = isCriticalToast(toast);
   const role = isCritical ? 'alert' : 'status';
   const ariaLive = isCritical ? 'assertive' : 'polite';
 
   return html`
     <div
-      class="toast-card ${details.toastClassName || 'toast-mod'}"
+      class="toast-card toast-${style.tone}"
       role=${role}
       aria-live=${ariaLive}
       aria-atomic="true"
     >
-      <div class="toast-icon" aria-hidden="true">
-        <i class="fa-solid ${details.icon || 'fa-circle-exclamation'}"></i>
-      </div>
-      <div class="toast-content">
-        <div class="toast-title">${toast.title || details.toastTitle || 'Notificación'}</div>
-        <div class="toast-text">${toast.data?.message || details.toastText(toast.data || {})}</div>
-      </div>
+      <i class="fa-solid ${style.icon} toast-icon" aria-hidden="true"></i>
+      <p class="toast-text"><span class="sr-only">${style.label}: </span>${message}</p>
       <button
         type="button"
         class="toast-close"
+        data-tooltip="Cerrar"
         aria-label="Cerrar notificación"
         onClick=${() => dispatch({ type: 'REMOVE_TOAST', id: toast.id })}
       >
@@ -108,11 +134,12 @@ export function ToastOverlay({ toasts, dispatch, activeTab }) {
 
   if (visibleToasts.length === 0) return null;
 
+  // De a una, para no salir de la cabecera; las demás esperan y los fallos van primero
+  const current = visibleToasts.find(isCriticalToast) || visibleToasts[0];
+
   return html`
     <div class="toast-overlay" role="region" aria-label="Notificaciones del sistema">
-      ${visibleToasts.map(
-        toast => html`<${ToastItemView} key=${toast.id} toast=${toast} dispatch=${dispatch} />`
-      )}
+      <${ToastItemView} key=${current.id} toast=${current} dispatch=${dispatch} />
     </div>
   `;
 }

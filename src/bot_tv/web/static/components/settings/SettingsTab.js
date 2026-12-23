@@ -53,7 +53,7 @@ export function SettingsTab({ dispatch }) {
     if (size <= 15) return 'Normal';
     if (size <= 17) return 'Mediano';
     if (size <= 19) return 'Grande';
-    return 'Muy Grande';
+    return 'Muy grande';
   };
 
   return html`
@@ -61,7 +61,7 @@ export function SettingsTab({ dispatch }) {
       <!-- Sección Agente -->
       <div class="settings-section">
         <h3 class="settings-section-title">
-          <i class="fa-solid fa-robot"></i> Configuración del Agente de IA
+          <i class="fa-solid fa-robot"></i> Configuración del agente de IA
         </h3>
 
         <!-- Selección de Modelo -->
@@ -73,18 +73,18 @@ export function SettingsTab({ dispatch }) {
       <!-- Sección Chat -->
       <div class="settings-section">
         <h3 class="settings-section-title">
-          <i class="fa-solid fa-comments"></i> Personalización de Chat
+          <i class="fa-solid fa-comments"></i> Personalización del chat
         </h3>
 
         <div class="settings-control-group">
-          <span class="settings-label">Tamaño de la Fuente del Chat</span>
+          <span class="settings-label">Tamaño de la fuente del chat</span>
 
           <div class="font-size-controls">
             <button
               class="font-btn"
               onClick=${handleDecrease}
               disabled=${fontSize <= MIN_FONT}
-              title="Disminuir tamaño"
+              data-tooltip="Disminuir tamaño"
               aria-label="Disminuir tamaño de letra"
             >
               <i class="fa-solid fa-minus"></i>
@@ -96,7 +96,7 @@ export function SettingsTab({ dispatch }) {
               class="font-btn"
               onClick=${handleIncrease}
               disabled=${fontSize >= MAX_FONT}
-              title="Aumentar tamaño"
+              data-tooltip="Aumentar tamaño"
               aria-label="Aumentar tamaño de letra"
             >
               <i class="fa-solid fa-plus"></i>
@@ -124,7 +124,7 @@ export function SettingsTab({ dispatch }) {
           </div>
 
           <div class="font-preview-box">
-            <span class="font-preview-label">Previsualización del Chat</span>
+            <span class="font-preview-label">Previsualización del chat</span>
 
             <div
               class="chat-feed"
@@ -133,7 +133,7 @@ export function SettingsTab({ dispatch }) {
               <div class="chat-msg-group">
                 <div
                   class="user-avatar user-avatar--md"
-                  style="background: rgba(130, 87, 229, 0.2); color: var(--accent-text);"
+                  style="background: color-mix(in srgb, var(--c-violet-578) 20%, transparent); color: var(--accent-text);"
                 >
                   S
                 </div>
@@ -142,7 +142,6 @@ export function SettingsTab({ dispatch }) {
                     <span class="chat-author" style="color: var(--accent-text)">
                       <span class="chat-nickname">Streamer</span>
                     </span>
-                    <span class="chat-role">(Broadcaster)</span>
                     <span class="chat-time">18:48</span>
                   </div>
                   <div class="chat-msg-body">
@@ -154,7 +153,7 @@ export function SettingsTab({ dispatch }) {
               <div class="chat-msg-group is-bot">
                 <div
                   class="user-avatar user-avatar--md"
-                  style="background: rgba(245, 158, 11, 0.2); color: var(--warning);"
+                  style="background: color-mix(in srgb, var(--c-amber-769) 20%, transparent); color: var(--warning);"
                 >
                   A
                 </div>
@@ -163,7 +162,6 @@ export function SettingsTab({ dispatch }) {
                     <span class="chat-author" style="color: var(--warning)">
                       <span class="chat-nickname">Agente</span>
                     </span>
-                    <span class="chat-role">(Bot)</span>
                     <span class="chat-time">18:48</span>
                   </div>
                   <div class="chat-msg-body">

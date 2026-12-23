@@ -355,6 +355,7 @@ export function AnalyticsTab() {
     if (!currentSession || !currentSession.is_live) return;
 
     const timer = setInterval(() => {
+      if (document.hidden) return;
       fetchAnalyticsData(selectedSessionId, chatInterval, true);
     }, 30000);
 

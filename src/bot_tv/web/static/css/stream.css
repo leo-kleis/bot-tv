@@ -10,14 +10,13 @@
   background: var(--bg-1, var(--c-gray-163));
   padding: 24px;
   box-sizing: border-box;
+  container-type: size;
 }
 
 .stream-player-wrapper {
-  flex: 1;
-  min-height: 0;
-  width: auto;
-  max-width: 1000px;
-  max-height: 100%;
+  flex: none;
+  /* El lado que falte manda: así el video conserva 16:9 sin franjas negras */
+  width: min(100cqw, 1000px, 100cqh * 16 / 9);
   aspect-ratio: 16 / 9;
   background: var(--c-black);
   border-radius: 16px;
@@ -73,12 +72,5 @@
 @media (min-width: 601px) and (min-height: 481px) {
   .stream-tab {
     padding: clamp(16px, 3vw, 24px);
-  }
-
-  .stream-player-wrapper {
-    max-width: 1000px;
-    max-height: 100%;
-    width: 100%;
-    aspect-ratio: 16 / 9;
   }
 }

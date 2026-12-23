@@ -16,7 +16,7 @@ Aplicación Web interactiva (PWA) y Bot de Twitch con integración de Inteligenc
 
 ---
 
-## Características (`v1.0.0-beta.1`)
+## Características (`v1.0.0-beta.2`)
 
 - **Dashboard Web & PWA Unificado**: Panel de administración visual en tiempo real adaptable a escritorio, tablet y móvil con soporte PWA. Incluye vistas de Chat, Stream, Comunidad, Analíticas enfocadas por sesión y Agente conversacional, con compositor de entrada unificado y control de salida en la cabecera.
 - **Frontend Optimizado con Vite**: Bundling moderno con división de código (framework, aplicación y módulo de analíticas bajo demanda), alias de módulos y soporte HMR en desarrollo (`pnpm dev`).
@@ -178,8 +178,8 @@ bot-tv/
 │       └── setup.py         # Entrypoint setup OAuth DCF (bot-setup)
 ├── Dockerfile               # Configuración de contenedor para despliegue
 ├── .env.example             # Plantilla de variables de entorno
-├── package.json             # Manifiesto y scripts Node.js (v1.0.0-beta.1)
-├── pyproject.toml           # Configuración del proyecto Python (v1.0.0b1)
+├── package.json             # Manifiesto y scripts Node.js (v1.0.0-beta.2)
+├── pyproject.toml           # Configuración del proyecto Python (v1.0.0-beta.2)
 └── vite.config.js           # Configuración de compilación y bundling Vite
 ```
 

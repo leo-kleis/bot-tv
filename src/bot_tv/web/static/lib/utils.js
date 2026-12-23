@@ -1,3 +1,6 @@
+/** Configuración regional de números y fechas de la interfaz. */
+export const APP_LOCALE = 'es-CL';
+
 /** @type {Map<string, string>} */
 const RGB_CACHE = new Map();
 const MAX_RGB_CACHE = 2000;

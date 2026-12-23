@@ -1,5 +1,13 @@
 import { h, render, createPortal } from 'preact';
-import { useState, useEffect, useReducer, useRef, useCallback, useMemo } from 'preact/hooks';
+import {
+  useState,
+  useEffect,
+  useLayoutEffect,
+  useReducer,
+  useRef,
+  useCallback,
+  useMemo,
+} from 'preact/hooks';
 import { memo } from 'preact/compat';
 import htm from 'htm';
 
@@ -13,6 +21,7 @@ export {
   memo,
   useState,
   useEffect,
+  useLayoutEffect,
   useReducer,
   useRef,
   useCallback,
