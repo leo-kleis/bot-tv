@@ -115,14 +115,14 @@ _LOCAL_DOMAIN_SUFFIXES = (".local", ".lan", ".home", ".internal", ".ts.net")
 
 CSP_HEADER = (
     "default-src 'self'; "
-    "script-src 'self' https://embed.twitch.tv https://player.twitch.tv; "
+    "script-src 'self'; "
     "style-src 'self' 'unsafe-inline'; "
     "img-src 'self' data: blob: https://static-cdn.jtvnw.net https://*.jtvnw.net "
     "https://cdn.frankerfacez.com https://cdn.betterttv.net; "
     "connect-src 'self' ws: wss: https://api.frankerfacez.com "
     "https://api.betterttv.net; "
     "font-src 'self' data:; "
-    "frame-src 'self' https://player.twitch.tv https://embed.twitch.tv; "
+    "frame-src https://player.twitch.tv; "
     "frame-ancestors 'self'; "
     "object-src 'none'; "
     "base-uri 'self';"

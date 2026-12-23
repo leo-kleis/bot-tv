@@ -1,4 +1,5 @@
 import type * as React from 'react';
+import { useReturnFocus } from '@/hooks/use-return-focus';
 import { cn, MOTION_DURATION_MS, MOTION_EASE } from '@/lib/utils';
 import { Dialog as SheetPrimitive } from '@animate-ui/react/primitives/radix-ui';
 
@@ -64,10 +65,13 @@ function SheetContent({
   size = 'default',
   transition = SHEET_CONTENT_TRANSITION,
   exitTransition = SHEET_CONTENT_EXIT_TRANSITION,
+  onOpenAutoFocus,
+  onCloseAutoFocus,
   ...props
 }: React.ComponentProps<typeof SheetPrimitive.Content> & {
   size?: 'default' | 'narrow';
 }) {
+  const focus = useReturnFocus(onOpenAutoFocus, onCloseAutoFocus);
   return (
     <SheetPortal>
       <SheetOverlay />
@@ -76,12 +80,14 @@ function SheetContent({
         transition={transition}
         exitTransition={exitTransition}
         className={cn(
-          'fixed inset-y-0 right-0 z-50 flex h-full flex-col border-l bg-popover bg-clip-padding text-body text-popover-foreground shadow-lg filter-none!',
+          'fixed inset-y-0 right-0 z-50 flex h-full flex-col border-l bg-popover bg-clip-padding text-body text-popover-foreground shadow-lg filter-none! outline-none',
           size === 'narrow'
-            ? 'w-67.5 rounded-l-xl'
+            ? // Bajo la cabecera, donde se muestran los avisos.
+              'top-(--header-height) h-auto w-67.5 rounded-tl-xl border-t tablet:top-[calc(var(--header-height)+var(--tabs-height))]'
             : 'w-full tablet:w-[min(65%,600px)] desktop:w-[min(65%,600px)]',
           className
         )}
+        {...focus}
         {...props}
       >
         {children}

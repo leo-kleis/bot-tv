@@ -1,4 +1,5 @@
 import type * as React from 'react';
+import { useReturnFocus } from '@/hooks/use-return-focus';
 import { cn, MOTION_DURATION_MS, MOTION_EASE } from '@/lib/utils';
 import { AlertDialog as AlertDialogPrimitive } from '@animate-ui/react/primitives/radix-ui';
 
@@ -59,11 +60,14 @@ function AlertDialogContent({
   onOverlayClick,
   transition = ALERT_DIALOG_CONTENT_TRANSITION,
   exitTransition = ALERT_DIALOG_CONTENT_EXIT_TRANSITION,
+  onOpenAutoFocus,
+  onCloseAutoFocus,
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Content> & {
   /** Tocar fuera equivale a cancelar: la opción que no cambia nada. */
   onOverlayClick?: () => void;
 }) {
+  const focus = useReturnFocus(onOpenAutoFocus, onCloseAutoFocus);
   return (
     <AlertDialogPortal>
       <AlertDialogOverlay onClick={onOverlayClick} />
@@ -75,6 +79,7 @@ function AlertDialogContent({
           'fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-100 -translate-x-1/2 -translate-y-1/2 flex-col items-center overflow-y-auto rounded-xl border bg-popover px-7 py-8 text-center text-popover-foreground shadow-lg filter-none! outline-none short:max-h-[calc(100dvh-1rem)] short:px-4.5 short:py-3.5',
           className
         )}
+        {...focus}
         {...props}
       />
     </AlertDialogPortal>

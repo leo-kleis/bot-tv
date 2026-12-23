@@ -158,8 +158,12 @@ function PopoverContent({
   onCloseAutoFocus,
   transition = POPOVER_TRANSITION,
   exitTransition = POPOVER_EXIT_TRANSITION,
+  container,
   ...props
-}: React.ComponentProps<typeof PopoverPrimitive.Content>) {
+}: React.ComponentProps<typeof PopoverPrimitive.Content> & {
+  /** Dónde se dibuja. Dentro de una ventana, un elemento suyo: fuera de ella no se podría desplazar. */
+  container?: HTMLElement | null;
+}) {
   const focus = React.useContext(PopoverFocusContext);
   const setPanel = focus?.setPanel;
   const panelRef = React.useCallback(
@@ -213,7 +217,7 @@ function PopoverContent({
     if (popoverFocusLost(focus)) popoverReturnTarget(focus)?.focus({ preventScroll: true });
   }
   return (
-    <PopoverPrimitive.Portal>
+    <PopoverPrimitive.Portal container={container}>
       <PopoverPrimitive.Content
         data-slot="popover-content"
         ref={panelRef}

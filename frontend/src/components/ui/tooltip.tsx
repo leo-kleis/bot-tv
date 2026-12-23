@@ -19,8 +19,21 @@ function Tooltip({ ...props }: React.ComponentProps<typeof TooltipPrimitive.Root
   return <TooltipPrimitive.Root data-slot="tooltip" {...props} />;
 }
 
-function TooltipTrigger({ ...props }: React.ComponentProps<typeof TooltipPrimitive.Trigger>) {
-  return <TooltipPrimitive.Trigger data-slot="tooltip-trigger" {...props} />;
+function TooltipTrigger({
+  onFocus,
+  ...props
+}: React.ComponentProps<typeof TooltipPrimitive.Trigger>) {
+  return (
+    <TooltipPrimitive.Trigger
+      data-slot="tooltip-trigger"
+      onFocus={event => {
+        onFocus?.(event);
+        // Al abrir un panel con el mouse, el foco va a su botón de cerrar: ahí no debe aparecer.
+        if (!event.currentTarget.matches(':focus-visible')) event.preventDefault();
+      }}
+      {...props}
+    />
+  );
 }
 
 // Tooltips show often: in over --duration-quick, out over --duration-fast (MOT-020, MOT-005,

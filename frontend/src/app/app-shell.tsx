@@ -1,9 +1,10 @@
-import { Suspense, useEffect } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { Outlet, useLocation, useMatches, useNavigate } from 'react-router';
 
 import { LoadingState } from '@/components/view-states';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import { ExitGuard, Header, MainTabs, Toaster } from '@/features/shell';
+import { ExitGuard, Header, MainTabs, Toaster, useClipShortcut } from '@/features/shell';
+import { StreamEditor } from '@/features/stream';
 import { useScreen } from '@/hooks/use-screen';
 import { PATHS } from '@/lib/paths';
 import { dispatch, useLive } from '@/live';
@@ -42,8 +43,10 @@ export function AppShell() {
   const { pathname } = useLocation();
   const title = useViewTitle();
   const isCommunity = pathname === PATHS.community;
+  const [isEditingStream, setIsEditingStream] = useState(false);
   useLeaveStream(pathname);
   useSeeFollowers(isCommunity);
+  useClipShortcut();
 
   useEffect(() => {
     document.title = title ? `${title} – bot-tv` : 'bot-tv';
@@ -51,8 +54,10 @@ export function AppShell() {
 
   return (
     <TooltipProvider delayDuration={TOOLTIP_DELAY_MS}>
-      <div className="grid h-dvh grid-cols-[minmax(0,1fr)] grid-rows-[var(--header-height)_var(--tabs-height)_minmax(0,1fr)] [grid-template-areas:'header''tabs''view'] phone:grid-rows-[var(--header-height)_minmax(0,1fr)_auto] phone:[grid-template-areas:'header''view''tabs'] short:grid-cols-[76px_minmax(0,1fr)] short:grid-rows-[var(--header-height)_minmax(0,1fr)] short:[grid-template-areas:'header_header''tabs_view']">
-        <Header onEditStream={() => undefined} />
+      {/* `relative overflow-clip`: un texto solo para lectores de pantalla, al fondo de una vista, haría
+          desplazarse la página entera. */}
+      <div className="relative grid h-dvh grid-cols-[minmax(0,1fr)] grid-rows-[var(--header-height)_var(--tabs-height)_minmax(0,1fr)] overflow-clip [grid-template-areas:'header''tabs''view'] phone:grid-rows-[var(--header-height)_minmax(0,1fr)_auto] phone:[grid-template-areas:'header''view''tabs'] short:grid-cols-[76px_minmax(0,1fr)] short:grid-rows-[var(--header-height)_minmax(0,1fr)] short:[grid-template-areas:'header_header''tabs_view']">
+        <Header onEditStream={() => setIsEditingStream(true)} />
         <MainTabs />
         <main className="min-h-0 [grid-area:view]">
           <h1 className="sr-only">{title}</h1>
@@ -63,6 +68,7 @@ export function AppShell() {
           </div>
         </main>
       </div>
+      <StreamEditor open={isEditingStream} onClose={() => setIsEditingStream(false)} />
       <Toaster hideFollowerNews={isCommunity} />
       <ExitGuard />
     </TooltipProvider>

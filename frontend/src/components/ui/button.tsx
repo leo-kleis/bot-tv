@@ -44,6 +44,8 @@ function Button({
   size = 'default',
   asChild = false,
   blocked = false,
+  // Sin esto, un botón dentro de un formulario lo enviaría.
+  type = 'button',
   onClick,
   ...props
 }: React.ComponentProps<'button'> &
@@ -56,6 +58,7 @@ function Button({
 
   return (
     <Comp
+      {...(!asChild && { type })}
       data-slot="button"
       data-variant={variant}
       data-size={size}

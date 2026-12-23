@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/outfit';
+@import './states.css';
 @import './base.css';
 
 /* Identidad de bot-tv sobre las variables de Base. Hay un solo modo, el oscuro: :root y .dark

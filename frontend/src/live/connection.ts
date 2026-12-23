@@ -65,6 +65,16 @@ export function openLiveConnection(): () => void {
     };
   }
 
+  function disconnect(): void {
+    window.clearTimeout(retryTimer);
+    if (!socket) return;
+    socket.onopen = null;
+    socket.onmessage = null;
+    socket.onclose = null;
+    socket.close();
+    socket = null;
+  }
+
   function retryNow(): void {
     if (socket) return;
     retryDelay = FIRST_RETRY_MS;
@@ -80,6 +90,9 @@ export function openLiveConnection(): () => void {
   }, FIRST_CONNECTION_TIMEOUT_MS);
 
   window.addEventListener('online', retryNow);
+  // El navegador guarda en memoria la página que se deja, con su conexión abierta: cada recarga
+  // ocuparía otro de los pocos lugares que el servidor permite.
+  window.addEventListener('pagehide', disconnect);
   window.addEventListener('pageshow', retryNow);
   window.addEventListener('focus', retryNow);
   document.addEventListener('visibilitychange', retryWhenVisible);
@@ -87,17 +100,12 @@ export function openLiveConnection(): () => void {
 
   return () => {
     window.clearTimeout(firstTimeout);
-    window.clearTimeout(retryTimer);
     if (frame !== undefined) cancelAnimationFrame(frame);
     window.removeEventListener('online', retryNow);
+    window.removeEventListener('pagehide', disconnect);
     window.removeEventListener('pageshow', retryNow);
     window.removeEventListener('focus', retryNow);
     document.removeEventListener('visibilitychange', retryWhenVisible);
-    if (socket) {
-      socket.onopen = null;
-      socket.onmessage = null;
-      socket.onclose = null;
-      socket.close();
-    }
+    disconnect();
   };
 }

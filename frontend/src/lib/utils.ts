@@ -20,8 +20,13 @@ export const TYPE_SCALE = [
   'reading',
 ] as const;
 
+// Sombras de styles/index.css: sin esta lista, `shadow-none` no quitaría una de ellas.
+const SHADOWS = ['well', 'raised', 'raised-hover', 'primary', 'primary-hover', 'focus'] as const;
+
 export const cn = createCn({
-  extend: { classGroups: { 'font-size': [{ text: [...TYPE_SCALE] }] } },
+  extend: {
+    classGroups: { 'font-size': [{ text: [...TYPE_SCALE] }], shadow: [{ shadow: [...SHADOWS] }] },
+  },
 });
 
 // The motion tokens for code that cannot read a CSS variable (motion, dnd-kit, the Web Animations

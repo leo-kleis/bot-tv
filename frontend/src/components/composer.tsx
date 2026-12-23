@@ -85,10 +85,11 @@ export function Composer({
             maxLength={maxLength}
             placeholder={placeholder}
             aria-label={label}
-            disabled={busy}
+            // No `disabled`: perdería el foco con cada envío y cerraría el teclado del teléfono.
+            readOnly={busy}
             // La caja completa dibuja el foco: un segundo borde dentro se vería doble.
             className={cn(
-              'min-h-9 min-w-0 flex-1 resize-none self-center rounded-sm border-0 bg-transparent px-1 py-1.5 text-[14.5px] leading-[1.45] shadow-none placeholder:truncate focus:bg-transparent focus-visible:outline-none disabled:bg-transparent disabled:opacity-100',
+              'min-h-9 min-w-0 flex-1 resize-none self-center rounded-sm border-0 bg-transparent px-1 py-1.5 text-[14.5px] leading-[1.45] shadow-none placeholder:truncate focus:bg-transparent focus-visible:outline-none',
               isRow ? 'max-h-[calc(3*1.45em+12px)] overflow-x-hidden' : 'max-h-35 short:max-h-21'
             )}
             onChange={event => {
@@ -111,6 +112,8 @@ export function Composer({
                 size="icon"
                 aria-label={sendLabel}
                 blocked={!canSend || busy}
+                // Tocar el botón no le quita el foco al texto.
+                onMouseDown={event => event.preventDefault()}
                 className="rounded-full aria-disabled:border-border aria-disabled:bg-accent aria-disabled:bg-none aria-disabled:text-muted-foreground phone:size-11"
               >
                 {busy ? <Spinner aria-hidden="true" /> : <ArrowUp aria-hidden="true" />}

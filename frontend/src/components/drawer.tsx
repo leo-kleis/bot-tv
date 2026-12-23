@@ -52,6 +52,14 @@ export function Drawer({
       <SheetContent
         size={size}
         onInteractOutside={keepOpenOnToast}
+        onOpenAutoFocus={event => {
+          // El foco va al panel, que se anuncia con su título. En el botón de cerrar abriría su
+          // tooltip, y el primer Escape cerraría solo eso.
+          event.preventDefault();
+          if (event.currentTarget instanceof HTMLElement) {
+            event.currentTarget.focus({ preventScroll: true });
+          }
+        }}
         {...(!description && { 'aria-describedby': undefined })}
       >
         <SheetHeader

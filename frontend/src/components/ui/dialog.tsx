@@ -1,4 +1,5 @@
 import type * as React from 'react';
+import { useReturnFocus } from '@/hooks/use-return-focus';
 import { cn, MOTION_DURATION_MS, MOTION_EASE } from '@/lib/utils';
 import { Dialog as DialogPrimitive } from '@animate-ui/react/primitives/radix-ui';
 
@@ -69,10 +70,13 @@ function DialogContent({
   showCloseButton = true,
   transition = DIALOG_CONTENT_TRANSITION,
   exitTransition = DIALOG_CONTENT_EXIT_TRANSITION,
+  onOpenAutoFocus,
+  onCloseAutoFocus,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean;
 }) {
+  const focus = useReturnFocus(onOpenAutoFocus, onCloseAutoFocus);
   return (
     <DialogPortal>
       <DialogOverlay />
@@ -84,6 +88,7 @@ function DialogContent({
           'fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-125 -translate-x-1/2 -translate-y-1/2 flex-col rounded-xl border border-ring/25 bg-popover text-body text-popover-foreground shadow-lg filter-none! outline-none phone:w-[calc(100%-1.25rem)] short:max-h-[calc(100dvh-0.75rem)]',
           className
         )}
+        {...focus}
         {...props}
       >
         {showCloseButton && (

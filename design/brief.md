@@ -102,6 +102,12 @@ Pedido por: leo-kleis. El aspecto se mantiene; estos son los cambios que se nota
 | Al reconectar no se repiten los avisos de seguidores ya vistos | — | El servidor vuelve a enviar el historial |
 | Los botones que no se pueden usar por un motivo (Clip sin directo) reciben el foco y lo explican | `A11Y-019` | Con teclado no se podía saber por qué |
 | Enter en una confirmación con texto confirma | — | Había que ir hasta el botón |
+| En el chat, los mensajes son una sola parada de Tab: las flechas los recorren y Enter abre su menú | — | Había dos paradas por mensaje, y borrar uno solo se podía con el mouse |
+| F6 crea un clip desde cualquier vista | — | Solo funcionaba con el chat abierto |
+| Las barras de Analíticas se recorren y abren con el teclado | `A11Y-002` | Solo respondían al mouse |
+| Un fallo al borrar un mensaje o limpiar la conversación del agente ahora avisa | — | Antes no pasaba nada |
+| En Comunidad, los filtros usan una sola fila desde 1600 px | — | A 1440 px las fechas no cabían |
+| Los canjes de puntos de Analíticas usan cinco colores del tema en vez de ocho propios | `FND-001` | Los demás repetían el color de otro evento |
 
 ### 2026-12-23 · Adaptación al plugin 0.26
 
