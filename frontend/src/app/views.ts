@@ -12,6 +12,7 @@ const agent = () => import('@/features/agent');
 const admin = () => import('@/features/admin');
 
 export const Chat = lazy(async () => ({ default: (await chat()).View }));
+export const OtherChat = lazy(async () => ({ default: (await chat()).OtherView }));
 export const Analytics = lazy(async () => ({ default: (await analytics()).View }));
 export const Community = lazy(async () => ({ default: (await community()).View }));
 export const Settings = lazy(async () => ({ default: (await settings()).View }));

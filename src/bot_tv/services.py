@@ -39,9 +39,11 @@ from bot_tv.database.repositories import (
     TokenRepository,
 )
 from bot_tv.database.repositories.audit_repo import AuditRepository
+from bot_tv.database.repositories.visited_repo import VisitedRepository
 from bot_tv.database.usage import USAGE
 from bot_tv.logs import LogStore
 from bot_tv.mail import MailChange, Mailer
+from bot_tv.visited import VisitedCleanup
 
 
 @dataclass(frozen=True, slots=True)
@@ -71,6 +73,7 @@ class Services:
     alerts: Alerts
     alert_repo: AlertRepository
     logs: LogStore
+    visited_cleanup: VisitedCleanup
     # Tiene un máximo de operaciones al mes, que Administración muestra.
     is_prisma: bool
 
@@ -83,10 +86,12 @@ class Services:
         self.sessions.start()
         self.rescue.start()
         self.alerts.start()
+        self.visited_cleanup.start()
 
     async def close(self) -> None:
         """Termina los correos y la auditoría que estaban pendientes."""
         await self.rescue.stop()
+        await self.visited_cleanup.stop()
         await self.sessions.stop()
         await self.audit.close()
         await self.alerts.stop()
@@ -167,6 +172,7 @@ async def create_services(
         alert_repo=alert_repo,
         # Junto a la copia de la auditoría: cada base tiene los suyos.
         logs=LogStore(audit_folder / "logs", lambda: settings.log_retention),
+        visited_cleanup=VisitedCleanup(VisitedRepository(pool)),
         is_prisma=is_prisma,
     )
 

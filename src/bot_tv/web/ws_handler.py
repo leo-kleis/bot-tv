@@ -46,6 +46,10 @@ from bot_tv.events import (
     UserPartEvent,
     UserRoleUpdatedEvent,
     ViewerUpdateEvent,
+    VisitedClearEvent,
+    VisitedDeleteEvent,
+    VisitedMessageEvent,
+    VisitStatusEvent,
 )
 from bot_tv.utils.env import IDLE_SHUTDOWN_SECONDS, MAX_WS_CLIENTS
 from bot_tv.web.files import read_build
@@ -102,6 +106,10 @@ EVENT_TYPE_MAP: dict[type, str] = {
     TwitchChatClearUserEvent: "twitch_chat_clear_user",
     TwitchMessageDeleteEvent: "twitch_message_delete",
     TwitchIRCStatusEvent: "irc_status",
+    VisitStatusEvent: "visit_status",
+    VisitedMessageEvent: "visited_message",
+    VisitedDeleteEvent: "visited_delete",
+    VisitedClearEvent: "visited_clear",
 }
 
 # Tipos de eventos que se incluyen en el historial inicial al conectar
@@ -248,6 +256,7 @@ class _AccountScreens:
             all_events.extend(list(bot.irc.connected_users.values()))
             all_events.extend(list(bot.irc.parted_users.values()))
         all_events.append(runtime.status)
+        all_events.append(runtime.visited.describe())
 
         items = [
             text

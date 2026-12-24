@@ -51,6 +51,8 @@ class Action(StrEnum):
     CHANGE_SERVICE_KEY = "account.change_service_key"
     EXPORT_DATA = "account.export_data"
     DELETE_ACCOUNT = "account.delete"
+    FORGET_PERSON = "account.forget_person"
+    REMEMBER_PERSON = "account.remember_person"
 
     LINK_TWITCH = "twitch.link"
     UNLINK_TWITCH = "twitch.unlink"

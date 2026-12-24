@@ -5,6 +5,8 @@ import { cn } from '@/lib/utils';
 
 interface UserAvatarProps {
   userId: string | null | undefined;
+  /** Dirección de la foto, para quien la app no conoce. */
+  picture?: string | null;
   name: string;
   /** Fondo de la inicial; `readableColor` da uno donde el texto oscuro siempre se lee. */
   color: string;
@@ -12,8 +14,9 @@ interface UserAvatarProps {
 }
 
 /** Foto de Twitch sobre la inicial del nombre, que queda a la vista si no hay foto. */
-export function UserAvatar({ userId, name, color, className }: UserAvatarProps) {
-  const [failedId, setFailedId] = useState<string | null>(null);
+export function UserAvatar({ userId, picture, name, color, className }: UserAvatarProps) {
+  const [failed, setFailed] = useState<string | null>(null);
+  const source = picture ?? (userId ? `/api/avatar/${encodeURIComponent(userId)}` : null);
 
   return (
     <Avatar
@@ -29,14 +32,14 @@ export function UserAvatar({ userId, name, color, className }: UserAvatarProps) 
       >
         {name.charAt(0).toUpperCase() || '?'}
       </AvatarFallback>
-      {userId && userId !== failedId && (
+      {source && source !== failed && (
         // `loading="lazy"`: el chat puede tener cientos y solo se piden los que se ven.
         <img
-          src={`/api/avatar/${encodeURIComponent(userId)}`}
+          src={source}
           alt=""
           loading="lazy"
           className="absolute inset-0 size-full object-cover"
-          onError={() => setFailedId(userId)}
+          onError={() => setFailed(source)}
         />
       )}
     </Avatar>

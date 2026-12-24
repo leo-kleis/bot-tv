@@ -11,6 +11,7 @@ from bot_tv.accounts import AccessProblem, SignInMethod
 from bot_tv.audit import AuditProblem
 from bot_tv.audit.events import DetailValue
 from bot_tv.audit.labels import CATEGORY_LABELS, label_action
+from bot_tv.events import VisitRole
 
 _NAMES = {
     "account": "Cuenta creada",
@@ -30,9 +31,11 @@ _NAMES = {
     "characters": "Caracteres",
     "checked": "Registros comprobados",
     "from": "Desde",
+    "days": "Días que se guarda",
     "group": "Grupo",
     "has_one": "Quedó una puesta",
     "hide_bots": "Ocultar bots",
+    "is_saving": "Se guarda",
     "kind": "Qué pidió",
     "logs_after": "Registros ahora, en días",
     "logs_before": "Registros antes, en días",
@@ -60,6 +63,7 @@ _NAMES = {
     "user_id": "Número en Twitch",
     "vip": "VIP",
     "vip_before": "VIP antes",
+    "visit_role": "Rol en ese canal",
     "which": "Cuáles",
 }
 
@@ -94,6 +98,12 @@ _VALUES: Mapping[str, Mapping[str, str]] = {
         "changed": "Cambiado",
         "server_file": "Con el archivo del servidor",
     },
+    "visit_role": {
+        VisitRole.MODERATOR: "Moderador",
+        VisitRole.VIP: "VIP",
+        VisitRole.SUBSCRIBER: "Suscriptor",
+        VisitRole.NONE: "Sin rol",
+    },
     "which": {"one": "Uno", "others": "Todos los demás"},
 }
 
@@ -107,6 +117,7 @@ _TARGETS = {
     "public_url": "Dirección pública",
     "retention": "Cuánto se guarda",
     "twitch_app": "Aplicación de Twitch",
+    "visited_chats": "Guardar el chat de otros canales",
 }
 
 _REASONS: Mapping[str, str] = {

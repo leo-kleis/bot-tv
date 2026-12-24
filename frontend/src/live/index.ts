@@ -1,5 +1,5 @@
 export { openLiveConnection } from './connection';
-export { botStateSchema, type LiveEventData } from './events';
+export { botStateSchema, type LiveEventData, type VisitRole } from './events';
 export {
   type AgentConversation,
   type BotStatus,
@@ -11,5 +11,6 @@ export {
   type StreamState,
   type Toast,
   type ToastKind,
+  type VisitState,
 } from './state';
 export { dispatch, notify, useLive } from './store';

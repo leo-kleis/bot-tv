@@ -32,6 +32,7 @@ from bot_tv.utils.env import (
     WEB_HOST,
     WEB_PORT,
 )
+from bot_tv.visited import VisitError
 from bot_tv.web.api import (
     endpoint_analytics_chat_activity,
     endpoint_analytics_followers_events,
@@ -77,6 +78,7 @@ from bot_tv.web.api import (
     me,
 )
 from bot_tv.web.api.admin import admin_routes
+from bot_tv.web.api.channels import channel_routes, handle_visit_error
 from bot_tv.web.api.helpers import (
     BotUnavailableError,
     NotFoundError,
@@ -249,6 +251,7 @@ def create_app(runtimes: Runtimes, services: Services) -> Starlette:
         ),
         # Los ajustes del servidor, solo para quien lo administra
         *admin_routes(),
+        *channel_routes(),
         Route("/api/server/mail", endpoint_get_mail, methods=["GET"]),
         Route("/api/server/mail", endpoint_change_mail, methods=["POST"]),
         Route("/api/server/mail/test", endpoint_try_mail, methods=["POST"]),
@@ -387,6 +390,7 @@ def create_app(runtimes: Runtimes, services: Services) -> Starlette:
             NotFoundError: handle_not_found,
             AccessError: handle_access_error,
             AuditUnavailableError: handle_audit_unavailable,
+            VisitError: handle_visit_error,
         },
         middleware=[
             Middleware(Gate, services=services),

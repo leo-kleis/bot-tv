@@ -173,7 +173,11 @@ class AnalyticsRepository(AccountDataRepository):
             INSERT INTO stream_events (
                 channel_id, stream_id, event_type, event_data, timestamp
             )
-            VALUES ($1, $2, $3, $4::jsonb, $5)
+            SELECT $1, $2, $3, CASE WHEN EXISTS (
+                -- Pidió no quedar guardado: sin lo que escribió.
+                SELECT 1 FROM forgotten_people f JOIN users u USING (user_id)
+                WHERE f.account_id = $6 AND u.username = $4::jsonb ->> 'user_name'
+            ) THEN $4::jsonb - '{message,user_input}'::text[] ELSE $4::jsonb END, $5
             RETURNING id;
         """
         row = await self._fetchrow(
@@ -183,6 +187,7 @@ class AnalyticsRepository(AccountDataRepository):
             event_type,
             raw_json,
             dt_timestamp,
+            self._account_id,
             context_label="save_stream_event",
         )
         return int(row["id"]) if row else None

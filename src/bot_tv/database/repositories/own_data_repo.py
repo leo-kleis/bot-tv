@@ -110,7 +110,7 @@ _LISTINGS = (
     _Listing(
         "otros-canales/visitados",
         _Scope.ACCOUNT,
-        "channel_id, username, display_name, last_visited_at",
+        "channel_id, username, display_name, role, last_visited_at",
         "visited_channels WHERE account_id = $1",
         ("channel_id",),
     ),

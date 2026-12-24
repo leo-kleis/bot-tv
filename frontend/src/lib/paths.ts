@@ -10,6 +10,9 @@ export const PATHS = {
   admin: '/administracion',
 } as const;
 
+/** El chat del canal propio, y el de otro. */
+export const CHAT_PATHS = { own: PATHS.chat, other: `${PATHS.chat}/otro` } as const;
+
 /** Secciones de Configuración. La primera es la que se abre. */
 export const SETTINGS_PATHS = {
   account: PATHS.settings,

@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Outlet, useLocation, useMatches, useNavigate } from 'react-router';
 
+import { accountsQuery } from '@/api/accounts';
 import { sessionQuery } from '@/api/session';
 import { LoadingState } from '@/components/view-states';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -50,12 +51,16 @@ function useSeeFollowers(isCommunity: boolean): void {
 function useOpenSettingsFirst(pathname: string): void {
   const navigate = useNavigate();
   const botState = useLive(state => state.bot.state);
+  const isStopped = botState === 'stopped';
+  const { data } = useQuery({ ...accountsQuery(), enabled: isStopped });
   const isDecided = useRef(false);
   useEffect(() => {
-    if (isDecided.current || botState === 'unknown') return;
+    // Detenido no basta: también lo está mientras descansa.
+    if (isDecided.current || botState === 'unknown' || (isStopped && !data)) return;
     isDecided.current = true;
-    if (botState === 'stopped' && pathname === PATHS.chat) void navigate(SETTINGS_PATHS.twitch);
-  }, [botState, pathname, navigate]);
+    const hasAccount = data?.accounts.some(account => account.user_id !== null) ?? false;
+    if (isStopped && !hasAccount && pathname === PATHS.chat) void navigate(SETTINGS_PATHS.twitch);
+  }, [botState, isStopped, data, pathname, navigate]);
 }
 
 /** Falta terminar la instalación: sus pasos van antes que la app. */

@@ -3,8 +3,9 @@ import { useLocation, useNavigate } from 'react-router';
 
 import { Tip } from '@/components/tip';
 import { ViewLink } from '@/components/view-link';
+import { useOnlyBot } from '@/hooks/use-only-bot';
 import { useScreen } from '@/hooks/use-screen';
-import { PATHS } from '@/lib/paths';
+import { PATHS, viewOf } from '@/lib/paths';
 import { cn } from '@/lib/utils';
 import { changeView } from '@/lib/view-change';
 import { useLive } from '@/live';
@@ -44,10 +45,14 @@ export function MainTabs() {
   // El reproductor necesita un ancho que el teléfono no tiene.
   const hasStream = screen === 'tablet' || screen === 'desktop';
   const tabs = MAIN_TABS.filter(tab => tab.path !== PATHS.stream || hasStream);
-  const isBlocked = (tab: MainTab) => tab.path === PATHS.stream && !isOnline;
-  const enabled = tabs.filter(tab => !isBlocked(tab));
+  const isOnlyBot = useOnlyBot();
+  const blockedReason = (tab: MainTab): string | null => {
+    if (isOnlyBot && tab.path !== PATHS.chat) return 'Falta conectar tu cuenta de Streamer';
+    return tab.path === PATHS.stream && !isOnline ? 'El canal está offline' : null;
+  };
+  const enabled = tabs.filter(tab => blockedReason(tab) === null);
   // Fuera de las pestañas (Configuración), Tab entra por la primera.
-  const entryPath = enabled.find(tab => tab.path === pathname)?.path ?? enabled[0]?.path;
+  const entryPath = enabled.find(tab => tab.path === viewOf(pathname))?.path ?? enabled[0]?.path;
 
   function handleKeyDown(event: KeyboardEvent): void {
     const focused = enabled.findIndex(
@@ -73,8 +78,8 @@ export function MainTabs() {
         onKeyDown={handleKeyDown}
       >
         {tabs.map(tab => {
-          const isActive = tab.path === pathname;
-          const blocked = isBlocked(tab);
+          const isActive = tab.path === viewOf(pathname);
+          const blocked = blockedReason(tab);
           const Icon = tab.icon;
           const content = (
             <>
@@ -105,7 +110,7 @@ export function MainTabs() {
 
           if (blocked) {
             return (
-              <Tip key={tab.path} label="El canal está offline">
+              <Tip key={tab.path} label={blocked}>
                 <span
                   role="tab"
                   aria-selected="false"

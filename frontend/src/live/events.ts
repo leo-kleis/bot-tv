@@ -33,6 +33,25 @@ const streamInfoSchema = z.object({
   timestamp,
 });
 
+const visitRoleSchema = z.enum(['moderator', 'vip', 'subscriber', 'none']);
+/** El rol más alto que se tiene en un canal ajeno. */
+export type VisitRole = z.infer<typeof visitRoleSchema>;
+
+const visitedMessageSchema = z.object({
+  ...person,
+  channel_id: z.string(),
+  id: z.string(),
+  user_id: z.string(),
+  color_rgb: color,
+  text: z.string(),
+  is_broadcaster: flag,
+  is_moderator: flag,
+  is_vip: flag,
+  is_subscriber: flag,
+  emotes: z.array(z.object({ id: z.string(), text: z.string() })).default([]),
+  timestamp,
+});
+
 export const botStateSchema = z.enum(['stopped', 'starting', 'running', 'failed']);
 
 /** Un esquema por evento del servidor: los mismos nombres de EVENT_TYPE_MAP en ws_handler.py. */
@@ -147,6 +166,29 @@ const eventSchemas = {
     message: z.string().nullable(),
     timestamp,
   }),
+  visit_status: z.object({
+    state: z.enum(['open', 'reconnecting', 'closed']),
+    /** El canal ajeno abierto. */
+    visit: z
+      .object({
+        channel_id: z.string(),
+        login: z.string(),
+        display_name: z.string(),
+        picture: z.string().nullable(),
+        role: visitRoleSchema,
+        /** Con qué cuenta de Twitch se lee y se escribe. */
+        as_login: z.string(),
+        opened_at: z.string(),
+      })
+      .nullable(),
+    /** Todo lo escrito desde que se abrió; null si solo cambió el estado o el rol. */
+    messages: z.array(visitedMessageSchema).nullable(),
+    timestamp,
+  }),
+  visited_message: visitedMessageSchema,
+  visited_delete: z.object({ channel_id: z.string(), message_id: z.string(), timestamp }),
+  /** Sin persona, se limpió el chat completo. */
+  visited_clear: z.object({ channel_id: z.string(), user_id: z.string().nullable(), timestamp }),
 } satisfies Record<string, z.ZodType>;
 
 type EventSchemas = typeof eventSchemas;

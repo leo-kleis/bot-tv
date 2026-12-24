@@ -75,6 +75,10 @@ export function PrivacyPage() {
             Solo tú los ves en la app. Quien administra el servidor tiene acceso a la base donde
             están.
           </li>
+          <li>
+            <strong>Otros canales:</strong> lo que se escribe en su chat mientras lo tienes abierto.
+            Si se borra en Twitch, se borra aquí. Puedes apagarlo en Preferencias.
+          </li>
         </List>
         <p>Nunca se registran contraseñas, códigos ni claves.</p>
       </Topic>
@@ -127,6 +131,7 @@ export function PrivacyPage() {
       <Topic title="Por cuánto tiempo">
         <List>
           <li>Tu cuenta y tu canal: hasta que borres la cuenta.</li>
+          <li>El chat de otros canales: 30 días, o los que elijas entre 7 y 90.</li>
           <li>Lo que haces en la app: {auditTime}.</li>
           <li>
             Los registros técnicos del servidor, que pueden nombrar cuentas de Twitch: {logTime}.
@@ -147,6 +152,10 @@ export function PrivacyPage() {
         <p>
           Ver, corregir, llevarte, bloquear o borrar tus datos, y oponerte a que se usen. Es gratis.
           Con una cuenta lo haces en Configuración, Tus datos: borrarla quita también tu canal.
+        </p>
+        <p>
+          Si solo escribes en un canal, pídeselo a quien lo lleva: puede borrar tus mensajes y tu
+          apodo, y dejar de guardar lo que escribas.
         </p>
         <p>
           Al borrar la cuenta, en el registro de seguridad queda lo que hiciste, con un número en

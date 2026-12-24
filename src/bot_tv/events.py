@@ -402,3 +402,84 @@ class BotStatusEvent:
     state: BotState
     message: str | None = None
     timestamp: str = field(default_factory=_now)
+
+
+# ── Chat de otro canal ─────────────────────────────────────────────────────
+
+
+class VisitRole(StrEnum):
+    """El rol más alto que se tiene en un canal ajeno."""
+
+    MODERATOR = "moderator"
+    VIP = "vip"
+    SUBSCRIBER = "subscriber"
+    NONE = "none"
+
+
+class VisitState(StrEnum):
+    OPEN = "open"
+    RECONNECTING = "reconnecting"
+    CLOSED = "closed"
+
+
+@dataclass(frozen=True, slots=True)
+class Visit:
+    """El canal ajeno que una cuenta tiene abierto."""
+
+    channel_id: str
+    login: str
+    display_name: str
+    picture: str | None
+    role: VisitRole
+    # Con qué cuenta de Twitch se lee y se escribe.
+    as_id: str
+    as_login: str
+    # Twitch no entrega lo que se escribió antes.
+    opened_at: str = field(default_factory=_now)
+
+
+@dataclass(frozen=True, slots=True)
+class VisitedMessageEvent:
+    """Un mensaje en el canal ajeno abierto."""
+
+    channel_id: str
+    id: str
+    user_id: str
+    username: str
+    display_name: str
+    color_rgb: tuple[int, int, int]
+    text: str
+    is_broadcaster: bool
+    is_moderator: bool
+    is_vip: bool
+    is_subscriber: bool
+    emotes: list[dict[str, str]] = field(default_factory=list)
+    timestamp: str = field(default_factory=_now)
+
+
+@dataclass(frozen=True, slots=True)
+class VisitedDeleteEvent:
+    """Se borró un mensaje del canal ajeno abierto."""
+
+    channel_id: str
+    message_id: str
+    timestamp: str = field(default_factory=_now)
+
+
+@dataclass(frozen=True, slots=True)
+class VisitedClearEvent:
+    """Se borraron los mensajes de una persona, o todos si no dice de quién."""
+
+    channel_id: str
+    user_id: str | None
+    timestamp: str = field(default_factory=_now)
+
+
+@dataclass(frozen=True, slots=True)
+class VisitStatusEvent:
+    """Qué canal ajeno hay abierto. Con `messages`, es todo lo escrito hasta ahora."""
+
+    state: VisitState
+    visit: Visit | None
+    messages: list[VisitedMessageEvent] | None = None
+    timestamp: str = field(default_factory=_now)

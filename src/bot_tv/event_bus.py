@@ -59,19 +59,20 @@ class EventBus:
             with contextlib.suppress(ValueError):
                 self._subscribers[event_type].remove(callback)  # type: ignore[arg-type]
 
-    async def emit(self, event: object) -> None:
+    async def emit(self, event: object, *, keep: bool = True) -> None:
         """Despacha un evento a todos los suscriptores registrados para su tipo.
 
-        Guarda el evento en el buffer histórico antes de despachar.
+        Guarda el evento en el buffer histórico antes de despachar, salvo sin `keep`.
         Los errores en suscriptores individuales se loguean pero no
         interrumpen el despacho al resto.
         """
         event_type = type(event)
 
         # Guardar en historial
-        if event_type not in self._history:
-            self._history[event_type] = deque(maxlen=self._buffer_size)
-        self._history[event_type].append(event)
+        if keep:
+            if event_type not in self._history:
+                self._history[event_type] = deque(maxlen=self._buffer_size)
+            self._history[event_type].append(event)
 
         # Despachar a suscriptores (copia para permitir unsubscribe durante emit)
         subscribers = list(self._subscribers.get(event_type, []))
@@ -111,6 +112,12 @@ class EventBus:
             all_events.sort(key=lambda e: getattr(e, "timestamp", ""))
 
         return all_events[-limit:] if len(all_events) > limit else all_events
+
+    def forget(self, matches: Callable[[object], bool]) -> None:
+        """Saca del historial lo que ya no debe mostrarse."""
+        for event_type, events in self._history.items():
+            kept = (event for event in events if not matches(event))
+            self._history[event_type] = deque(kept, maxlen=self._buffer_size)
 
     def clear_history(self) -> None:
         """Limpia todo el historial (útil para tests o reinicio de sesión)."""

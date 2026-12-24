@@ -6,6 +6,8 @@ import { Switch } from '@/components/ui/switch';
 import { formatNumber } from '@/lib/format';
 import { clampTextSize, TEXT_SIZE, useHideBots, useTextSize } from '@/lib/storage';
 
+import { VisitedSection } from './visited-section';
+
 function TextSizeLine() {
   const [size, setSize] = useTextSize();
   const id = useId();
@@ -57,14 +59,17 @@ function HideBotsLine() {
   );
 }
 
-/** Cómo se lee la app. Sigue a la cuenta a cualquier navegador. */
+/** Cómo se lee la app y qué guarda. Sigue a la cuenta a cualquier navegador. */
 export function PreferencesSection() {
   return (
-    <Section title="Lectura">
-      <div>
-        <TextSizeLine />
-        <HideBotsLine />
-      </div>
-    </Section>
+    <>
+      <Section title="Lectura">
+        <div>
+          <TextSizeLine />
+          <HideBotsLine />
+        </div>
+      </Section>
+      <VisitedSection />
+    </>
   );
 }

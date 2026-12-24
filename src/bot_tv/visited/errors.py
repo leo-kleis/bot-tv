@@ -1,0 +1,24 @@
+"""Por qué no se pudo hacer algo en otro canal. El mensaje es para mostrar."""
+
+NO_ACCOUNT_MSG = "Conecta tu cuenta de Twitch en Configuración para abrir otro canal."
+SESSION_EXPIRED_MSG = (
+    "Twitch cerró la sesión de tu cuenta. Conéctala otra vez en Configuración."
+)
+UNKNOWN_CHANNEL_MSG = "Ese canal no existe en Twitch."
+OWN_CHANNEL_MSG = "Ese es tu canal: está en Mi canal."
+CLOSED_CHANNEL_MSG = "Twitch no te deja leer el chat de ese canal."
+NOT_OPEN_MSG = "Ese canal ya no está abierto. Ábrelo otra vez."
+NOT_MODERATOR_MSG = "En este canal no eres moderador."
+UNREACHABLE_MSG = "No se pudo hablar con Twitch. Intenta de nuevo."
+DROPPED_MSG = (
+    "Twitch no publicó el mensaje: el canal puede pedir ser seguidor o suscriptor, o "
+    "lo retuvo su filtro."
+)
+
+
+class VisitError(Exception):
+    """No se hizo. `is_refused` si fue Twitch, o la app, quien no lo permitió."""
+
+    def __init__(self, message: str, *, is_refused: bool = True) -> None:
+        super().__init__(message)
+        self.is_refused = is_refused

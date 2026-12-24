@@ -131,7 +131,7 @@ Aprobada el 2026-12-23. Construida en `frontend/src/features/admin/`. Solo la ve
 
 ### Chat de otro canal
 
-Aprobada el 2026-12-23. Todavía no está construida.
+Aprobada el 2026-12-23. Construida en `frontend/src/features/chat/` (`other-channel-view.tsx`), en `/chat/otro`.
 
 - Tarea: leer y escribir en el chat de otro canal, y moderar donde se es moderador
 - Cómo se llega: en Chat, dos opciones: **Mi canal** y **Otro canal**. Con la cuenta Bot sola, Chat abre directamente en la búsqueda y las demás vistas quedan apagadas
@@ -164,6 +164,19 @@ Aprobada el 2026-12-23. Todavía no está construida.
 ## Cambios
 
 La entrada más reciente va primero (`GOV-005`).
+
+### 2026-12-24 · Chat de otro canal
+
+Pedido por: leo-kleis.
+
+| Qué cambió | Reglas | Por qué |
+|---|---|---|
+| Se construye, con dirección propia y las mismas piezas del chat (`message-feed`, `message-row`, `menu-shell`) | `FND-025`, `PAT-029` | Maqueta aprobada |
+| La franja de arriba dice en cuál de los dos chats se está. En el teléfono, sus botones quedan en iconos | `LAY-001`, `A11Y-017` | No caben con su nombre a 360 px |
+| Purgar y banear piden confirmar, también desde el menú del mensaje | `PAT-034` | Igual que en el perfil del canal propio |
+| "Ver mensajes de..." abre lo que esa persona escribió ahí. No es un perfil: no tiene apodo ni roles | `CNT-026` | Lo de cada canal queda aparte |
+| Preferencias suma qué se guarda de otros canales, por cuánto tiempo, y las personas olvidadas | `PAT-029` | Maqueta aprobada |
+| Con la cuenta Bot sola, las demás vistas salen apagadas y dicen qué falta | `PAT-001` | Maqueta aprobada |
 
 ### 2026-12-24 · Administración
 

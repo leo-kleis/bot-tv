@@ -5,34 +5,9 @@ import { type ChatAccount, sendChatMessage } from '@/api/chat';
 import { Composer } from '@/components/composer';
 import { SelectField } from '@/components/select-field';
 import { UserAvatar } from '@/components/user-avatar';
-import { cn } from '@/lib/utils';
 import { notify } from '@/live';
 
-const MAX_LENGTH = 500;
-/** El contador solo aparece cuando el límite está cerca. */
-const COUNTER_VISIBLE_LEFT = 100;
-const COUNTER_WARNING_LEFT = 30;
-
-function LengthCounter({ length }: { length: number }) {
-  const left = MAX_LENGTH - length;
-  if (left > COUNTER_VISIBLE_LEFT) return null;
-  return (
-    <>
-      <span
-        className={cn(
-          'text-micro whitespace-nowrap text-muted-foreground tabular-nums',
-          left <= COUNTER_WARNING_LEFT && 'font-semibold text-warning',
-          left <= 0 && 'text-destructive'
-        )}
-      >
-        {length}/{MAX_LENGTH}
-      </span>
-      <span role="status" className="sr-only">
-        {left <= 0 && 'Llegaste al máximo de caracteres'}
-      </span>
-    </>
-  );
-}
+import { LengthCounter, MAX_MESSAGE_LENGTH } from './length-counter';
 
 function SenderPicker({
   accounts,
@@ -96,7 +71,7 @@ export function ChatComposer({ accounts, defaultSender }: ChatComposerProps) {
       label="Escribe un mensaje al chat"
       placeholder={sender ? `Mensaje como ${sender.username}` : 'Mensaje al chat'}
       sendLabel="Enviar mensaje"
-      maxLength={MAX_LENGTH}
+      maxLength={MAX_MESSAGE_LENGTH}
       busy={send.isPending}
       canSend={text.trim() !== '' && sender !== undefined}
       leading={<SenderPicker accounts={accounts} sender={sender} onSenderChange={setSenderId} />}

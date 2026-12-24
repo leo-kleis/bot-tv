@@ -31,6 +31,9 @@ async def action_send_message(
         await get_channel(bot).send_message(
             message=message, sender=sender_id, token_for=sender_id
         )
+    except twitchio.MessageRejectedError as e:
+        LOGGER.info("Twitch retuvo un mensaje: %s", e.code)
+        outcome, error = Outcome.REFUSED, "Twitch lo retuvo y no lo publicó."
     except twitchio.HTTPException as e:
         LOGGER.error("Fallo al enviar el mensaje de chat en Twitch: %s", e)
         outcome, error = Outcome.REFUSED, f"Error de Twitch (HTTP {e.status})."

@@ -1,25 +1,17 @@
 import { useQuery } from '@tanstack/react-query';
 import { ArrowDown, MessagesSquare } from 'lucide-react';
-import { type KeyboardEvent, lazy, Suspense, useCallback, useState } from 'react';
+import { type KeyboardEvent, type ReactNode, Suspense, useCallback, useState } from 'react';
 
 import { type EmoteMap, emotesQuery } from '@/api/emotes';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/view-states';
-import { useHideBots } from '@/lib/storage';
-import { type ChatEntry, type ChatMessage, useLive } from '@/live';
+import type { ChatEntry, ChatMessage } from '@/live';
 
 import { EventLine } from './event-line';
 import { type MenuRequest, MessageRow } from './message-row';
 import { useFollowEnd } from './use-follow-end';
 
-// Aparte: el chat se muestra sin esperar el código del menú.
-const MessageMenu = lazy(async () => ({ default: (await import('./message-menu')).MessageMenu }));
-
 const NO_EMOTES: EmoteMap = new Map();
-
-function isBotMessage(entry: ChatEntry): boolean {
-  return entry.kind === 'message' && (entry.is_bot || entry.role === 'Bot');
-}
 
 function isSameAuthor(entry: ChatMessage, previous: ChatEntry | undefined): boolean {
   return previous?.kind === 'message' && !!entry.user_id && previous.user_id === entry.user_id;
@@ -40,17 +32,33 @@ function moveBetweenMessages(event: KeyboardEvent<HTMLDivElement>): void {
   target?.focus();
 }
 
-interface MessageFeedProps {
-  /** Canal del que se cargan los emotes. */
-  channelId: string;
-  onOpenProfile: (message: ChatMessage) => void;
+export interface MenuProps {
+  request: MenuRequest;
+  open: boolean;
+  onClose: () => void;
 }
 
-/** Mensajes y eventos del canal, del más antiguo al más nuevo. */
-export function MessageFeed({ channelId, onOpenProfile }: MessageFeedProps) {
-  const allEntries = useLive(state => state.chatMessages);
-  const [hideBots] = useHideBots();
-  const entries = hideBots ? allEntries.filter(entry => !isBotMessage(entry)) : allEntries;
+interface MessageFeedProps {
+  entries: readonly ChatEntry[];
+  /** Canal del que se cargan los emotes. */
+  channelId: string;
+  hasPhotos?: boolean;
+  /** Antes del primer mensaje. */
+  intro?: ReactNode;
+  onOpenProfile: (message: ChatMessage) => void;
+  /** Lo que se puede hacer con un mensaje. */
+  renderMenu: (props: MenuProps) => ReactNode;
+}
+
+/** Mensajes y eventos de un canal, del más antiguo al más nuevo. */
+export function MessageFeed({
+  entries,
+  channelId,
+  hasPhotos = true,
+  intro,
+  onOpenProfile,
+  renderMenu,
+}: MessageFeedProps) {
   const { data: emotes = NO_EMOTES } = useQuery(emotesQuery(channelId));
   const { scrollRef, onScroll, isAtEnd, goToEnd } = useFollowEnd(entries.at(-1));
 
@@ -85,6 +93,7 @@ export function MessageFeed({ channelId, onOpenProfile }: MessageFeedProps) {
         }}
       >
         <div className="min-h-full py-3 has-[>[data-slot=empty]]:h-full short:py-1.5">
+          {intro}
           {entries.length === 0 && (
             <EmptyState icon={MessagesSquare}>Esperando mensajes...</EmptyState>
           )}
@@ -98,6 +107,7 @@ export function MessageFeed({ channelId, onOpenProfile }: MessageFeedProps) {
                 isContinuation={isSameAuthor(entry, entries[index - 1])}
                 isTabStop={entry.uid === tabStop}
                 emotes={emotes}
+                hasPhoto={hasPhotos}
                 onOpenProfile={onOpenProfile}
                 onOpenMenu={openMenu}
               />
@@ -122,12 +132,7 @@ export function MessageFeed({ channelId, onOpenProfile }: MessageFeedProps) {
       )}
       {menu && (
         <Suspense fallback={null}>
-          <MessageMenu
-            request={menu}
-            open={isMenuOpen}
-            onClose={() => setIsMenuOpen(false)}
-            onOpenProfile={onOpenProfile}
-          />
+          {renderMenu({ request: menu, open: isMenuOpen, onClose: () => setIsMenuOpen(false) })}
         </Suspense>
       )}
     </div>

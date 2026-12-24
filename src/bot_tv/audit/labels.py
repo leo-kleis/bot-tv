@@ -41,6 +41,8 @@ ACTION_LABELS: dict[Action, str] = {
     Action.CHANGE_SERVICE_KEY: "Cambiar la clave de un servicio",
     Action.EXPORT_DATA: "Exportar sus datos",
     Action.DELETE_ACCOUNT: "Borrar la cuenta",
+    Action.FORGET_PERSON: "Olvidar a una persona",
+    Action.REMEMBER_PERSON: "Volver a guardar a una persona",
     Action.LINK_TWITCH: "Vincular Twitch",
     Action.UNLINK_TWITCH: "Desvincular Twitch",
     Action.TWITCH_SESSION_ENDED: "Vencer la sesión de Twitch",

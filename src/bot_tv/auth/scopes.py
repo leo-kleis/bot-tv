@@ -12,6 +12,8 @@ _CHAT_SCOPES: frozenset[str] = frozenset(
         # Banear, desbanear y purgar
         "moderator:manage:banned_users",
         "moderator:manage:chat_messages",
+        # Lista de otros canales donde se modera
+        "user:read:moderated_channels",
     }
 )
 

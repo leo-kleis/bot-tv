@@ -95,6 +95,13 @@ export interface BotStatus {
   message: string | null;
 }
 
+export interface VisitState {
+  state: LiveEventData<'visit_status'>['state'];
+  /** El canal ajeno que la cuenta tiene abierto, en cualquiera de sus pantallas. */
+  visit: LiveEventData<'visit_status'>['visit'];
+  messages: readonly ChatMessage[];
+}
+
 export interface LiveState {
   /** WebSocket abierto con el servidor. */
   connected: boolean;
@@ -109,6 +116,7 @@ export interface LiveState {
   bot: BotStatus;
   stream: StreamState;
   chatMessages: readonly ChatEntry[];
+  visit: VisitState;
   ircUsers: ChannelUsers;
   followers: FollowersState;
   clips: readonly LiveEventData<'clip_created'>[];
@@ -133,6 +141,7 @@ export function createInitialState(): LiveState {
       startedAt: null,
     },
     chatMessages: [],
+    visit: { state: 'closed', visit: null, messages: [] },
     ircUsers: new Map(),
     followers: { lastSync: null, progress: null, newLabels: [], lostLabels: [], unread: 0 },
     clips: [],

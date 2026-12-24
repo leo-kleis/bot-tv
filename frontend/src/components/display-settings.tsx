@@ -89,7 +89,7 @@ export function DisplaySettings({ showHideBots = false }: { showHideBots?: boole
       <PopoverTrigger asChild>
         <Button variant="toolbar" size="xs">
           <SlidersHorizontal aria-hidden="true" />
-          Visualización
+          <span className="slim:sr-only">Visualización</span>
         </Button>
       </PopoverTrigger>
       <PopoverContent

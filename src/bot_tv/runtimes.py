@@ -23,7 +23,8 @@ class Runtimes:
     """Crea el bot de cada cuenta y decide cuándo está en marcha.
 
     Corre mientras alguien de la cuenta tiene la app abierta, y un rato más. El de quien
-    administra no descansa si el servidor tampoco se apaga solo.
+    administra no descansa si el servidor tampoco se apaga solo; el chat de otro canal,
+    sí: solo se lee con alguien mirando.
     """
 
     def __init__(self, database: asyncpg.Pool, services: Services) -> None:
@@ -81,17 +82,20 @@ class Runtimes:
 
     def nobody_is_here(self, account: AppAccount) -> None:
         """Se cerró la última pantalla de la cuenta."""
-        if _never_rests(account) or account.id in self._resting:
+        if account.id in self._resting:
             return
         if account.id not in self._runtimes:  # se borró, y su pantalla recién cierra
             return
-        self._resting[account.id] = asyncio.create_task(self._rest(account.id))
+        self._resting[account.id] = asyncio.create_task(self._rest(account))
 
-    async def _rest(self, account_id: UUID) -> None:
+    async def _rest(self, account: AppAccount) -> None:
         await asyncio.sleep(IDLE_SHUTDOWN_SECONDS or BOT_IDLE_SECONDS)
         # Desde aquí ya no se cancela: quien entre ahora espera a que termine de cerrar.
-        del self._resting[account_id]
-        self._spawn(self.get(account_id).stop())
+        del self._resting[account.id]
+        runtime = self.get(account.id)
+        self._spawn(
+            runtime.visited.close() if _never_rests(account) else runtime.stop()
+        )
 
     @contextlib.asynccontextmanager
     async def removing(self, account_id: UUID) -> AsyncGenerator[None]:

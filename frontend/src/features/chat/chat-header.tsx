@@ -12,6 +12,8 @@ import { useCreateClip } from '@/hooks/use-create-clip';
 import { formatNumber } from '@/lib/format';
 import { notify, useLive } from '@/live';
 
+import { ChatBar, ChatSwitcher } from './chat-switcher';
+
 function ClearChatButton() {
   const [isAsking, setIsAsking] = useState(false);
   const clear = useMutation({
@@ -25,7 +27,7 @@ function ClearChatButton() {
       <Tip label="Borrar los mensajes del chat de Twitch">
         <Button variant="toolbar" size="xs" onClick={() => setIsAsking(true)}>
           <BrushCleaning aria-hidden="true" />
-          Limpiar chat
+          <span className="slim:sr-only">Limpiar chat</span>
         </Button>
       </Tip>
       <ConfirmDialog
@@ -48,7 +50,7 @@ function ClipButton() {
     <Tip label={isLive ? 'Crear clip (F6)' : 'El canal debe estar en vivo para crear un clip'}>
       <Button variant="toolbar" size="xs" blocked={!isLive || isCreating} onClick={() => create()}>
         {isCreating ? <Spinner aria-hidden="true" /> : <Scissors aria-hidden="true" />}
-        Clip
+        <span className="slim:sr-only">Clip</span>
       </Button>
     </Tip>
   );
@@ -58,17 +60,18 @@ function ClipButton() {
 export function ChatHeader() {
   const count = useLive(state => state.chatMessages.length);
   return (
-    <div className="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-line-soft bg-panel px-5 text-label text-muted-foreground short:h-8 short:px-4 slim:px-3">
-      {/* En pantallas angostas la pestaña activa ya nombra la vista: el espacio es de las acciones. */}
-      <p className="flex min-w-0 items-center gap-2 whitespace-nowrap slim:sr-only">
-        <span aria-hidden="true">Chat</span>
-        <span className="font-normal tabular-nums">{formatNumber(count)} mensajes</span>
-      </p>
-      <div className="ml-auto flex shrink-0 gap-2">
+    <ChatBar>
+      <div className="flex min-w-0 items-center gap-3">
+        <ChatSwitcher />
+        <p className="truncate font-normal whitespace-nowrap tabular-nums slim:sr-only">
+          {formatNumber(count)} mensajes
+        </p>
+      </div>
+      <div className="flex shrink-0 gap-2 slim:gap-1.5">
         <ClearChatButton />
         <ClipButton />
         <DisplaySettings showHideBots />
       </div>
-    </div>
+    </ChatBar>
   );
 }

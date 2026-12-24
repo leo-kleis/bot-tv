@@ -5,6 +5,7 @@ import contextlib
 import logging
 import uuid
 from collections import deque
+from collections.abc import AsyncGenerator
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
@@ -116,6 +117,12 @@ class ChatRepository(AccountDataRepository):
         ):
             self._flush_task = asyncio.create_task(self._drain_batches())
 
+    @contextlib.asynccontextmanager
+    async def paused(self) -> AsyncGenerator[None]:
+        """Nada se escribe entretanto: lo que se borre no puede volver a entrar."""
+        async with self._flush_lock:
+            yield
+
     async def flush(self) -> None:
         """Escribe todos los mensajes acumulados en la cola a PostgreSQL."""
         await self._flush_locked()
@@ -169,6 +176,11 @@ class ChatRepository(AccountDataRepository):
                         $5::timestamptz[],
                         $6::text[]
                     ) AS m(id, user_id, message, timestamp, stream_id)
+                    WHERE NOT EXISTS (
+                        -- Pidió no quedar guardado.
+                        SELECT 1 FROM forgotten_people f
+                        WHERE f.account_id = $7 AND f.user_id = m.user_id
+                    )
                     ON CONFLICT (id) DO NOTHING
                 """
                 await self._execute(
@@ -179,6 +191,7 @@ class ChatRepository(AccountDataRepository):
                     messages,
                     timestamps,
                     stream_ids,
+                    self._account_id,
                     context_label="flush chat_history",
                 )
                 LOGGER.debug(

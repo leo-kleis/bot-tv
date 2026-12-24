@@ -16,9 +16,10 @@ from bot_tv.auth import AccountRole, SessionExpiredError
 from bot_tv.bot import Bot
 from bot_tv.database import TokenRepository
 from bot_tv.event_bus import EventBus
-from bot_tv.events import BotState, BotStatusEvent
+from bot_tv.events import BotState, BotStatusEvent, ChatMessageEvent
 from bot_tv.utils.env import GEMINI_MODEL
 from bot_tv.utils.network import check_twitch_connection
+from bot_tv.visited import VisitedChat
 
 if TYPE_CHECKING:
     from uuid import UUID
@@ -69,6 +70,10 @@ class BotRuntime:
         self.database = database
         self.event_bus = EventBus()
         self.token_repo = TokenRepository(database)
+        # Aparte del bot: también funciona sin un canal propio.
+        self.visited = VisitedChat(
+            account_id, database, settings, audit, self.token_repo, self.event_bus
+        )
         self.status = BotStatusEvent(state=BotState.STOPPED, message=STOPPED_MSG)
         self.bot: Bot | None = None
         self.agent: TalkAgent | None = None
@@ -127,7 +132,21 @@ class BotRuntime:
     async def close(self) -> None:
         """Lo detiene para siempre: después nadie lo vuelve a iniciar."""
         self._is_closed = True
+        await self.visited.close(for_good=True)
         await self.stop()
+
+    async def forget_person(self, user_id: str, username: str) -> None:
+        """Borra lo que alguien escribió en el canal y en otros, y no lo guarda más."""
+        bot = self.bot
+        own_chat = bot.chat_repo.paused() if bot else contextlib.nullcontext()
+        async with self.visited.paused(), own_chat:
+            await self.visited.repo.forget(self.account_id, user_id, username)
+        if bot is not None:
+            # También el que recuerda el bot.
+            await bot.user_repo.set_nickname(user_id, None, cache=bot.ready_user_cache)
+            self.event_bus.forget(
+                lambda e: isinstance(e, ChatMessageEvent) and e.user_id == user_id
+            )
 
     def _launch(self) -> None:
         if self._is_closed:
@@ -140,6 +159,8 @@ class BotRuntime:
             self._task.cancel()
             await asyncio.wait({self._task})
         self._task = None
+        # Las cuentas de Twitch pudieron cambiar.
+        await self.visited.close()
 
     async def _set_status(self, state: BotState, message: str | None = None) -> None:
         if (state, message) == (self.status.state, self.status.message):

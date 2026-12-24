@@ -24,6 +24,8 @@ interface MessageRowProps {
   isContinuation: boolean;
   isTabStop: boolean;
   emotes: EmoteMap;
+  /** Falso en otro canal: la app no guarda la foto de quien no es del propio. */
+  hasPhoto: boolean;
   onOpenProfile: (message: ChatMessage) => void;
   onOpenMenu: (request: MenuRequest) => void;
 }
@@ -37,6 +39,7 @@ export const MessageRow = memo(function MessageRow({
   isContinuation,
   isTabStop,
   emotes,
+  hasPhoto,
   onOpenProfile,
   onOpenMenu,
 }: MessageRowProps) {
@@ -103,7 +106,7 @@ export const MessageRow = memo(function MessageRow({
       className="mt-3 flex animate-message-in items-start gap-2.5 px-5 py-1 -outline-offset-2 first:mt-0 hover:bg-foreground/2 phone:mt-2 phone:gap-2 phone:px-3.5 phone:py-0.75 short:mt-1.5 short:gap-2 short:px-4 short:py-0.5"
     >
       <button {...profileButton} className="shrink-0 rounded-full">
-        <UserAvatar userId={message.user_id} name={name} color={color} />
+        <UserAvatar userId={hasPhoto ? message.user_id : null} name={name} color={color} />
       </button>
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-baseline gap-2 leading-[1.3]">

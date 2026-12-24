@@ -10,6 +10,7 @@ import {
   type ToastKind,
 } from './state';
 import { addArrival, addDeparture, patchUser } from './users';
+import { addVisitedMessage, applyVisitStatus, removeVisitedMessages } from './visit';
 
 /** Cambios que nacen en la interfaz, no en el servidor. */
 export type UiAction =
@@ -271,6 +272,29 @@ export function reduce(state: LiveState, action: LiveAction): LiveState {
     case 'twitch_message_delete': {
       const chatMessages = addLine(state.chatMessages, action.type, action.data);
       return chatMessages === state.chatMessages ? state : { ...state, chatMessages };
+    }
+
+    case 'visit_status':
+      return { ...state, visit: applyVisitStatus(state.visit, action.data) };
+    case 'visited_message':
+      return { ...state, visit: addVisitedMessage(state.visit, action.data) };
+    case 'visited_delete': {
+      const { channel_id: channelId, message_id: id } = action.data;
+      return {
+        ...state,
+        visit: removeVisitedMessages(state.visit, channelId, message => message.uid === id),
+      };
+    }
+    case 'visited_clear': {
+      const { channel_id: channelId, user_id: userId } = action.data;
+      return {
+        ...state,
+        visit: removeVisitedMessages(
+          state.visit,
+          channelId,
+          message => userId === null || message.user_id === userId
+        ),
+      };
     }
 
     // Llegan, pero la interfaz no los muestra.
