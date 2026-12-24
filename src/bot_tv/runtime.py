@@ -88,7 +88,10 @@ class BotRuntime:
         """Twitch dejó de aceptar los tokens de esta cuenta."""
         if account.role in self.expired_roles:
             return True
-        return self.bot is not None and self.bot.current_token(account.user_id) is None
+        # Al cerrarse, el bot olvida los tokens, y eso no dice nada de la cuenta.
+        if self.bot is None or self.status.state is not BotState.RUNNING:
+            return False
+        return self.bot.current_token(account.user_id) is None
 
     @property
     def is_started(self) -> bool:
@@ -109,15 +112,16 @@ class BotRuntime:
     async def restart(self) -> None:
         """Detiene el bot si estaba en marcha y lo inicia con las cuentas actuales."""
         async with self._lock:
-            await self._cancel()
+            if self._is_closed:
+                return
+            await self._cancel(BotState.STARTING)
             self._launch()
 
     @contextlib.asynccontextmanager
     async def stopped(self) -> AsyncGenerator[None]:
         """Detiene el bot, no deja que nadie lo inicie, y lo inicia al salir."""
         async with self._lock:
-            await self._cancel()
-            await self._set_status(BotState.STOPPED, STOPPED_MSG)
+            await self._cancel(BotState.STOPPED, STOPPED_MSG)
             try:
                 yield
             finally:
@@ -126,8 +130,7 @@ class BotRuntime:
     async def stop(self) -> None:
         """Detiene el bot y espera a que cierre todo lo que abrió."""
         async with self._lock:
-            await self._cancel()
-            await self._set_status(BotState.STOPPED, STOPPED_MSG)
+            await self._cancel(BotState.STOPPED, STOPPED_MSG)
 
     async def close(self) -> None:
         """Lo detiene para siempre: después nadie lo vuelve a iniciar."""
@@ -155,10 +158,14 @@ class BotRuntime:
         if self._task is None or self._task.done():
             self._task = asyncio.create_task(self._supervise(), name="bot-runtime")
 
-    async def _cancel(self) -> None:
+    async def _cancel(self, state: BotState, message: str | None = None) -> None:
+        # Cerrarlo tarda, y desde ya no está en marcha.
+        await self._set_status(state, message)
         if self._task is not None and not self._task.done():
             self._task.cancel()
             await asyncio.wait({self._task})
+            # Pudo avisar algo justo antes de detenerse.
+            await self._set_status(state, message)
         self._task = None
         # Las cuentas de Twitch pudieron cambiar.
         await self.visited.close()
