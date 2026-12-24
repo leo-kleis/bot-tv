@@ -8,7 +8,8 @@ import { sessionQuery } from '@/api/session';
 import { ConfirmIdentity } from '@/components/confirm-identity';
 import { addExitEntry } from '@/features/shell';
 import { endSession, mountApp, reloadWhenRestored } from '@/lib/leave';
-import { openLiveConnection } from '@/live';
+import { reloadForUpdate } from '@/lib/update';
+import { notify, openLiveConnection } from '@/live';
 
 import { routes } from './routes';
 
@@ -23,7 +24,14 @@ export function start(root: HTMLElement): void {
   }
 
   addExitEntry();
-  openLiveConnection({ onSessionEnded: endSession, onRejected: () => void checkSession() });
+  openLiveConnection({
+    onSessionEnded: endSession,
+    onRejected: () => void checkSession(),
+    onOutdated: () =>
+      reloadForUpdate(queryClient, () =>
+        notify.success('Hay una versión nueva. Se abrirá cuando termines lo que estás haciendo.')
+      ),
+  });
   // La página se vació al salir de la cuenta (`leaveTo`).
   reloadWhenRestored(() => !root.isConnected);
   mountApp(

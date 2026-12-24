@@ -48,6 +48,7 @@ from bot_tv.events import (
     ViewerUpdateEvent,
 )
 from bot_tv.utils.env import IDLE_SHUTDOWN_SECONDS, MAX_WS_CLIENTS
+from bot_tv.web.files import read_build
 from bot_tv.web.gate import WS_CLOSED_SESSION_CODE, get_session, read_session_key
 
 if TYPE_CHECKING:
@@ -182,6 +183,9 @@ class WebSocketManager:
         self._registered = False
         self._shutdown_callback: Callable[[], None] | None = None
         self._idle_task: asyncio.Task[None] | None = None
+        # Lo primero que recibe cada conexión: con qué interfaz abrió este servidor. Una
+        # pestaña abierta de antes nota así que la suya ya no es la misma.
+        self._hello = json.dumps({"type": "hello", "data": {"build": read_build()}})
         # Caché acotada por id(evento) con ref fuerte para reutilizar en reconexiones
         self._serialized_cache: OrderedDict[int, tuple[object, str]] = OrderedDict()
 
@@ -321,6 +325,8 @@ class WebSocketManager:
         )
 
         try:
+            if await self._send_with_timeout(ws, self._hello):
+                return
             # Enviar historial acumulado de la sesión actual en lote
             if not await self._send_history(ws):
                 return

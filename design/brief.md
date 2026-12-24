@@ -176,6 +176,7 @@ Pedido por: leo-kleis.
 | Se construye Instalación, con el paso "Esta base ya se usaba" | `PAT-034`, `GOV-004` | Sin él, instalar en otro equipo perdería lo cifrado |
 | Configuración pasa a secciones con dirección propia (`/configuracion/seguridad`), y "Confirma que eres tú" se abre sola cuando un cambio lo necesita | `PAT-029`, `LAY-020` | Maqueta aprobada |
 | La cabecera de las ventanas (`dialog`) reserva el lugar del botón de cerrar también en el teléfono | `FND-025` | La "X" tapaba el texto |
+| Una pestaña abierta nota que la app cambió de versión y se recarga sola; si hay un texto o una ventana a medias, avisa y espera | `CNT-026` | Lo pidió el usuario: una pestaña antigua siguió abierta con la versión anterior |
 | "Agregar llave" se esconde si este equipo ya tiene una de la cuenta, y el texto dice por qué | `CNT-026`, `PAT-001` | Lo pidió el usuario: el botón sobraba |
 | El paso "Correo" de la instalación se conecta con Google y ya no pide una contraseña de aplicación: cuatro pasos numerados, las dos claves y el botón | `CNT-026`, `PAT-001` | Lo pidió el usuario: la app solo puede enviar, no leer |
 | Lo que el navegador llena solo se ve igual que lo escrito (`input`), y las claves de otros sitios no se llenan con contraseñas guardadas | `FND-001` | Se veía amarillo y ponía una contraseña que no era |

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 from collections.abc import Callable
 from pathlib import Path
 
@@ -17,6 +18,15 @@ FRONTEND_MISSING_MSG = (
     "Falta compilar la interfaz. Ejecuta 'pnpm run build' y recarga la página."
 )
 _REVALIDATE_HEADERS = {"Cache-Control": "no-cache"}
+
+
+def read_build() -> str:
+    """Identifica la interfaz compilada: cambia cada vez que cambia algo en ella."""
+    try:
+        content = (DIST_DIR / "index.html").read_bytes()
+    except OSError:
+        return ""
+    return hashlib.sha256(content).hexdigest()
 
 
 class SmartCacheStaticFiles(StaticFiles):

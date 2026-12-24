@@ -159,6 +159,8 @@ export type LiveEvent = {
 }[LiveEventType];
 
 const messageSchema = z.object({ type: z.string(), data: z.unknown().optional() });
+/** Lo primero que llega: qué versión de la interfaz entrega el servidor. */
+const helloSchema = z.object({ build: z.string() });
 const batchSchema = z.array(z.unknown());
 
 function isEventType(type: string): type is LiveEventType {
@@ -181,7 +183,10 @@ function parseEvent(type: string, data: unknown): LiveEvent | null {
 
 /** Lo que puede llegar por el WebSocket. */
 export type ServerMessage =
-  { kind: 'events'; events: LiveEvent[] } | { kind: 'history_end' } | { kind: 'reload' };
+  | { kind: 'events'; events: LiveEvent[] }
+  | { kind: 'hello'; build: string }
+  | { kind: 'history_end' }
+  | { kind: 'reload' };
 
 /** Interpreta un mensaje del servidor; null si no se entiende. */
 export function parseServerMessage(raw: string): ServerMessage | null {
@@ -197,6 +202,10 @@ export function parseServerMessage(raw: string): ServerMessage | null {
   const { type, data } = message.data;
   if (type === 'dev_reload') return { kind: 'reload' };
   if (type === 'history_end') return { kind: 'history_end' };
+  if (type === 'hello') {
+    const hello = helloSchema.safeParse(data);
+    return hello.success ? { kind: 'hello', build: hello.data.build } : null;
+  }
   if (type === 'history_batch') {
     const events = (batchSchema.safeParse(data).data ?? []).flatMap(item => {
       const entry = messageSchema.safeParse(item);

@@ -19,21 +19,27 @@ function socketUrl(): string {
  * Mantiene abierta la conexión con el servidor: reintenta cada vez más lento, y de inmediato al
  * volver a la app o recuperar la red. Devuelve la función que la cierra.
  *
+ * `onOutdated` se llama si, al volver a conectar, el servidor ya entrega otra versión de la app.
+ *
  * `onSessionEnded` se llama si el servidor la cortó porque terminó la sesión. Si la rechaza al
  * abrirla, el navegador no dice por qué: `onRejected` lo averigua.
  */
 export function openLiveConnection({
   onSessionEnded,
   onRejected,
+  onOutdated,
 }: {
   onSessionEnded: () => void;
   onRejected: () => void;
+  onOutdated: () => void;
 }): () => void {
   let socket: WebSocket | null = null;
   let retryDelay = FIRST_RETRY_MS;
   let retryTimer: number | undefined;
   let queue: LiveAction[] = [];
   let frame: number | undefined;
+  /** Versión con que se abrió esta página: la del servidor al conectar por primera vez. */
+  let ownBuild: string | null = null;
 
   // Los eventos se juntan por fotograma: un historial de cientos se dibuja una sola vez.
   function flush(): void {
@@ -53,7 +59,10 @@ export function openLiveConnection({
     if (!message) return;
     if (message.kind === 'reload') window.location.reload();
     else if (message.kind === 'history_end') enqueue([{ type: 'history/loaded' }]);
-    else enqueue(message.events);
+    else if (message.kind === 'hello') {
+      ownBuild ??= message.build;
+      if (message.build !== ownBuild) onOutdated();
+    } else enqueue(message.events);
   }
 
   function connect(): void {
