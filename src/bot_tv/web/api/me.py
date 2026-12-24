@@ -5,12 +5,17 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 from uuid import UUID
 
-from bot_tv.accounts import AccessError, AccessProblem
+from webauthn.helpers import bytes_to_base64url
+
+from bot_tv.accounts import (
+    INVALID_EMAIL_MSG,
+    AccessError,
+    AccessProblem,
+    is_allowed_email,
+)
 from bot_tv.web.api.helpers import _err, _get_str, _ok, _parse_body, get_services
 from bot_tv.web.api.session import (
-    INVALID_EMAIL_MSG,
     get_credential,
-    is_email,
     site_of,
 )
 from bot_tv.web.gate import get_session, get_visitor
@@ -37,7 +42,7 @@ async def endpoint_change_email(request: Request) -> Response:
     services = get_services(request)
     body = await _parse_body(request)
     email = _get_str(body, "email")
-    if not is_email(email):
+    if not is_allowed_email(email):
         return _err(INVALID_EMAIL_MSG)
     if not services.notices.can_send:
         raise AccessError(AccessProblem.NO_MAIL)
@@ -119,6 +124,8 @@ async def endpoint_list_passkeys(request: Request) -> Response:
                 "id": str(passkey.id),
                 "name": passkey.name,
                 "site": passkey.rp_id,
+                # Con ella, el navegador reconoce la que está en su equipo.
+                "credential_id": bytes_to_base64url(passkey.credential_id),
                 "created_at": passkey.created_at,
                 "last_used_at": passkey.last_used_at,
             }

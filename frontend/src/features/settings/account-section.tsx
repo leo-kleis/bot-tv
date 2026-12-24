@@ -4,7 +4,7 @@ import { type FormEvent, useState } from 'react';
 
 import { changePassword, type Me, ME_KEY, meQuery, requestEmailChange } from '@/api/me';
 import { ActionButton } from '@/components/action-button';
-import { Field, NewPasswordField } from '@/components/form-fields';
+import { EmailField, NewPasswordFields } from '@/components/form-fields';
 import { Notice } from '@/components/notice';
 import { LineButton, Section, SettingLine } from '@/components/section';
 import {
@@ -16,9 +16,9 @@ import {
 } from '@/components/ui/dialog';
 import { ErrorState, LoadingState } from '@/components/view-states';
 import { useBackToClose } from '@/hooks/use-back-to-close';
+import { isAllowedEmail } from '@/lib/email';
 import { focusFirstField } from '@/lib/focus';
 import { formatDate } from '@/lib/format';
-import { isLongEnough } from '@/lib/password';
 import { notify } from '@/live';
 
 interface FormProps {
@@ -37,21 +37,24 @@ function EmailForm({ onDone }: FormProps) {
 
   function submit(event: FormEvent): void {
     event.preventDefault();
-    if (!change.isPending) change.mutate(email.trim());
+    if (!change.isPending) change.mutate(email);
   }
 
   return (
     <form className="grid gap-4" onSubmit={submit}>
       {change.error && <Notice tone="error">{change.error.message}</Notice>}
-      <Field
+      <EmailField
         label="Correo nuevo"
-        type="email"
         autoComplete="email"
-        required
         value={email}
         onChange={event => setEmail(event.target.value)}
       />
-      <ActionButton type="submit" isPending={change.isPending} pendingLabel="Enviando...">
+      <ActionButton
+        type="submit"
+        isPending={change.isPending}
+        pendingLabel="Enviando..."
+        blocked={!isAllowedEmail(email)}
+      >
         Enviar enlace
       </ActionButton>
     </form>
@@ -61,8 +64,7 @@ function EmailForm({ onDone }: FormProps) {
 function PasswordForm({ onDone }: FormProps) {
   const queryClient = useQueryClient();
   const email = useQuery(meQuery()).data?.email;
-  const [password, setPassword] = useState('');
-  const [isChecked, setIsChecked] = useState(false);
+  const [password, setPassword] = useState<string | null>(null);
   const change = useMutation({
     mutationFn: changePassword,
     onSuccess: () => {
@@ -74,8 +76,7 @@ function PasswordForm({ onDone }: FormProps) {
 
   function submit(event: FormEvent): void {
     event.preventDefault();
-    setIsChecked(true);
-    if (isLongEnough(password) && !change.isPending) change.mutate(password);
+    if (password && !change.isPending) change.mutate(password);
   }
 
   return (
@@ -83,13 +84,13 @@ function PasswordForm({ onDone }: FormProps) {
       {change.error && <Notice tone="error">{change.error.message}</Notice>}
       {/* Para que el administrador de contraseñas sepa de qué cuenta es. */}
       <input hidden readOnly autoComplete="username" value={email ?? ''} />
-      <NewPasswordField
-        label="Contraseña nueva"
-        value={password}
-        error={isChecked && !isLongEnough(password) ? 'Le faltan caracteres.' : null}
-        onChange={event => setPassword(event.target.value)}
-      />
-      <ActionButton type="submit" isPending={change.isPending} pendingLabel="Guardando...">
+      <NewPasswordFields label="Contraseña nueva" onChange={setPassword} />
+      <ActionButton
+        type="submit"
+        isPending={change.isPending}
+        pendingLabel="Guardando..."
+        blocked={!password}
+      >
         Guardar
       </ActionButton>
     </form>

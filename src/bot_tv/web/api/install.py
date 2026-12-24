@@ -11,8 +11,7 @@ from bot_tv.accounts import require_confirmed
 from bot_tv.audit import Action, AuditEvent
 from bot_tv.auth import AccountRole
 from bot_tv.auth.twitch_login import accepts_app
-from bot_tv.config import MailAccount, SettingName, TwitchApp, format_master_key
-from bot_tv.mail import MailError
+from bot_tv.config import SettingName, TwitchApp, format_master_key
 from bot_tv.web.api.helpers import (
     _err,
     _get_str,
@@ -21,8 +20,13 @@ from bot_tv.web.api.helpers import (
     get_services,
     owner_only,
 )
-from bot_tv.web.api.session import is_email, request_origin
-from bot_tv.web.gate import CALLBACK_PATH, get_session, get_visitor
+from bot_tv.web.api.session import request_origin
+from bot_tv.web.gate import (
+    CALLBACK_PATH,
+    GOOGLE_CALLBACK_PATH,
+    get_session,
+    get_visitor,
+)
 
 STEPS = ("save_key", "twitch", "mail", "channel")
 
@@ -30,7 +34,6 @@ INSTALLED_MSG = "La app ya está instalada."
 MISSING_FIELDS_MSG = "Completa los dos campos."
 NO_TWITCH_APP_MSG = "Falta registrar la aplicación de Twitch."
 UNKNOWN_APP_MSG = "Twitch no reconoce esos datos. Cópialos de nuevo."
-INVALID_GMAIL_MSG = "Escribe la dirección de Gmail completa."
 
 _KEY_FILE_TEXT = """Clave maestra de bot-tv
 
@@ -58,7 +61,11 @@ def while_installing(endpoint: Handler) -> Handler:
 async def endpoint_get_install(request: Request) -> Response:
     services = get_services(request)
     settings, account = services.settings, get_session(request).account
-    app = settings.twitch_app
+    app, google, mail = (
+        settings.twitch_app,
+        settings.google_app,
+        settings.mail_account,
+    )
     linked = await services.tokens.get_accounts(account.id)
     channel = linked.get(AccountRole.BROADCASTER)
     return _ok(
@@ -69,7 +76,10 @@ async def endpoint_get_install(request: Request) -> Response:
             "email": account.email,
             # Ya vinculado si venía de una versión anterior de la app.
             "channel": channel.username if channel else None,
-            "has_mail": settings.mail_account is not None,
+            "google_redirect_uri": request_origin(request) + GOOGLE_CALLBACK_PATH,
+            "google_client_id": google.client_id if google else None,
+            # Desde dónde salen los correos, si ya se conectó.
+            "mail_address": mail.address if mail else None,
         }
     )
 
@@ -121,38 +131,6 @@ async def endpoint_save_twitch_app(request: Request) -> Response:
             {
                 SettingName.TWITCH_CLIENT_ID: app.client_id,
                 SettingName.TWITCH_CLIENT_SECRET: app.client_secret,
-            }
-        )
-    return _ok()
-
-
-@while_installing
-async def endpoint_save_mail(request: Request) -> Response:
-    """Envía una prueba, que además confirma el correo, y si sale guarda la cuenta."""
-    services, session = get_services(request), get_session(request)
-    # Por ahí salen los enlaces que dan acceso a la cuenta.
-    require_confirmed(session)
-    body = await _parse_body(request)
-    # Google muestra la contraseña de aplicación en grupos separados por espacios.
-    password = "".join(_get_str(body, "password").split())
-    sender = MailAccount(_get_str(body, "address"), password)
-    if not is_email(sender.address):
-        return _err(INVALID_GMAIL_MSG)
-    if not sender.password:
-        return _err(MISSING_FIELDS_MSG)
-    actor = get_visitor(request, services).as_actor(session.account, session.id)
-    async with services.audit.action(
-        actor, Action.CHANGE_SETTING, target="mail"
-    ) as step:
-        try:
-            await services.access.send_first_mail(session.account, sender)
-        except MailError as e:
-            step.refuse("mail_failed")
-            return _err(str(e))
-        await services.settings.save(
-            {
-                SettingName.MAIL_ADDRESS: sender.address,
-                SettingName.MAIL_PASSWORD: sender.password,
             }
         )
     return _ok()

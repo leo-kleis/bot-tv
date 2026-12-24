@@ -176,6 +176,10 @@ Pedido por: leo-kleis.
 | Se construye Instalación, con el paso "Esta base ya se usaba" | `PAT-034`, `GOV-004` | Sin él, instalar en otro equipo perdería lo cifrado |
 | Configuración pasa a secciones con dirección propia (`/configuracion/seguridad`), y "Confirma que eres tú" se abre sola cuando un cambio lo necesita | `PAT-029`, `LAY-020` | Maqueta aprobada |
 | La cabecera de las ventanas (`dialog`) reserva el lugar del botón de cerrar también en el teléfono | `FND-025` | La "X" tapaba el texto |
+| "Agregar llave" se esconde si este equipo ya tiene una de la cuenta, y el texto dice por qué | `CNT-026`, `PAT-001` | Lo pidió el usuario: el botón sobraba |
+| El paso "Correo" de la instalación se conecta con Google y ya no pide una contraseña de aplicación: cuatro pasos numerados, las dos claves y el botón | `CNT-026`, `PAT-001` | Lo pidió el usuario: la app solo puede enviar, no leer |
+| Lo que el navegador llena solo se ve igual que lo escrito (`input`), y las claves de otros sitios no se llenan con contraseñas guardadas | `FND-001` | Se veía amarillo y ponía una contraseña que no era |
+| Los campos dicen su formato y sus límites, el error sale al dejar el campo, la contraseña nueva se escribe dos veces y lleva un signo, el correo es de Gmail, y el botón se activa cuando está todo, diciendo qué falta | `PAT-029`, `CNT-026` | Lo pidió el usuario al probar la instalación |
 | Al cambiar de pantalla, cerrar una ventana o desaparecer una línea, el foco va al título o vuelve al botón que la abrió; una ventana con un campo se abre en él | `A11Y-032`, `PAT-029` | Revisión de la fase: quien usa el teclado se perdía |
 | "Enviar otro" envía de verdad, y se agrega "Escribir otro correo" | `CNT-026` | Revisión de la fase: solo volvía al formulario |
 | Los enlaces dentro de una frase van subrayados | `A11Y-012` | Solo por el color no se distinguían del texto |

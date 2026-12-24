@@ -26,7 +26,6 @@ if TYPE_CHECKING:
     from bot_tv.accounts.passwords import Passwords
     from bot_tv.accounts.sessions import OpenedKeys, SessionStore
     from bot_tv.audit import AuditLog
-    from bot_tv.config import MailAccount
     from bot_tv.database.repositories.account_repo import (
         AccountRepository,
         Link,
@@ -323,10 +322,10 @@ class Access:
         key = await self._new_verification(account)
         self._notices.verify_email(account.email, key)
 
-    async def send_first_mail(self, account: AppAccount, sender: MailAccount) -> None:
+    async def send_first_mail(self, account: AppAccount) -> None:
         """Prueba la cuenta que envía correos, confirmando el de quien administra."""
         key = await self._new_verification(account)
-        await self._notices.try_sender(sender, account.email, key)
+        await self._notices.try_sender(account.email, key)
 
     async def _new_verification(self, account: AppAccount) -> str:
         key, fingerprint = self._keys.new(KeyKind.VERIFY_EMAIL)

@@ -28,14 +28,22 @@ class SettingName(StrEnum):
     TWITCH_CLIENT_ID = "twitch_client_id"
     TWITCH_CLIENT_SECRET = "twitch_client_secret"  # noqa: S105
     MAIL_ADDRESS = "mail_address"
-    MAIL_PASSWORD = "mail_password"  # noqa: S105
+    MAIL_REFRESH_TOKEN = "mail_refresh_token"  # noqa: S105
+    GOOGLE_CLIENT_ID = "google_client_id"
+    GOOGLE_CLIENT_SECRET = "google_client_secret"  # noqa: S105
     PUBLIC_URL = "public_url"
     AUDIT_RETENTION_DAYS = "audit_retention_days"
     LOG_RETENTION_DAYS = "log_retention_days"
     INSTALL_STEP = "install_step"
 
 
-_SECRETS = frozenset({SettingName.TWITCH_CLIENT_SECRET, SettingName.MAIL_PASSWORD})
+_SECRETS = frozenset(
+    {
+        SettingName.TWITCH_CLIENT_SECRET,
+        SettingName.GOOGLE_CLIENT_SECRET,
+        SettingName.MAIL_REFRESH_TOKEN,
+    }
+)
 
 # Lo que antes se escribía en `.env`.
 _FORMER_VARIABLES = {
@@ -53,11 +61,20 @@ class TwitchApp:
 
 
 @dataclass(frozen=True, slots=True)
+class GoogleApp:
+    """Cliente registrado en Google Cloud, con el que se pide el permiso."""
+
+    client_id: str
+    client_secret: str = field(repr=False)
+
+
+@dataclass(frozen=True, slots=True)
 class MailAccount:
-    """Cuenta de Gmail desde la que salen los correos."""
+    """Cuenta de Gmail desde la que salen los correos, y su permiso para enviar."""
 
     address: str
-    password: str = field(repr=False)
+    refresh_token: str = field(repr=False)
+    app: GoogleApp
 
 
 class ServerSettings:
@@ -129,10 +146,21 @@ class ServerSettings:
         return TwitchApp(client_id, client_secret)
 
     @property
+    def google_app(self) -> GoogleApp | None:
+        client_id = self._values.get(SettingName.GOOGLE_CLIENT_ID)
+        client_secret = self._values.get(SettingName.GOOGLE_CLIENT_SECRET)
+        if not client_id or not client_secret:
+            return None
+        return GoogleApp(client_id, client_secret)
+
+    @property
     def mail_account(self) -> MailAccount | None:
+        app = self.google_app
         address = self._values.get(SettingName.MAIL_ADDRESS)
-        password = self._values.get(SettingName.MAIL_PASSWORD)
-        return MailAccount(address, password) if address and password else None
+        refresh_token = self._values.get(SettingName.MAIL_REFRESH_TOKEN)
+        if app is None or not address or not refresh_token:
+            return None
+        return MailAccount(address, refresh_token, app)
 
     @property
     def public_url(self) -> str | None:

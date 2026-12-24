@@ -14,6 +14,7 @@ from starlette.responses import JSONResponse, Response
 
 from bot_tv.accounts import AccessError, AccessProblem
 from bot_tv.audit import Action, AuditEvent, Outcome
+from bot_tv.auth.attempts import ATTEMPT_LIFETIME_SECONDS
 from bot_tv.web.gate import get_session, get_visitor
 
 if TYPE_CHECKING:
@@ -88,6 +89,22 @@ async def handle_access_error(request: Request, exc: Exception) -> JSONResponse:
 
 
 type Endpoint = Callable[[Request], Awaitable[Response]]
+
+
+def save_attempt(
+    request: Request, response: Response, name: str, sealed: str, path: str
+) -> None:
+    """Deja en el navegador una ida a otro sitio. Solo la lee la dirección de vuelta."""
+    response.set_cookie(
+        name,
+        sealed,
+        max_age=ATTEMPT_LIFETIME_SECONDS,
+        path=path,
+        httponly=True,
+        secure=request.url.scheme == "https",
+        # Con "strict" no volvería: el retorno llega desde el otro sitio.
+        samesite="lax",
+    )
 
 
 def owner_only(endpoint: Endpoint) -> Endpoint:

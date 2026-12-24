@@ -3,7 +3,6 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import { startConnection } from '@/api/accounts';
-import { addPasskey } from '@/api/passkeys';
 import { closeUnknownDevice, verifyEmail } from '@/api/session';
 import { ActionButton } from '@/components/action-button';
 import { AddPasskeyButton } from '@/components/add-passkey-button';
@@ -11,7 +10,8 @@ import { EntryPage } from '@/components/entry-page';
 import { Notice } from '@/components/notice';
 import { TwitchIcon } from '@/components/twitch-icon';
 import { Button } from '@/components/ui/button';
-import { useTwitchTrip } from '@/hooks/use-twitch-trip';
+import { useAddPasskey } from '@/hooks/use-add-passkey';
+import { useOutsideTrip } from '@/hooks/use-outside-trip';
 import { INLINE_LINK, LINK } from '@/lib/link';
 import { describePasskeyError } from '@/lib/passkey-error';
 import { ENTRY_PATHS } from '@/lib/paths';
@@ -20,14 +20,14 @@ import { enterApp, useLinkKey } from './entry-params';
 
 /** Ya adentro, por primera vez: el canal. Se puede dejar para más tarde. */
 function LinkChannelPage() {
-  const connect = useTwitchTrip(() => startConnection('broadcaster'));
-  const passkey = useMutation({ mutationFn: addPasskey });
+  const connect = useOutsideTrip(() => startConnection('broadcaster'));
+  const passkey = useAddPasskey();
 
   let notice: ReactNode = null;
   if (connect.error) notice = <Notice tone="error">{connect.error.message}</Notice>;
-  else if (passkey.error) {
-    notice = <Notice tone="error">{describePasskeyError(passkey.error, true)}</Notice>;
-  } else if (passkey.isSuccess) {
+  else if (passkey.add.error) {
+    notice = <Notice tone="error">{describePasskeyError(passkey.add.error, true)}</Notice>;
+  } else if (passkey.add.isSuccess) {
     notice = <Notice tone="success">Llave de acceso agregada. Ya puedes entrar con ella.</Notice>;
   }
 

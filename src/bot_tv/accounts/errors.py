@@ -24,6 +24,8 @@ class AccessProblem(StrEnum):
     TOO_MANY_PASSKEYS = "too_many_passkeys"
     SHORT_PASSWORD = "short_password"  # noqa: S105
     LONG_PASSWORD = "long_password"  # noqa: S105
+    NO_SYMBOL = "no_symbol"
+    BAD_CHARACTER = "bad_character"
     LEAKED_PASSWORD = "leaked_password"  # noqa: S105
     OBVIOUS_PASSWORD = "obvious_password"  # noqa: S105
     UNCHECKED_PASSWORD = "unchecked_password"  # noqa: S105
@@ -55,6 +57,8 @@ _MESSAGES = {
     AccessProblem.TOO_MANY_PASSKEYS: "Llegaste al máximo de llaves: quita una.",
     AccessProblem.SHORT_PASSWORD: "La contraseña necesita al menos 15 caracteres.",
     AccessProblem.LONG_PASSWORD: "La contraseña admite hasta 256 caracteres.",
+    AccessProblem.NO_SYMBOL: "La contraseña necesita al menos un signo, como ! ? . -",
+    AccessProblem.BAD_CHARACTER: "La contraseña tiene un carácter que no se acepta.",
     AccessProblem.LEAKED_PASSWORD: (
         "Esa contraseña apareció en una filtración de otro sitio. Elige otra."
     ),

@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any
 from starlette.background import BackgroundTask
 
 from bot_tv.accounts import (
+    INVALID_EMAIL_MSG,
     AccessError,
     AccessProblem,
     AppAccount,
@@ -15,6 +16,7 @@ from bot_tv.accounts import (
     OpenedKeys,
     Site,
     find_site,
+    is_allowed_email,
     is_confirmed,
 )
 from bot_tv.auth import AccountRole
@@ -33,8 +35,6 @@ if TYPE_CHECKING:
 
 PRIVACY_VERSION = "2026-12"
 NOT_ACCEPTED_MSG = "Para crear la cuenta hay que aceptar el aviso de privacidad."
-INVALID_EMAIL_MSG = "Escribe un correo válido."
-_MAX_EMAIL = 254
 
 
 def describe_account(account: AppAccount) -> dict[str, Any]:
@@ -214,7 +214,7 @@ async def endpoint_register(request: Request) -> Response:
     services = get_services(request)
     body = await _parse_body(request)
     email, password = _get_str(body, "email"), body.get("password")
-    if not is_email(email):
+    if not is_allowed_email(email):
         return _err(INVALID_EMAIL_MSG)
     if body.get("accepts_privacy") is not True:
         return _err(NOT_ACCEPTED_MSG)
@@ -228,19 +228,6 @@ async def endpoint_register(request: Request) -> Response:
         visitor=get_visitor(request, services),
     )
     return _ok()
-
-
-def is_email(text: str) -> bool:
-    """Lo básico. Que exista de verdad lo dice el enlace que se le envía."""
-    local, _, domain = text.rpartition("@")
-    return (
-        bool(local)
-        and "." in domain.strip(".")
-        and len(text) <= _MAX_EMAIL
-        and text.isprintable()
-        and not any(char.isspace() or char in '<>,;:"()[]\\' for char in text)
-        and "@" not in local
-    )
 
 
 async def endpoint_verify_email(request: Request) -> Response:

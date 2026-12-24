@@ -22,6 +22,8 @@ LOGGER = logging.getLogger(__name__)
 # NIST SP 800-63B-4: 15 cuando la contraseña va sola.
 MIN_LENGTH = 15
 MAX_LENGTH = 256
+# Categorías de Unicode: puntuación y símbolos.
+_SYMBOLS = frozenset("PS")
 # El doble de trabajo que el mínimo de OWASP: m=47104 (46 MiB), t=1, p=1.
 _MEMORY_KIB = 47104
 _ITERATIONS = 2
@@ -57,6 +59,10 @@ class Passwords:
             raise AccessError(AccessProblem.SHORT_PASSWORD)
         if len(password) > MAX_LENGTH:
             raise AccessError(AccessProblem.LONG_PASSWORD)
+        if not password.isprintable():
+            raise AccessError(AccessProblem.BAD_CHARACTER)
+        if not any(unicodedata.category(char)[0] in _SYMBOLS for char in password):
+            raise AccessError(AccessProblem.NO_SYMBOL)
         if password.casefold() == email.casefold():
             raise AccessError(AccessProblem.OBVIOUS_PASSWORD)
         if await _is_leaked(password):

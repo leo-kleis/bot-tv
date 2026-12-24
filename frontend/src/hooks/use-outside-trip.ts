@@ -1,18 +1,18 @@
 import { useMutation } from '@tanstack/react-query';
 import { useEffect, useEffectEvent } from 'react';
 
-interface TwitchTrip<V> {
+interface OutsideTrip<V> {
   go: (variables: V) => void;
-  /** Desde el clic hasta que se abre la página de Twitch. */
+  /** Desde el clic hasta que se abre la otra página. */
   isLeaving: boolean;
   error: Error | null;
 }
 
-/** Pide al servidor la página de Twitch a la que hay que ir, y va. */
-export function useTwitchTrip<V = void>(
+/** Pide al servidor la página de otro sitio (Twitch o Google) a la que hay que ir, y va. */
+export function useOutsideTrip<V = void>(
   start: (variables: V) => Promise<{ url: string }>,
   onError?: (error: Error) => void
-): TwitchTrip<V> {
+): OutsideTrip<V> {
   const trip = useMutation({
     mutationFn: start,
     onSuccess: ({ url }) => window.location.assign(url),

@@ -1,6 +1,7 @@
 """Cuentas de la app: quién puede entrar, cómo, y qué tiene abierto."""
 
 from bot_tv.accounts.access import Access, CodeRequested
+from bot_tv.accounts.emails import INVALID_EMAIL_MSG, is_allowed_email
 from bot_tv.accounts.errors import AccessError, AccessProblem
 from bot_tv.accounts.keys import KeyKind, KeyMaker
 from bot_tv.accounts.models import (
@@ -25,6 +26,7 @@ from bot_tv.accounts.sessions import (
 from bot_tv.accounts.throttle import Throttle
 
 __all__ = [
+    "INVALID_EMAIL_MSG",
     "SESSION_LIFETIME",
     "Access",
     "AccessError",
@@ -47,6 +49,7 @@ __all__ = [
     "Visitor",
     "describe_device",
     "find_site",
+    "is_allowed_email",
     "is_confirmed",
     "require_confirmed",
 ]

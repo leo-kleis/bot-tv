@@ -22,7 +22,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { UserAvatar } from '@/components/user-avatar';
-import { useTwitchTrip } from '@/hooks/use-twitch-trip';
+import { useOutsideTrip } from '@/hooks/use-outside-trip';
 import { formatDate } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { notify } from '@/live';
@@ -124,7 +124,7 @@ interface AccountRowProps {
 export function AccountRow({ account, isOptional, blocked, failure }: AccountRowProps) {
   const { role, user_id: userId, username } = account;
   const { icon: StatusIcon, label, tone, advice } = accountStatus(account);
-  const { go, isLeaving } = useTwitchTrip(
+  const { go, isLeaving } = useOutsideTrip(
     () => startConnection(role),
     error => notify.error(error.message)
   );

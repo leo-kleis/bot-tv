@@ -26,7 +26,6 @@ from bot_tv.auth import (
     TwitchAccountTakenError,
 )
 from bot_tv.auth.twitch_login import (
-    ATTEMPT_LIFETIME_SECONDS,
     LoginAttempt,
     LoginError,
     LoginResult,
@@ -45,6 +44,7 @@ from bot_tv.web.api.helpers import (
     _parse_body,
     get_runtime,
     get_services,
+    save_attempt,
 )
 from bot_tv.web.api.session import request_origin
 from bot_tv.web.gate import (
@@ -116,16 +116,7 @@ def _go_to_twitch(request: Request, attempt: LoginAttempt) -> Response:
     if twitch_app is None:
         return _err(APP_CREDENTIALS_MISSING_MSG, status=503)
     response = _ok({"url": attempt.authorize_url(twitch_app)})
-    response.set_cookie(
-        ATTEMPT_COOKIE,
-        attempt.seal(),
-        max_age=ATTEMPT_LIFETIME_SECONDS,
-        path=CALLBACK_PATH,
-        httponly=True,
-        secure=request.url.scheme == "https",
-        # Con "strict" no volvería: el retorno llega desde el sitio de Twitch.
-        samesite="lax",
-    )
+    save_attempt(request, response, ATTEMPT_COOKIE, attempt.seal(), CALLBACK_PATH)
     return response
 
 

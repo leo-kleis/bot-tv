@@ -2,18 +2,11 @@
 
 Es el flujo de código de autorización de Twitch:
 https://dev.twitch.tv/docs/authentication/getting-tokens-oauth/
-
-El intento en curso viaja en una cookie cifrada y no en memoria: en la nube el servidor
-se apaga cuando nadie lo usa, y puede reiniciarse mientras la persona está en Twitch.
 """
 
 from __future__ import annotations
 
-import hmac
-import json
 import logging
-import secrets
-import time
 from dataclasses import asdict, dataclass, field
 from enum import StrEnum
 from typing import Any
@@ -22,7 +15,14 @@ from urllib.parse import urlencode
 import httpx
 
 from bot_tv.auth.accounts import REQUIRED_SCOPES, Account, AccountRole
-from bot_tv.config import SealError, TwitchApp, get_vault
+from bot_tv.auth.attempts import (
+    AttemptExpiredError,
+    is_same_state,
+    new_state,
+    open_attempt,
+    seal_attempt,
+)
+from bot_tv.config import TwitchApp
 from bot_tv.utils.network import get_http_client
 
 LOGGER = logging.getLogger(__name__)
@@ -33,9 +33,7 @@ VALIDATE_URL = "https://id.twitch.tv/oauth2/validate"
 REVOKE_URL = "https://id.twitch.tv/oauth2/revoke"
 USERS_URL = "https://api.twitch.tv/helix/users"
 
-ATTEMPT_LIFETIME_SECONDS = 600
 _ATTEMPT_PURPOSE = "login-attempt"
-_STATE_BYTES = 32
 
 
 class LoginResult(StrEnum):
@@ -84,7 +82,7 @@ class LoginAttempt:
     role: AccountRole | None = None
     # Que Twitch pregunte siempre con qué cuenta: puede haber dos en el navegador.
     asks_account: bool = True
-    state: str = field(default_factory=lambda: secrets.token_urlsafe(_STATE_BYTES))
+    state: str = field(default_factory=new_state)
 
     def authorize_url(self, app: TwitchApp) -> str:
         """Página de Twitch a la que va la persona."""
@@ -101,25 +99,21 @@ class LoginAttempt:
 
     def seal(self) -> str:
         """Valor cifrado para la cookie."""
-        content = {**asdict(self), "created_at": time.time()}
-        return get_vault().seal(_ATTEMPT_PURPOSE, (), json.dumps(content))
+        return seal_attempt(_ATTEMPT_PURPOSE, asdict(self))
 
     @classmethod
     def open(cls, sealed: str) -> LoginAttempt:
         """Lee la cookie. Falla si no está, venció o no la escribió esta app."""
         try:
-            data = json.loads(get_vault().unseal(_ATTEMPT_PURPOSE, (), sealed))
-            if time.time() - data.pop("created_at") > ATTEMPT_LIFETIME_SECONDS:
-                raise LoginError(LoginResult.EXPIRED)
+            data = open_attempt(_ATTEMPT_PURPOSE, sealed)
             data["use"] = LoginUse(data["use"])
             data["role"] = AccountRole(data["role"]) if data["role"] else None
             return cls(**data)
-        except SealError, ValueError, KeyError, TypeError:
+        except AttemptExpiredError, ValueError, KeyError, TypeError:
             raise LoginError(LoginResult.EXPIRED) from None
 
     def check_state(self, state: str) -> None:
-        """El retorno tiene que ser el de este intento, no uno armado por otro sitio."""
-        if not hmac.compare_digest(state.encode(), self.state.encode()):
+        if not is_same_state(state, self.state):
             raise LoginError(LoginResult.INVALID)
 
 

@@ -48,6 +48,7 @@ if TYPE_CHECKING:
     from bot_tv.services import Services
 
 CALLBACK_PATH = "/api/auth/twitch/callback"
+GOOGLE_CALLBACK_PATH = "/api/auth/google/callback"
 SESSION_PATH = "/api/session"
 INSTALL_PATH = "/instalar"
 INSTALL_API_PATH = "/api/install"
@@ -74,8 +75,9 @@ _PUBLIC_API = frozenset(
     {
         ("GET", HEALTH_PATH),
         ("GET", SESSION_PATH),
-        # El retorno de Twitch comprueba el intento, que va cifrado en una cookie.
+        # Los retornos comprueban el intento, que va cifrado en una cookie.
         ("GET", CALLBACK_PATH),
+        ("GET", GOOGLE_CALLBACK_PATH),
         ("POST", f"{SESSION_PATH}/password"),
         ("POST", f"{SESSION_PATH}/code"),
         ("POST", f"{SESSION_PATH}/twitch"),

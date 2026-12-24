@@ -5,11 +5,11 @@ import { Link } from 'react-router';
 import { requestRecovery, resetPassword, sessionQuery } from '@/api/session';
 import { ActionButton } from '@/components/action-button';
 import { EntryPage } from '@/components/entry-page';
-import { Field, NewPasswordField } from '@/components/form-fields';
+import { Field, NewPasswordFields } from '@/components/form-fields';
 import { Notice } from '@/components/notice';
 import { Button } from '@/components/ui/button';
+import { MAX_EMAIL_LENGTH } from '@/lib/email';
 import { LINK } from '@/lib/link';
-import { isLongEnough } from '@/lib/password';
 import { ENTRY_PATHS } from '@/lib/paths';
 
 import { useLinkKey } from './entry-params';
@@ -94,6 +94,7 @@ function RequestPage() {
         <Field
           label="Correo o usuario de Twitch"
           autoComplete="username"
+          maxLength={MAX_EMAIL_LENGTH}
           autoCapitalize="none"
           spellCheck={false}
           required
@@ -110,15 +111,12 @@ function RequestPage() {
 }
 
 function NewPasswordPage({ linkKey }: { linkKey: string }) {
-  const [password, setPassword] = useState('');
-  const [isTooShort, setIsTooShort] = useState(false);
+  const [password, setPassword] = useState<string | null>(null);
   const reset = useMutation({ mutationFn: resetPassword });
 
   function submit(event: FormEvent): void {
     event.preventDefault();
-    const isShort = !isLongEnough(password);
-    setIsTooShort(isShort);
-    if (!isShort && !reset.isPending) reset.mutate({ key: linkKey, password });
+    if (password && !reset.isPending) reset.mutate({ key: linkKey, password });
   }
 
   if (reset.isSuccess) {
@@ -140,13 +138,13 @@ function NewPasswordPage({ linkKey }: { linkKey: string }) {
       notice={reset.error && <Notice tone="error">{reset.error.message}</Notice>}
     >
       <form className="grid gap-4" onSubmit={submit}>
-        <NewPasswordField
-          label="Contraseña nueva"
-          value={password}
-          error={isTooShort && !isLongEnough(password) ? 'Le faltan caracteres.' : null}
-          onChange={event => setPassword(event.target.value)}
-        />
-        <ActionButton type="submit" isPending={reset.isPending} pendingLabel="Guardando...">
+        <NewPasswordFields label="Contraseña nueva" onChange={setPassword} />
+        <ActionButton
+          type="submit"
+          isPending={reset.isPending}
+          pendingLabel="Guardando..."
+          blocked={!password}
+        >
           Guardar
         </ActionButton>
       </form>

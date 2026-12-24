@@ -74,6 +74,21 @@ const textSize = createStoredValue<number>(
 );
 const hideBots = createStoredValue<boolean>('hide-bot-messages', raw => raw === 'true', String);
 
+function parseList(raw: string | null): readonly string[] {
+  try {
+    const list: unknown = JSON.parse(raw ?? '[]');
+    return Array.isArray(list) ? list.filter(item => typeof item === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Llaves de acceso que tiene este equipo. El navegador no se lo dice a ninguna página, así que se
+ * anota cuando se crea o se usa una. No son secretas: solo identifican a cada llave.
+ */
+const keysHere = createStoredValue<readonly string[]>('passkeys-here', parseList, JSON.stringify);
+
 function applyTextSize(): void {
   document.documentElement.style.setProperty('--reading-size', `${textSize.get()}px`);
 }
@@ -87,6 +102,19 @@ export function startTextSize(): void {
 /** Tamaño del texto del chat y del agente, en px. */
 export function useTextSize(): [number, (size: number) => void] {
   return useStoredValue(textSize);
+}
+
+export function useKeysHere(): [readonly string[], (keys: readonly string[]) => void] {
+  return useStoredValue(keysHere);
+}
+
+export function rememberKeysHere(...keys: string[]): void {
+  keysHere.set([...new Set([...keysHere.get(), ...keys])]);
+}
+
+/** Ya no se sabe si queda alguna de las anotadas: al agregar otra, el equipo lo dirá. */
+export function forgetKeyHere(key: string): void {
+  if (keysHere.get().includes(key)) keysHere.set([]);
 }
 
 export function useHideBots(): [boolean, (hide: boolean) => void] {

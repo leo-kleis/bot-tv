@@ -16,7 +16,13 @@ from starlette.responses import JSONResponse, RedirectResponse, Response
 from starlette.routing import Mount, Route
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from bot_tv.accounts import AccessError, OpenedKeys, SignInMethod
+from bot_tv.accounts import (
+    INVALID_EMAIL_MSG,
+    AccessError,
+    OpenedKeys,
+    SignInMethod,
+    is_allowed_email,
+)
 from bot_tv.audit import Action, AuditUnavailableError
 from bot_tv.config import (
     ServerConfig,
@@ -47,9 +53,7 @@ from bot_tv.web.api.helpers import (
     handle_audit_unavailable,
 )
 from bot_tv.web.api.session import (
-    INVALID_EMAIL_MSG,
     PRIVACY_VERSION,
-    is_email,
     request_origin,
 )
 from bot_tv.web.files import SmartCacheStaticFiles, revalidated_file
@@ -58,6 +62,7 @@ from bot_tv.web.gate import (
     INSTALL_API_PATH,
     INSTALL_PATH,
     install_cookie,
+    is_local,
     is_same_machine,
     protect_response,
     refuse,
@@ -231,7 +236,7 @@ def create_install_app(installation: _Installation) -> Starlette:
         config = installation.require_config()
         body = await _parse_body(request)
         email, password = _get_str(body, "email"), body.get("password")
-        if not is_email(email):
+        if not is_allowed_email(email):
             return _err(INVALID_EMAIL_MSG)
         opened = await _create_owner(
             config,
@@ -339,7 +344,7 @@ async def _register_owner(
         # que faltan.
         await services.settings.save(
             {
-                SettingName.PUBLIC_URL: request_origin(request),
+                SettingName.PUBLIC_URL: _address_for_links(request),
                 SettingName.INSTALL_STEP: FIRST_OWNER_STEP,
             }
         )
@@ -355,6 +360,18 @@ async def _register_owner(
         step.detail["account"] = owner.number
         await _keep_what_was_there(services, owner.id)
     return await services.access.enter(owner, visitor, SignInMethod.INSTALL)
+
+
+def _address_for_links(request: Request) -> str:
+    """Con qué dirección abren la app los enlaces de los correos.
+
+    Este equipo tiene varios nombres, y para el navegador son sitios distintos: con otro
+    no servirían la sesión ni las llaves de acceso, que solo funcionan en `localhost`.
+    """
+    if not is_local(request.scope):
+        return request_origin(request)
+    port = f":{request.url.port}" if request.url.port else ""
+    return f"{request.url.scheme}://localhost{port}"
 
 
 async def _keep_what_was_there(services: Services, owner_id: UUID) -> None:

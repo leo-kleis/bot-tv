@@ -5,13 +5,13 @@ import { Link } from 'react-router';
 import { invitationQuery, register } from '@/api/session';
 import { ActionButton } from '@/components/action-button';
 import { EntryPage } from '@/components/entry-page';
-import { Field, NewPasswordField } from '@/components/form-fields';
+import { EmailField, NewPasswordFields } from '@/components/form-fields';
 import { Notice } from '@/components/notice';
 import { Checkbox } from '@/components/ui/checkbox';
 import { LoadingState } from '@/components/view-states';
+import { isAllowedEmail } from '@/lib/email';
 import { formatShortDateTime } from '@/lib/format';
 import { INLINE_LINK } from '@/lib/link';
-import { isLongEnough } from '@/lib/password';
 import { ENTRY_PATHS } from '@/lib/paths';
 
 import { useLinkKey } from './entry-params';
@@ -44,9 +44,8 @@ export function RegisterPage() {
   const privacyId = useId();
   const invitation = useQuery(invitationQuery(linkKey));
   const [typedEmail, setTypedEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [password, setPassword] = useState<string | null>(null);
   const [acceptsPrivacy, setAcceptsPrivacy] = useState(false);
-  const [isChecked, setIsChecked] = useState(false);
   const create = useMutation({ mutationFn: register });
 
   if (invitation.isPending) return <LoadingState>Abriendo la invitación...</LoadingState>;
@@ -70,10 +69,14 @@ export function RegisterPage() {
   const email = invitation.data.email ?? typedEmail;
   if (create.isSuccess) return <EmailSent email={email} />;
 
+  let missing: string | null = null;
+  if (!isAllowedEmail(email)) missing = 'Falta un correo de Gmail.';
+  else if (!password) missing = 'Falta la contraseña, escrita igual dos veces.';
+  else if (!acceptsPrivacy) missing = 'Falta marcar que leíste qué se registra.';
+
   function submit(event: FormEvent): void {
     event.preventDefault();
-    setIsChecked(true);
-    if (!acceptsPrivacy || !isLongEnough(password) || create.isPending) return;
+    if (missing !== null || !password || create.isPending) return;
     create.mutate({ key: linkKey, email, password, accepts_privacy: acceptsPrivacy });
   }
 
@@ -84,51 +87,40 @@ export function RegisterPage() {
       notice={create.error && <Notice tone="error">{create.error.message}</Notice>}
     >
       <form className="grid gap-4" onSubmit={submit}>
-        <Field
+        <EmailField
           label="Correo"
-          type="email"
           autoComplete="username"
-          required
           readOnly={invitation.data.email !== null}
           value={email}
           onChange={event => setTypedEmail(event.target.value)}
         />
-        <NewPasswordField
-          label="Contraseña"
-          value={password}
-          error={isChecked && !isLongEnough(password) ? 'Le faltan caracteres.' : null}
-          onChange={event => setPassword(event.target.value)}
-        />
-        <div className="grid gap-1.5">
-          <div className="flex items-start gap-2.5 text-body-sm text-soft-foreground">
-            <Checkbox
-              id={privacyId}
-              checked={acceptsPrivacy}
-              aria-invalid={isChecked && !acceptsPrivacy ? true : undefined}
-              aria-describedby={isChecked && !acceptsPrivacy ? `${privacyId}-error` : undefined}
-              onCheckedChange={checked => setAcceptsPrivacy(checked === true)}
-            />
-            <label htmlFor={privacyId}>
-              Leí{' '}
-              <a
-                href={ENTRY_PATHS.privacy}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={INLINE_LINK}
-              >
-                qué se registra y por cuánto tiempo
-                <span className="sr-only"> (se abre en otra pestaña)</span>
-              </a>
-              .
-            </label>
-          </div>
-          {isChecked && !acceptsPrivacy && (
-            <p id={`${privacyId}-error`} role="alert" className="text-caption text-destructive">
-              Márcalo para crear la cuenta.
-            </p>
-          )}
+        <NewPasswordFields label="Contraseña" onChange={setPassword} />
+        <div className="flex items-start gap-2.5 text-body-sm text-soft-foreground">
+          <Checkbox
+            id={privacyId}
+            checked={acceptsPrivacy}
+            onCheckedChange={checked => setAcceptsPrivacy(checked === true)}
+          />
+          <label htmlFor={privacyId}>
+            Leí{' '}
+            <a
+              href={ENTRY_PATHS.privacy}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={INLINE_LINK}
+            >
+              qué se registra y por cuánto tiempo
+              <span className="sr-only"> (se abre en otra pestaña)</span>
+            </a>
+            .
+          </label>
         </div>
-        <ActionButton type="submit" isPending={create.isPending} pendingLabel="Creando...">
+        <ActionButton
+          type="submit"
+          isPending={create.isPending}
+          pendingLabel="Creando..."
+          missing={missing}
+        >
           Crear cuenta
         </ActionButton>
       </form>

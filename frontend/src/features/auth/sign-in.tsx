@@ -6,6 +6,7 @@ import { Link } from 'react-router';
 
 import { ActionButton } from '@/components/action-button';
 import { EntryPage } from '@/components/entry-page';
+import { MAX_EMAIL_LENGTH } from '@/lib/email';
 import { LINK } from '@/lib/link';
 import { ApiError } from '@/api/client';
 import { answerWithPasskey } from '@/api/passkeys';
@@ -21,7 +22,7 @@ import { Field, PasswordField } from '@/components/form-fields';
 import { Notice } from '@/components/notice';
 import { TwitchIcon } from '@/components/twitch-icon';
 import { Button } from '@/components/ui/button';
-import { useTwitchTrip } from '@/hooks/use-twitch-trip';
+import { useOutsideTrip } from '@/hooks/use-outside-trip';
 import { formatTime } from '@/lib/format';
 import { describePasskeyError } from '@/lib/passkey-error';
 import { ENTRY_PATHS } from '@/lib/paths';
@@ -111,6 +112,7 @@ function PasswordForm({ takesFocus, isMain, onSignedIn }: PasswordFormProps) {
         autoFocus={takesFocus}
         label="Correo o usuario de Twitch"
         autoComplete="username"
+        maxLength={MAX_EMAIL_LENGTH}
         autoCapitalize="none"
         spellCheck={false}
         required
@@ -176,6 +178,7 @@ function CodePage({
           label="Código"
           inputMode="numeric"
           autoComplete="one-time-code"
+          minLength={CODE_LENGTH}
           maxLength={CODE_LENGTH}
           required
           className="text-center text-h3 tracking-[0.4em] tabular-nums"
@@ -220,7 +223,7 @@ export function SignInPage() {
     else enterApp(params.returnTo);
   }
 
-  const twitch = useTwitchTrip(startTwitchSignIn, error => setFailure(error.message));
+  const twitch = useOutsideTrip(startTwitchSignIn, error => setFailure(error.message));
   const passkey = useMutation({
     mutationFn: async () => signInWithPasskey(await answerWithPasskey()),
     onSuccess: finish,

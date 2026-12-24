@@ -2,12 +2,15 @@ import type {
   AuthenticationResponseJSON,
   PublicKeyCredentialCreationOptionsJSON,
   PublicKeyCredentialRequestOptionsJSON,
+  RegistrationResponseJSON,
 } from '@simplewebauthn/browser';
 import { startAuthentication, startRegistration } from '@simplewebauthn/browser';
 import { queryOptions } from '@tanstack/react-query';
 import { z } from 'zod';
 
 import { withIdentity } from '@/lib/identity';
+import { isAlreadyHere } from '@/lib/passkey-error';
+import { forgetKeyHere, rememberKeysHere } from '@/lib/storage';
 
 import { apiGet, apiPost, ignoredSchema, listOf } from './client';
 
@@ -27,6 +30,8 @@ const requestSchema = z.object({
 
 const passkeySchema = z.object({
   id: z.string(),
+  /** Con que la reconoce el equipo que la tiene. */
+  credential_id: z.string(),
   name: z.string(),
   /** Dirección donde se creó: solo sirve ahí. */
   site: z.string(),
@@ -50,12 +55,27 @@ export async function addPasskey(): Promise<void> {
   const { options, attempt } = await withIdentity(() =>
     apiPost('/api/me/passkeys/start', {}, creationSchema)
   );
-  const credential = await startRegistration({ optionsJSON: options });
-  await apiPost('/api/me/passkeys', { attempt, credential }, ignoredSchema);
+  try {
+    const credential = await startRegistration({ optionsJSON: options });
+    await apiPost('/api/me/passkeys', { attempt, credential }, ignoredSchema);
+    rememberIfHere(credential);
+  } catch (error) {
+    // El equipo dice que ya tiene una de la cuenta, pero no cuál.
+    if (error instanceof Error && isAlreadyHere(error)) {
+      rememberKeysHere(...(options.excludeCredentials ?? []).map(({ id }) => id));
+    }
+    throw error;
+  }
 }
 
-export function removePasskey(id: string): Promise<unknown> {
-  return withIdentity(() => apiPost('/api/me/passkeys/remove', { id }, ignoredSchema));
+/** Una llave de otro equipo, como la del teléfono leyendo un código QR, no queda en este. */
+function rememberIfHere(credential: RegistrationResponseJSON | AuthenticationResponseJSON): void {
+  if (credential.authenticatorAttachment !== 'cross-platform') rememberKeysHere(credential.id);
+}
+
+export async function removePasskey(passkey: Passkey): Promise<void> {
+  await withIdentity(() => apiPost('/api/me/passkeys/remove', { id: passkey.id }, ignoredSchema));
+  forgetKeyHere(passkey.credential_id);
 }
 
 export interface PasskeyAnswer {
@@ -66,5 +86,7 @@ export interface PasskeyAnswer {
 /** Pide una llave al equipo. Sirve para entrar y para confirmar quién es. */
 export async function answerWithPasskey(): Promise<PasskeyAnswer> {
   const { options, attempt } = await apiPost('/api/session/passkey/start', {}, requestSchema);
-  return { attempt, credential: await startAuthentication({ optionsJSON: options }) };
+  const credential = await startAuthentication({ optionsJSON: options });
+  rememberIfHere(credential);
+  return { attempt, credential };
 }

@@ -1,6 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode } from 'react';
-import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, Navigate, type RouteObject } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 
@@ -16,7 +15,7 @@ import {
   VerifyEmailPage,
 } from '@/features/auth';
 import { InstallPage } from '@/features/install';
-import { reloadWhenRestored } from '@/lib/leave';
+import { mountApp, reloadWhenRestored } from '@/lib/leave';
 import { ENTRY_PATHS } from '@/lib/paths';
 
 import { ViewError } from './view-error';
@@ -44,7 +43,8 @@ export function start(root: HTMLElement): void {
   reloadWhenRestored(() => true);
   // Un enlace del correo pegado en esta misma pestaña solo cambia lo que va después del `#`.
   window.addEventListener('hashchange', () => window.location.reload());
-  createRoot(root).render(
+  mountApp(
+    root,
     <StrictMode>
       <QueryClientProvider client={createQueryClient()}>
         <RouterProvider router={createBrowserRouter(routes)} />

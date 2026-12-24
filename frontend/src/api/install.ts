@@ -29,7 +29,10 @@ const installSchema = z.object({
   client_id: z.string().nullish(),
   email: z.string().optional(),
   channel: z.string().nullish(),
-  has_mail: z.boolean().optional(),
+  google_redirect_uri: z.string().optional(),
+  google_client_id: z.string().nullish(),
+  /** Cuenta conectada para enviar los correos. */
+  mail_address: z.string().nullish(),
 });
 export type InstallState = z.infer<typeof installSchema>;
 
@@ -84,9 +87,19 @@ export function saveTwitchApp(data: {
   return withIdentity(() => apiPost('/api/install/twitch', data, ignoredSchema));
 }
 
-/** Envía una prueba con esa cuenta de Gmail, y la guarda si salió. */
-export function tryMail(data: { address: string; password: string }): Promise<unknown> {
-  return withIdentity(() => apiPost('/api/install/mail', data, ignoredSchema));
+/** Página de Google donde se da el permiso para enviar. Sin claves, usa las ya guardadas. */
+export function connectMail(app?: {
+  client_id: string;
+  client_secret: string;
+}): Promise<{ url: string }> {
+  return withIdentity(() =>
+    apiPost('/api/install/mail', { ...app }, z.object({ url: z.string() }))
+  );
+}
+
+/** Envía una prueba, que además confirma el correo de quien administra. */
+export function testMail(): Promise<unknown> {
+  return apiPost('/api/install/mail/test', {}, ignoredSchema);
 }
 
 /** Da por hecho un paso. Decir cuál evita saltarse uno con dos clics seguidos. */

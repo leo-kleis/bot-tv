@@ -18,7 +18,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { useBackToClose } from '@/hooks/use-back-to-close';
-import { useTwitchTrip } from '@/hooks/use-twitch-trip';
+import { useOutsideTrip } from '@/hooks/use-outside-trip';
 import { focusFirstField } from '@/lib/focus';
 import { useIdentityQuestion } from '@/lib/identity';
 import { describePasskeyError } from '@/lib/passkey-error';
@@ -78,7 +78,7 @@ function Ways({ onConfirmed }: { onConfirmed: () => void }) {
     mutationFn: async () => confirmIdentity(await answerWithPasskey()),
     onSuccess: onConfirmed,
   });
-  const twitch = useTwitchTrip(() => confirmWithTwitch(path));
+  const twitch = useOutsideTrip(() => confirmWithTwitch(path));
 
   if (usesPassword || (!canUsePasskey && !canUseTwitch)) {
     return <PasswordForm takesFocus={usesPassword} onConfirmed={onConfirmed} />;

@@ -11,7 +11,7 @@ from bot_tv.mail import Mail, MailError
 
 if TYPE_CHECKING:
     from bot_tv.accounts.models import Visitor
-    from bot_tv.config import MailAccount, ServerSettings
+    from bot_tv.config import ServerSettings
     from bot_tv.mail import Mailer
 
 LOGGER = logging.getLogger(__name__)
@@ -48,7 +48,7 @@ class Notices:
         queda en registros ni en el sitio al que se salga desde ahí. La dirección sale
         de los ajustes y no de la petición, que cualquiera puede escribir a su gusto.
         """
-        return f"{self._settings.public_url}{path}#{key}"
+        return f"{self._settings.public_url}{path}{f'#{key}' if key else ''}"
 
     def verify_email(self, to: str, key: str) -> None:
         self._send(to, self._verification(key))
@@ -63,9 +63,9 @@ class Notices:
             ("Confirmar", self.link(VERIFY_PATH, key)),
         )
 
-    async def try_sender(self, sender: MailAccount, to: str, key: str) -> None:
-        """Envía ahora mismo con una cuenta nueva. Falla con `MailError`."""
-        await self._mailer.send(to, self._verification(key), sender)
+    async def try_sender(self, to: str, key: str) -> None:
+        """Envía ahora mismo, para saber si sale. Falla con `MailError`."""
+        await self._mailer.send(to, self._verification(key))
 
     def change_email(self, to: str, key: str) -> None:
         self._send(

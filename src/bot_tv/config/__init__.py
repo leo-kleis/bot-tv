@@ -17,6 +17,7 @@ from bot_tv.config.server_config import (
     save_server_config,
 )
 from bot_tv.config.server_settings import (
+    GoogleApp,
     MailAccount,
     ServerSettings,
     SettingName,
@@ -25,6 +26,7 @@ from bot_tv.config.server_settings import (
 from bot_tv.config.vault import SealError, Vault, get_vault, init_vault
 
 __all__ = [
+    "GoogleApp",
     "MailAccount",
     "SealError",
     "ServerConfig",

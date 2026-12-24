@@ -1,4 +1,3 @@
-import { browserSupportsWebAuthn } from '@simplewebauthn/browser';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { KeyRound, Laptop, Smartphone } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
@@ -15,19 +14,15 @@ import {
   meQuery,
   type Protection,
 } from '@/api/me';
-import {
-  addPasskey,
-  type Passkey,
-  PASSKEYS_KEY,
-  passkeysQuery,
-  removePasskey,
-} from '@/api/passkeys';
+import { type Passkey, PASSKEYS_KEY, passkeysQuery, removePasskey } from '@/api/passkeys';
 import { sessionQuery } from '@/api/session';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { LineButton, Section, SettingLine } from '@/components/section';
 import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
 import { ErrorState, LoadingState } from '@/components/view-states';
+import { useAddPasskey } from '@/hooks/use-add-passkey';
+import { useRescueFocus } from '@/hooks/use-rescue-focus';
 import { formatDate } from '@/lib/format';
 import { describePasskeyError } from '@/lib/passkey-error';
 import { notify } from '@/live';
@@ -46,7 +41,7 @@ function PasskeyLine({ passkey, onRemoved }: RemovableProps & { passkey: Passkey
   const queryClient = useQueryClient();
   const [isAsking, setIsAsking] = useState(false);
   const remove = useMutation({
-    mutationFn: () => removePasskey(passkey.id),
+    mutationFn: () => removePasskey(passkey),
     onSuccess: async () => {
       notify.success(`Quitaste la llave ${passkey.name}.`);
       await queryClient.invalidateQueries({ queryKey: PASSKEYS_KEY });
@@ -60,7 +55,6 @@ function PasskeyLine({ passkey, onRemoved }: RemovableProps & { passkey: Passkey
         variant="ghost"
         aria-label={`Quitar la llave ${passkey.name}`}
         blocked={remove.isPending}
-
         onClick={() => setIsAsking(true)}
       >
         Quitar
@@ -84,18 +78,16 @@ function PasskeyLine({ passkey, onRemoved }: RemovableProps & { passkey: Passkey
 
 function Passkeys() {
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const queryClient = useQueryClient();
   const { data: passkeys, error, refetch } = useQuery(passkeysQuery());
-  const canUse = useQuery(sessionQuery()).data?.can_use_passkey ?? false;
-  const canAdd = canUse && browserSupportsWebAuthn();
-  const add = useMutation({
-    mutationFn: addPasskey,
-    onSuccess: () => {
-      notify.success('Llave de acceso agregada. Ya puedes entrar con ella.');
-      void queryClient.invalidateQueries({ queryKey: PASSKEYS_KEY });
-    },
-    onError: cause => notify.error(describePasskeyError(cause, true)),
-  });
+  const { add, canUse, canAdd, isHere } = useAddPasskey();
+  useRescueFocus(canAdd, () => headingRef.current);
+
+  function start(): void {
+    add.mutate(undefined, {
+      onSuccess: () => notify.success('Llave de acceso agregada. Ya puedes entrar con ella.'),
+      onError: cause => notify.error(describePasskeyError(cause, true)),
+    });
+  }
 
   return (
     <Section
@@ -103,12 +95,7 @@ function Passkeys() {
       headingRef={headingRef}
       extra={
         canAdd && (
-          <LineButton
-            variant="secondary"
-            blocked={add.isPending}
-
-            onClick={() => add.mutate()}
-          >
+          <LineButton variant="secondary" blocked={add.isPending} onClick={start}>
             {add.isPending && <Spinner aria-hidden="true" />}
             {add.isPending ? 'Esperando la llave...' : 'Agregar llave'}
           </LineButton>
@@ -117,7 +104,8 @@ function Passkeys() {
     >
       <p className="text-body-sm text-muted-foreground">
         Entra con la huella, el rostro o el PIN de este equipo, sin escribir la contraseña.
-        {!canAdd && ' Solo se pueden agregar en la dirección pública de la app o en localhost.'}
+        {isHere && ' Este ya tiene la suya: para agregar la de otro, entra desde él.'}
+        {!canUse && ' Solo se pueden agregar en la dirección pública de la app o en localhost.'}
       </p>
       {error && <ErrorState message={error.message} onRetry={() => void refetch()} />}
       {passkeys && passkeys.length > 0 && (
@@ -172,7 +160,6 @@ function DeviceLine({ device, onRemoved }: RemovableProps & { device: Device }) 
           variant="ghost"
           aria-label={`Cerrar sesión en ${name}, ${address}`}
           blocked={close.isPending}
-
           onClick={() => close.mutate(id)}
         >
           Cerrar sesión

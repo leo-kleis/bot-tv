@@ -1,3 +1,6 @@
+import type { ReactNode } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+
 import { ENTRY_PATHS, PATHS, SETTINGS_PATHS } from './paths';
 
 const SIGN_IN = ENTRY_PATHS.signIn;
@@ -15,13 +18,27 @@ export function safeReturnPath(path: string | null): string {
   return path !== null && views.includes(path) ? path : '/';
 }
 
+let mountedApp: Root | null = null;
+
+/** Dibuja la app en la página, de la que después se retira con `leaveTo`. */
+export function mountApp(container: HTMLElement, app: ReactNode): void {
+  mountedApp = createRoot(container);
+  mountedApp.render(app);
+}
+
 /**
  * Va a otra página cargándola de nuevo: nada de una cuenta queda en la memoria de la siguiente. La
  * página se vacía antes, porque el navegador la guarda tal como está para el botón atrás.
  */
 export function leaveTo(url: string): void {
-  document.body.replaceChildren();
+  document.body.hidden = true;
   window.location.replace(url);
+  // Cuando React termine lo que esté dibujando: quitarle la página a la mitad lo hace fallar.
+  queueMicrotask(() => {
+    mountedApp?.unmount();
+    mountedApp = null;
+    document.body.replaceChildren();
+  });
 }
 
 let isLeaving = false;

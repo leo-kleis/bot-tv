@@ -10,7 +10,8 @@ import { ENTRY_PATHS } from '@/lib/paths';
 
 import { CodeStep, DatabaseStep, MasterKeyStep, OwnerStep } from './before-account';
 import { InstallLayout } from './install-layout';
-import { ChannelStep, MailStep, SaveKeyStep, TwitchStep } from './with-account';
+import { MailStep } from './mail-step';
+import { ChannelStep, SaveKeyStep, TwitchStep } from './with-account';
 
 const NOT_FOUND = 404;
 /** Lo que tarda el instalador en cerrarse y la app en abrir en su lugar. */

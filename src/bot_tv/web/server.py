@@ -86,8 +86,12 @@ from bot_tv.web.api.install import (
     endpoint_copy_master_key,
     endpoint_get_install,
     endpoint_next_step,
-    endpoint_save_mail,
     endpoint_save_twitch_app,
+)
+from bot_tv.web.api.mail import (
+    endpoint_connect_mail,
+    endpoint_google_callback,
+    endpoint_test_mail,
 )
 from bot_tv.web.api.me import (
     endpoint_add_passkey,
@@ -123,6 +127,7 @@ from bot_tv.web.files import (
 )
 from bot_tv.web.gate import (
     CALLBACK_PATH,
+    GOOGLE_CALLBACK_PATH,
     HEALTH_PATH,
     INSTALL_API_PATH,
     INSTALL_PATH,
@@ -228,7 +233,8 @@ def create_app(
                 "next": endpoint_next_step,
                 "key-copy": endpoint_copy_master_key,
                 "twitch": endpoint_save_twitch_app,
-                "mail": endpoint_save_mail,
+                "mail": endpoint_connect_mail,
+                "mail/test": endpoint_test_mail,
             }.items()
         ),
         # Cuentas de Twitch y bot (Configuración)
@@ -242,6 +248,7 @@ def create_app(
             methods=["POST"],
         ),
         Route(CALLBACK_PATH, endpoint_twitch_callback, methods=["GET"]),
+        Route(GOOGLE_CALLBACK_PATH, endpoint_google_callback, methods=["GET"]),
         Route("/api/bot/start", endpoint_start_bot, methods=["POST"]),
         # REST API
         Route("/api/sync_followers", endpoint_sync_followers, methods=["POST"]),
