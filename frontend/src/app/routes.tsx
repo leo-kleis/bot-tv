@@ -6,7 +6,7 @@ import { AppShell } from './app-shell';
 import { BotGate } from './bot-gate';
 import { NotFound } from './not-found';
 import { ViewError } from './view-error';
-import { Agent, Analytics, Chat, Community, Settings, Stream } from './views';
+import { Admin, Agent, Analytics, Chat, Community, Settings, Stream } from './views';
 
 /** Las rutas de la app. `handle.title` nombra la vista en la pestaña del navegador y en su título. */
 export const routes: RouteObject[] = [
@@ -31,6 +31,11 @@ export const routes: RouteObject[] = [
             path: `${PATHS.settings}/:section?`,
             element: <Settings />,
             handle: { title: 'Configuración' },
+          },
+          {
+            path: `${PATHS.admin}/:section?`,
+            element: <Admin />,
+            handle: { title: 'Administración' },
           },
           { path: '*', element: <NotFound />, handle: { title: 'Página no encontrada' } },
         ],

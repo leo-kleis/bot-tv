@@ -23,11 +23,12 @@ import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { UserAvatar } from '@/components/user-avatar';
 import { useOutsideTrip } from '@/hooks/use-outside-trip';
+import { useRescueFocus } from '@/hooks/use-rescue-focus';
 import { formatDate } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { notify } from '@/live';
 
-import { ROLE_LABELS } from './login-result';
+import { ROLE_LABELS } from '@/hooks/use-login-result';
 
 const PURPOSE: Record<AccountRole, string> = {
   broadcaster: 'Tu canal: chat, directo, seguidores y moderación.',
@@ -65,22 +66,14 @@ function accountStatus(account: TwitchAccount): AccountStatus {
   return { icon: CircleCheck, label: 'Conectada', tone: 'text-success' };
 }
 
-interface DisconnectButtonProps {
-  account: TwitchAccount;
-  blocked: boolean;
-  /** La cuenta ya no está, y con ella este botón: hay que darle el foco a otro. */
-  onDisconnected: () => void;
-}
-
-function DisconnectButton({ account, blocked, onDisconnected }: DisconnectButtonProps) {
+function DisconnectButton({ account, blocked }: { account: TwitchAccount; blocked: boolean }) {
   const queryClient = useQueryClient();
   const [isAsking, setIsAsking] = useState(false);
   const disconnect = useMutation({
     mutationFn: () => disconnectAccount(account.role),
-    onSuccess: async () => {
+    onSuccess: () => {
       notify.success(`Cuenta ${account.username} desconectada.`);
-      await queryClient.invalidateQueries({ queryKey: ACCOUNTS_KEY });
-      requestAnimationFrame(onDisconnected);
+      return queryClient.invalidateQueries({ queryKey: ACCOUNTS_KEY });
     },
     onError: error => notify.error(error.message),
     onSettled: () => setIsAsking(false),
@@ -133,6 +126,8 @@ export function AccountRow({ account, isOptional, blocked, failure }: AccountRow
   // Con la cuenta en orden no hay nada que conectar: el botón solo confundiría.
   const needsConnection = !isConnected || advice !== undefined;
   const connectRef = useRef<HTMLButtonElement>(null);
+  // Al desconectarla se va también su botón, que tenía el foco.
+  useRescueFocus(isConnected, () => connectRef.current);
   const connectLabel = isLeaving
     ? 'Abriendo Twitch...'
     : isConnected
@@ -177,13 +172,7 @@ export function AccountRow({ account, isOptional, blocked, failure }: AccountRow
           {advice && <p className="mt-0.5 text-body-sm text-soft-foreground">{advice}</p>}
         </div>
         <div className="flex flex-wrap gap-2 phone:w-full phone:*:flex-1">
-          {isConnected && (
-            <DisconnectButton
-              account={account}
-              blocked={blocked || isLeaving}
-              onDisconnected={() => connectRef.current?.focus()}
-            />
-          )}
+          {isConnected && <DisconnectButton account={account} blocked={blocked || isLeaving} />}
           {needsConnection && (
             <Button
               ref={connectRef}

@@ -68,6 +68,11 @@ class Runtimes:
         """El de una cuenta, si alguien ya lo necesitó."""
         return self._runtimes.get(account_id)
 
+    async def restart_running(self) -> None:
+        """Vuelve a iniciar los que están en marcha: cambió algo de todo el servidor."""
+        running = [r for r in self._runtimes.values() if r.is_started]
+        await asyncio.gather(*(runtime.restart() for runtime in running))
+
     def someone_is_here(self, account: AppAccount) -> None:
         """Alguien de la cuenta abrió la app."""
         if resting := self._resting.pop(account.id, None):

@@ -1,7 +1,9 @@
-import { useState } from 'react';
-import { useLocation, useSearchParams } from 'react-router';
+import { useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 
 import type { AccountRole } from '@/api/accounts';
+import { SETTINGS_PATHS } from '@/lib/paths';
+import { notify } from '@/live';
 
 export const ROLE_LABELS: Record<AccountRole, string> = { bot: 'Bot', broadcaster: 'Streamer' };
 
@@ -54,4 +56,22 @@ export function useLoginResult(): LoginResult | null {
   // Se lee una vez: la dirección se limpia para que recargar no lo repita.
   const [result] = useState(() => parseResult(pathname, params));
   return result;
+}
+
+/** Al volver de Twitch: avisa una vez cómo salió y deja la dirección sin el resultado. */
+export function useAnnounceLogin(result: LoginResult | null): void {
+  const navigate = useNavigate();
+  const isAnnounced = useRef(false);
+  useEffect(() => {
+    if (!result || isAnnounced.current) return;
+    isAnnounced.current = true;
+    if (result.isConfirmed) notify.success('Confirmado. Ahora puedes hacer el cambio.');
+    else if (!result.failure && result.role) {
+      notify.success(`Cuenta ${ROLE_LABELS[result.role]} conectada.`);
+    } else if (result.failure && result.path !== SETTINGS_PATHS.twitch) {
+      // En Twitch el fallo se escribe junto a la cuenta.
+      notify.error(result.failure);
+    }
+    void navigate(result.path, { replace: true });
+  }, [result, navigate]);
 }

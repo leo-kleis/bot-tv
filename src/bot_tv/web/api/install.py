@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime
 
 from starlette.requests import Request
 from starlette.responses import Response
@@ -103,15 +104,21 @@ async def endpoint_next_step(request: Request) -> Response:
     return _ok({"step": STEPS[position]})
 
 
-@while_installing
-async def endpoint_copy_master_key(request: Request) -> Response:
-    """La copia que se guarda fuera del servidor. Es la única vez que sale de él."""
+async def copy_master_key(request: Request) -> Response:
+    """La copia que se guarda fuera del servidor. Solo así sale de él."""
     services, session = get_services(request), get_session(request)
     require_confirmed(session)
     actor = get_visitor(request, services).as_actor(session.account, session.id)
     await services.audit.record(AuditEvent(actor, Action.DOWNLOAD_MASTER_KEY))
+    now = datetime.now(UTC).isoformat()
+    await services.settings.save({SettingName.MASTER_KEY_COPIED_AT: now})
     key = format_master_key(services.vault.master_key)
     return _ok({"text": _KEY_FILE_TEXT.format(key=key)})
+
+
+@while_installing
+async def endpoint_copy_master_key(request: Request) -> Response:
+    return await copy_master_key(request)
 
 
 @while_installing

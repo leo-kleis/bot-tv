@@ -36,6 +36,10 @@ class SettingName(StrEnum):
     LOG_RETENTION_DAYS = "log_retention_days"
     # Dónde se piden los datos propios. Es público: lo muestra el aviso de privacidad.
     PRIVACY_CONTACT = "privacy_contact"
+    # Cuándo se descargó la última copia de la clave maestra.
+    MASTER_KEY_COPIED_AT = "master_key_copied_at"
+    # "2026-12:63400": las operaciones que se le pidieron a la base este mes.
+    DATABASE_USAGE = "database_usage"
     INSTALL_STEP = "install_step"
 
 
@@ -178,6 +182,14 @@ class ServerSettings:
     @property
     def privacy_contact(self) -> str | None:
         return self._values.get(SettingName.PRIVACY_CONTACT)
+
+    @property
+    def master_key_copied_at(self) -> str | None:
+        return self._values.get(SettingName.MASTER_KEY_COPIED_AT)
+
+    @property
+    def database_usage(self) -> str | None:
+        return self._values.get(SettingName.DATABASE_USAGE)
 
     @property
     def audit_retention(self) -> timedelta:

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
 
-/** Otro nombre que el de la ida a Twitch: a Correos se vuelve de los dos. */
+/** Otro nombre que el de la ida a Twitch: a Servidor se vuelve de los dos. */
 const RESULT_PARAM = 'google';
 export const CONNECTED = 'connected';
 export const WRONG_APP = 'wrong_app';

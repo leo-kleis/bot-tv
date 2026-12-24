@@ -97,7 +97,7 @@ Aprobada el 2026-12-23. Construida en `frontend/src/features/install/`. Solo se 
 
 ### Configuración por secciones
 
-Aprobada el 2026-12-23. Construida en `frontend/src/features/settings/`. Quien administra ve además Correos, hasta que exista Administración, Servidor.
+Aprobada el 2026-12-23. Construida en `frontend/src/features/settings/`.
 
 - Tarea: cambiar lo propio de la cuenta y revisar quién ha entrado con ella
 - Plantilla: `settings` del plugin. Las secciones van a la izquierda, y en el teléfono arriba, en dos filas. Se ve una a la vez
@@ -116,7 +116,7 @@ Aprobada el 2026-12-23. Construida en `frontend/src/features/settings/`. Quien a
 
 ### Administración
 
-Aprobada el 2026-12-23. Todavía no está construida. Solo la ve quien administra la app.
+Aprobada el 2026-12-23. Construida en `frontend/src/features/admin/`. Solo la ve quien administra la app.
 
 - Tarea: saber qué hizo una cuenta y cortarle el acceso
 - Plantilla: `audit-log` del plugin para Actividad; el resto, tablas y líneas de ajustes como en Configuración
@@ -125,7 +125,7 @@ Aprobada el 2026-12-23. Todavía no está construida. Solo la ve quien administr
   2. **Cuentas:** correo, canal, estado, último acceso y acciones de hoy. La ficha suma dispositivos, errores y consultas al agente
   3. **Registros:** los técnicos del servidor, en vivo, por nivel y con búsqueda
   4. **Alertas:** las que faltan por revisar, y cuándo avisar
-  5. **Servidor:** aplicación de Twitch, correo, dirección pública, uso de la base, cuánto se guarda, clave maestra y apagar
+  5. **Servidor:** aplicación de Twitch, correo, dirección pública, uso de la base, cuánto se guarda, contacto para datos personales, clave maestra y apagar
 - Acciones: filtrar, abrir un detalle, comprobar la auditoría, exportar, invitar, cerrar sesiones, suspender y reactivar, pausar los registros, marcar una alerta como revisada, cambiar los servicios, probar el correo, descargar la clave maestra, apagar el servidor
 - Totales: el pie de Actividad es la suma de lo que muestran los filtros; "3 cuentas, 2 conectadas" sale de la misma tabla
 
@@ -164,6 +164,20 @@ Aprobada el 2026-12-23. Todavía no está construida.
 ## Cambios
 
 La entrada más reciente va primero (`GOV-005`).
+
+### 2026-12-24 · Administración
+
+Pedido por: leo-kleis.
+
+| Qué cambió | Reglas | Por qué |
+|---|---|---|
+| Se construyen Actividad, Cuentas, Registros, Alertas y Servidor | `LAY-020`, `PAT-029`, `CNT-026` | Maqueta aprobada |
+| En el teléfono, las tablas dejan solo las columnas que se necesitan para elegir una fila; el resto está en su detalle | `A11Y-017`, `LAY-001` | Seis columnas no caben |
+| El detalle dice cada dato con su nombre, no con el interno de la app | `CNT-026` | Lo lee una persona |
+| Se suma el contacto para datos personales, que sale en el aviso de privacidad | `CNT-026` | La ley pide decir a quién escribirle |
+| Correos pasa de Configuración a Servidor | `PAT-029` | Es del servidor y no de una cuenta |
+| El menú de secciones dice cuántas alertas faltan por revisar (`section-layout`) | `PAT-001` | Se ven sin entrar a buscarlas |
+| Lo elegido en un selector angosto se corta antes de la flecha (`select`) | `FND-025` | A 320 px se montaba sobre ella |
 
 ### 2026-12-24 · Configuración: Agente, Preferencias, Tus datos y Correos
 

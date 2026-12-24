@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import { saveFile } from '@/lib/download';
 import { withIdentity } from '@/lib/identity';
+import { MASTER_KEY_FILE } from '@/lib/master-key';
 
 import { apiGet, apiPost, ignoredSchema } from './client';
 
@@ -65,8 +66,6 @@ export function openWithMasterKey(masterKey: string): Promise<Next> {
 export function createOwner(data: { email: string; password: string }): Promise<Next> {
   return apiPost('/api/install/owner', data, nextSchema);
 }
-
-const MASTER_KEY_FILE = 'bot-tv-clave-maestra.txt';
 
 /** Descarga la copia de la clave maestra. */
 export async function downloadMasterKey(): Promise<void> {

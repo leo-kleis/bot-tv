@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import { DELETED_PARAM, EXPIRED_PARAM, leaveTo, RETURN_PARAM, safeReturnPath } from '@/lib/leave';
-import { PATHS, SETTINGS_PATHS } from '@/lib/paths';
+import { ADMIN_PATHS, PATHS, SETTINGS_PATHS } from '@/lib/paths';
 
 const RESULT_PARAM = 'resultado';
 
@@ -12,6 +12,7 @@ const VIEW_NAMES: Record<string, string> = {
   [PATHS.community]: 'Comunidad',
   [PATHS.agent]: 'Agente',
   ...Object.fromEntries(Object.values(SETTINGS_PATHS).map(path => [path, 'Configuración'])),
+  ...Object.fromEntries(Object.values(ADMIN_PATHS).map(path => [path, 'Administración'])),
 };
 
 interface SignInParams {

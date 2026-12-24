@@ -10,13 +10,14 @@ import asyncpg
 from bot_tv.audit.seal import AuditRow, canonical_json
 from bot_tv.database.repositories.base import BaseRepository
 
-_COLUMNS = (
+COLUMNS = (
     "id, at, expires_at, account_number, category, action, target, outcome, "
     "started_id, detail, origin, previous_seal, seal"
 )
 
 
-def _to_row(record: asyncpg.Record) -> AuditRow:
+def to_row(record: asyncpg.Record) -> AuditRow:
+    """Una fila con todas las columnas de `COLUMNS`."""
     values = dict(record)
     # PostgreSQL guarda el JSON a su manera: se vuelve a la forma que se selló.
     values["detail"] = canonical_json(json.loads(values["detail"]))
@@ -31,9 +32,9 @@ class AuditRepository(BaseRepository):
 
         Falla con `UniqueViolationError` si otra copia de la app ya usó esos números.
         """
-        # `_COLUMNS` es una constante de este módulo, no un dato de afuera.
+        # `COLUMNS` es una constante de este módulo, no un dato de afuera.
         query = f"""
-            INSERT INTO audit_log ({_COLUMNS})
+            INSERT INTO audit_log ({COLUMNS})
             SELECT * FROM unnest(
                 $1::bigint[], $2::timestamptz[], $3::timestamptz[], $4::int[],
                 $5::text[], $6::text[], $7::text[], $8::text[], $9::bigint[],
@@ -80,21 +81,21 @@ class AuditRepository(BaseRepository):
 
     async def get_page(self, after_id: int, limit: int) -> list[AuditRow]:
         """Filas siguientes a una, de la más antigua a la más nueva."""
-        # `_COLUMNS` es una constante de este módulo, no un dato de afuera.
+        # `COLUMNS` es una constante de este módulo, no un dato de afuera.
         query = f"""
-            SELECT {_COLUMNS} FROM audit_log WHERE id > $1 ORDER BY id LIMIT $2
+            SELECT {COLUMNS} FROM audit_log WHERE id > $1 ORDER BY id LIMIT $2
         """  # noqa: S608
         rows = await self._fetch(
             query, after_id, limit, context_label="página de la auditoría"
         )
-        return [_to_row(row) for row in rows]
+        return [to_row(row) for row in rows]
 
     async def get_page_of(
         self, account_number: int, after_id: int, limit: int
     ) -> list[AuditRow]:
         """Lo mismo, solo con lo de una cuenta."""
         query = f"""
-            SELECT {_COLUMNS} FROM audit_log
+            SELECT {COLUMNS} FROM audit_log
             WHERE account_number = $1 AND id > $2 ORDER BY id LIMIT $3
         """  # noqa: S608
         rows = await self._fetch(
@@ -104,7 +105,7 @@ class AuditRepository(BaseRepository):
             limit,
             context_label="página de una cuenta en la auditoría",
         )
-        return [_to_row(row) for row in rows]
+        return [to_row(row) for row in rows]
 
     async def get_checkpoint(self) -> tuple[int, bytes, bytes] | None:
         """Última fila borrada por vencer: su id, su sello y la prueba del registro."""

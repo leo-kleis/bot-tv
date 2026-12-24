@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import Coroutine
+from collections.abc import Callable, Coroutine
 from typing import TYPE_CHECKING, Any
 
 from bot_tv.mail import Mail, MailError
@@ -20,6 +20,8 @@ VERIFY_PATH = "/confirmar"
 RESET_PATH = "/recuperar"
 INVITE_PATH = "/registro"
 CLOSE_DEVICE_PATH = "/cerrar"
+ADMIN_ACCOUNTS_PATH = "/administracion/cuentas"
+ADMIN_ALERTS_PATH = "/administracion/alertas"
 SIGN_IN_PATH = "/entrar"
 
 _PROTECTION_NAMES = {
@@ -35,6 +37,8 @@ class Notices:
         self._mailer = mailer
         self._settings = settings
         self._tasks: set[asyncio.Task[None]] = set()
+        # Los correos dejaron de salir y no se arregla solo.
+        self.on_down: Callable[[str], None] | None = None
 
     @property
     def can_send(self) -> bool:
@@ -210,6 +214,30 @@ class Notices:
     def twitch_unlinked(self, to: str, role: str) -> None:
         self._changed(to, "Desvinculaste una cuenta de Twitch", f"Era la de {role}.")
 
+    def invite(self, to: str, key: str, owner: str) -> None:
+        self._send(
+            to,
+            Mail(
+                "Te invitaron a bot-tv",
+                (
+                    f"{owner} te invitó a usar bot-tv con tu canal de Twitch: chat, "
+                    "moderación, estadísticas y un agente que responde sobre él.",
+                    "El enlace es solo para este correo, sirve una vez y vence en 48 "
+                    "horas. Antes de crear la cuenta puedes leer qué se registra.",
+                ),
+                ("Crear mi cuenta", self.link(INVITE_PATH, key)),
+            ),
+        )
+
+    def alert(self, to: str, title: str, text: str, number: int | None) -> None:
+        """A quien administra. Desde ahí se cierran sesiones o se suspende."""
+        if number is None:
+            button = ("Ver las alertas", self.link(ADMIN_ALERTS_PATH, ""))
+        else:
+            path = f"{ADMIN_ACCOUNTS_PATH}?cuenta={number}"
+            button = ("Ver la cuenta", self.link(path, ""))
+        self._send(to, Mail(f"Alerta: {title.lower()}", (text,), button))
+
     def data_exported(self, to: str) -> None:
         self._changed(
             to,
@@ -256,6 +284,8 @@ class Notices:
             await self._mailer.send(to, mail)
         except MailError as e:
             LOGGER.error("Correo sin enviar: %s", e)
+            if e.needs_owner and self.on_down:
+                self.on_down(str(e))
 
     def run_later(self, work: Coroutine[Any, Any, None]) -> None:
         """Hace algo aparte. Su duración no le dice nada a quien espera la respuesta."""

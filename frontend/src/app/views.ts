@@ -9,12 +9,15 @@ const analytics = () => import('@/features/analytics');
 const community = () => import('@/features/community');
 const settings = () => import('@/features/settings');
 const agent = () => import('@/features/agent');
+const admin = () => import('@/features/admin');
 
 export const Chat = lazy(async () => ({ default: (await chat()).View }));
 export const Analytics = lazy(async () => ({ default: (await analytics()).View }));
 export const Community = lazy(async () => ({ default: (await community()).View }));
 export const Settings = lazy(async () => ({ default: (await settings()).View }));
 export const Agent = lazy(async () => ({ default: (await agent()).View }));
+// No se descarga de antemano: casi nadie la ve.
+export const Admin = lazy(async () => ({ default: (await admin()).View }));
 
 /** Descarga las demás vistas con la app ya abierta, para que cambiar entre ellas no espere a la red. */
 export function preloadViews(): void {

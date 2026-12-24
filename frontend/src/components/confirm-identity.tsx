@@ -66,12 +66,14 @@ function PasswordForm({ takesFocus, onConfirmed }: PasswordFormProps) {
   );
 }
 
+/** Las vistas que cuentan cómo salió la ida a Twitch. */
+const TWITCH_VIEWS: ReadonlySet<string> = new Set([PATHS.settings, PATHS.admin]);
+
 function Ways({ onConfirmed }: { onConfirmed: () => void }) {
   const { data: session } = useQuery(sessionQuery());
   const canUsePasskey = (session?.can_use_passkey ?? false) && browserSupportsWebAuthn();
   const path = window.location.pathname;
-  // Solo Configuración cuenta cómo salió la ida a Twitch.
-  const canUseTwitch = Boolean(session?.twitch_id) && viewOf(path) === PATHS.settings;
+  const canUseTwitch = Boolean(session?.twitch_id) && TWITCH_VIEWS.has(viewOf(path));
   const [usesPassword, setUsesPassword] = useState(false);
 
   const passkey = useMutation({

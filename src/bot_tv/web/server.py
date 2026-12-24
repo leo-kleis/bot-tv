@@ -76,6 +76,7 @@ from bot_tv.web.api import (
     endpoint_user_messages,
     me,
 )
+from bot_tv.web.api.admin import admin_routes
 from bot_tv.web.api.helpers import (
     BotUnavailableError,
     NotFoundError,
@@ -247,6 +248,7 @@ def create_app(runtimes: Runtimes, services: Services) -> Starlette:
             methods=["POST"],
         ),
         # Los ajustes del servidor, solo para quien lo administra
+        *admin_routes(),
         Route("/api/server/mail", endpoint_get_mail, methods=["GET"]),
         Route("/api/server/mail", endpoint_change_mail, methods=["POST"]),
         Route("/api/server/mail/test", endpoint_try_mail, methods=["POST"]),

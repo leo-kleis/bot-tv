@@ -85,6 +85,11 @@ class BotRuntime:
             return True
         return self.bot is not None and self.bot.current_token(account.user_id) is None
 
+    @property
+    def is_started(self) -> bool:
+        """En marcha, o intentándolo. No si se detuvo a propósito."""
+        return self._task is not None
+
     async def start(self) -> None:
         """Inicia el bot si no está en marcha."""
         async with self._lock:

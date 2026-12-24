@@ -31,7 +31,7 @@ from bot_tv.database import DatabaseConnectionError, init_pg_pool
 from bot_tv.database.repositories import AccountSecretName
 from bot_tv.install import OutdatedDatabaseError, Stage, find_stage, run_installer
 from bot_tv.runtimes import Runtimes
-from bot_tv.services import audit_folder_for, create_services
+from bot_tv.services import audit_folder_for, create_services, is_prisma_database
 from bot_tv.utils.env import (
     APP_ENV,
     GEMINI_API_KEY,
@@ -120,7 +120,8 @@ def _create_server(app: ASGIApp) -> uvicorn.Server:
 
 async def _serve(pool: asyncpg.Pool, config: ServerConfig) -> None:
     folder = audit_folder_for(config.database_url)
-    services = await create_services(pool, get_vault(), folder)
+    is_prisma = is_prisma_database(config.database_url)
+    services = await create_services(pool, get_vault(), folder, is_prisma=is_prisma)
     # Va después de leer los ajustes: si faltan tablas, no llega a tocar los tokens.
     await services.tokens.convert_legacy_tokens()
     await services.settings.import_from_environment()

@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { LogOut, Settings } from 'lucide-react';
+import { LogOut, Settings, Shield } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router';
 
 import { sessionQuery, signOut } from '@/api/session';
@@ -24,7 +24,8 @@ export function AccountMenu() {
   const { data } = useQuery(sessionQuery());
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const isSettings = viewOf(pathname) === PATHS.settings;
+  const view = viewOf(pathname);
+  const isHere = view === PATHS.settings || view === PATHS.admin;
   const needsAttention = useLive(
     state => state.bot.state === 'stopped' || state.bot.state === 'failed'
   );
@@ -47,7 +48,7 @@ export function AccountMenu() {
             aria-label={needsAttention ? 'Tu cuenta, el bot necesita atención' : 'Tu cuenta'}
             className={cn(
               'relative grid size-9 shrink-0 place-items-center rounded-full ring-ring/60 outline-offset-2 transition-shadow hover:ring-2',
-              isSettings && 'ring-2'
+              isHere && 'ring-2'
             )}
           >
             <UserAvatar
@@ -83,6 +84,16 @@ export function AccountMenu() {
             <span className="ml-auto text-caption text-warning">Necesita atención</span>
           )}
         </DropdownMenuItem>
+        {data?.account?.is_owner && (
+          <DropdownMenuItem
+            onSelect={() => {
+              if (viewOf(pathname) !== PATHS.admin) changeView(() => void navigate(PATHS.admin));
+            }}
+          >
+            <Shield aria-hidden="true" />
+            Administración
+          </DropdownMenuItem>
+        )}
         <DropdownMenuSeparator />
         <DropdownMenuItem disabled={leave.isPending} onSelect={() => leave.mutate()}>
           <LogOut aria-hidden="true" />

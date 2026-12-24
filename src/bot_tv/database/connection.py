@@ -4,6 +4,8 @@ import logging
 
 import asyncpg
 
+from bot_tv.database.usage import USAGE
+
 LOGGER = logging.getLogger(__name__)
 
 _POOL_MIN_SIZE = 2
@@ -31,6 +33,10 @@ class _PooledConnection(asyncpg.Connection):
         return ""
 
 
+async def _count_queries(connection: asyncpg.Connection) -> None:
+    connection.add_query_logger(USAGE.add)
+
+
 async def create_pg_pool(database_url: str) -> asyncpg.Pool:
     """Crea y retorna el pool de conexiones para PostgreSQL.
 
@@ -47,6 +53,7 @@ async def create_pg_pool(database_url: str) -> asyncpg.Pool:
         timeout=_CONNECT_TIMEOUT_SECONDS,
         command_timeout=_COMMAND_TIMEOUT_SECONDS,
         max_inactive_connection_lifetime=_MAX_INACTIVE_LIFETIME_SECONDS,
+        init=_count_queries,
     )
     if pool is None:
         raise DatabaseConnectionError(

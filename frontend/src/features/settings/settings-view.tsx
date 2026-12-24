@@ -1,22 +1,17 @@
 import { useQuery } from '@tanstack/react-query';
-import { Bot, Database, Mail, Settings, Shield, SlidersHorizontal, UserRound } from 'lucide-react';
-import { useEffect, useRef } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router';
+import { Bot, Database, Settings, Shield, SlidersHorizontal, UserRound } from 'lucide-react';
+import { Navigate, useLocation } from 'react-router';
 
 import { accountsQuery } from '@/api/accounts';
-import { sessionQuery } from '@/api/session';
 import { type SectionLink, SectionLayout } from '@/components/section-layout';
 import { TwitchIcon } from '@/components/twitch-icon';
-import { LoadingState } from '@/components/view-states';
+import { useAnnounceLogin, useLoginResult } from '@/hooks/use-login-result';
 import { SETTINGS_PATHS } from '@/lib/paths';
-import { notify } from '@/live';
 
 import { AccountSection } from './account-section';
 import { AgentSection } from './agent-section';
 import { DataSection } from './data-section';
 import { HelpDialog } from './help-dialog';
-import { type LoginResult, ROLE_LABELS, useLoginResult } from './login-result';
-import { MailSection } from './mail-section';
 import { PreferencesSection } from './preferences-section';
 import { SecuritySection } from './security-section';
 import { TwitchSection } from './twitch-section';
@@ -30,27 +25,6 @@ const SECTIONS: readonly SectionLink[] = [
   { path: SETTINGS_PATHS.data, name: 'Tus datos', icon: Database },
 ];
 
-/** Es de todo el servidor, no de una cuenta. */
-const OWNER_SECTION: SectionLink = { path: SETTINGS_PATHS.mail, name: 'Correos', icon: Mail };
-
-/** Al volver de Twitch: avisa una vez cómo salió y deja la dirección sin el resultado. */
-function useAnnounceLogin(result: LoginResult | null): void {
-  const navigate = useNavigate();
-  const isAnnounced = useRef(false);
-  useEffect(() => {
-    if (!result || isAnnounced.current) return;
-    isAnnounced.current = true;
-    if (result.isConfirmed) notify.success('Confirmado. Ahora puedes hacer el cambio.');
-    else if (!result.failure && result.role) {
-      notify.success(`Cuenta ${ROLE_LABELS[result.role]} conectada.`);
-    } else if (result.failure && result.path !== SETTINGS_PATHS.twitch) {
-      // En Twitch el fallo se escribe junto a la cuenta.
-      notify.error(result.failure);
-    }
-    void navigate(result.path, { replace: true });
-  }, [result, navigate]);
-}
-
 /** Ayuda para conectar las cuentas, solo en su sección. */
 function TwitchHelp() {
   return <HelpDialog redirectUri={useQuery(accountsQuery()).data?.redirect_uri} />;
@@ -61,14 +35,7 @@ export function SettingsView() {
   const { pathname } = useLocation();
   const result = useLoginResult();
   useAnnounceLogin(result);
-  const session = useQuery(sessionQuery());
-  const isOwner = session.data?.account?.is_owner ?? false;
-  const sections = isOwner ? [...SECTIONS, OWNER_SECTION] : SECTIONS;
-  if (!sections.some(section => section.path === pathname)) {
-    // Todavía no se sabe quién es: no hay que sacar de aquí a quien administra.
-    if (pathname === OWNER_SECTION.path && session.isPending) {
-      return <LoadingState>Cargando...</LoadingState>;
-    }
+  if (!SECTIONS.some(section => section.path === pathname)) {
     return <Navigate to={SETTINGS_PATHS.account} replace />;
   }
   return (
@@ -81,7 +48,7 @@ export function SettingsView() {
         </p>
         {pathname === SETTINGS_PATHS.twitch && <TwitchHelp />}
       </div>
-      <SectionLayout label="Secciones de Configuración" sections={sections} current={pathname}>
+      <SectionLayout label="Secciones de Configuración" sections={SECTIONS} current={pathname}>
         {pathname === SETTINGS_PATHS.account && <AccountSection />}
         {pathname === SETTINGS_PATHS.security && <SecuritySection />}
         {pathname === SETTINGS_PATHS.twitch && (
@@ -90,7 +57,6 @@ export function SettingsView() {
         {pathname === SETTINGS_PATHS.agent && <AgentSection />}
         {pathname === SETTINGS_PATHS.preferences && <PreferencesSection />}
         {pathname === SETTINGS_PATHS.data && <DataSection />}
-        {pathname === SETTINGS_PATHS.mail && <MailSection />}
       </SectionLayout>
     </div>
   );

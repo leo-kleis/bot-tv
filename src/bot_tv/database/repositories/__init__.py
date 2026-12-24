@@ -5,6 +5,12 @@ from bot_tv.database.repositories.account_secret_repo import (
     AccountSecretName,
     AccountSecretRepository,
 )
+from bot_tv.database.repositories.activity_repo import (
+    ActivityFilter,
+    ActivityRepository,
+)
+from bot_tv.database.repositories.admin_repo import AdminRepository
+from bot_tv.database.repositories.alert_repo import AlertRepository
 from bot_tv.database.repositories.analytics_repo import AnalyticsRepository
 from bot_tv.database.repositories.base import AccountDataRepository, BaseRepository
 from bot_tv.database.repositories.channel_user_repo import ChannelUserRepository
@@ -30,6 +36,10 @@ __all__ = [
     "AccountRepository",
     "AccountSecretName",
     "AccountSecretRepository",
+    "ActivityFilter",
+    "ActivityRepository",
+    "AdminRepository",
+    "AlertRepository",
     "AnalyticsRepository",
     "BaseRepository",
     "ChannelUserRepository",

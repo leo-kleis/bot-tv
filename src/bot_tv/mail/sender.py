@@ -47,6 +47,8 @@ REJECTED_ADDRESS_MSG = "Gmail no aceptó la dirección de destino."
 UNREACHABLE_MSG = "No se pudo conectar con Gmail."
 FAILED_MSG = "Gmail no pudo enviar el correo."
 
+_NEEDS_OWNER = frozenset({DISCONNECTED_MSG, WRONG_APP_MSG, NOT_ALLOWED_MSG})
+
 _GOOGLE_MESSAGES = {
     GoogleResult.REVOKED: DISCONNECTED_MSG,
     GoogleResult.WRONG_APP: WRONG_APP_MSG,
@@ -56,6 +58,11 @@ _GOOGLE_MESSAGES = {
 
 class MailError(Exception):
     """El correo no salió. El mensaje es para mostrar."""
+
+    @property
+    def needs_owner(self) -> bool:
+        """No se arregla solo: quien administra tiene que hacer algo."""
+        return str(self) in _NEEDS_OWNER
 
 
 class Mailer:

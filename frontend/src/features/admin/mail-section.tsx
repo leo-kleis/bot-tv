@@ -30,6 +30,7 @@ import {
 } from '@/hooks/use-google-result';
 import { useOutsideTrip } from '@/hooks/use-outside-trip';
 import { focusFirstField } from '@/lib/focus';
+import { formatNumber } from '@/lib/format';
 import { notify } from '@/live';
 
 const NOT_SENDING = 'not_sending';
@@ -92,8 +93,8 @@ function WaitingLine({ mail, onTried }: { mail: MailState; onTried: () => void }
   );
 }
 
-/** Desde qué cuenta salen los correos de la app. Solo la ve quien administra. */
-export function MailSection() {
+/** Desde qué cuenta salen los correos de la app. */
+export function MailSection({ sentToday, limit }: { sentToday: number; limit: number }) {
   const { data: mail, error, refetch } = useQuery(mailQuery());
   const result = useGoogleResult();
   const [isChanging, setIsChanging] = useState(result === WRONG_APP);
@@ -123,7 +124,11 @@ export function MailSection() {
         <SettingLine
           icon={<Mail />}
           title="Envía los correos de la app"
-          value={mail.address ?? 'Ninguna cuenta: no hay invitaciones, avisos ni recuperación'}
+          value={
+            mail.address
+              ? `${mail.address} · ${formatNumber(sentToday)} de ${formatNumber(limit)} en 24 horas`
+              : 'Ninguna cuenta: no hay invitaciones, avisos ni recuperación'
+          }
         >
           {mail.address && !mail.waiting_address && (
             <LineButton variant="ghost" blocked={test.isPending} onClick={() => test.mutate()}>

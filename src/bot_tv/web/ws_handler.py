@@ -384,6 +384,14 @@ class WebSocketManager:
                 return
             next_check = time.monotonic() + SESSION_CHECK_SECONDS
 
+    def is_open(self, account_id: UUID) -> bool:
+        """Si la cuenta tiene la app abierta en algún lado."""
+        screens = self._accounts.get(account_id)
+        return screens is not None and bool(screens.sessions)
+
+    def count_open(self) -> int:
+        return sum(bool(screens.sessions) for screens in self._accounts.values())
+
     def forget(self, account_id: UUID) -> None:
         """La cuenta ya no está: corta lo que tenga abierto y olvida a su bot."""
         if screens := self._accounts.pop(account_id, None):

@@ -106,21 +106,25 @@ export function apiGet<S extends z.ZodType>(
   return request(path, schema, { signal: signal ?? null });
 }
 
+function toPost(body: Record<string, unknown>): RequestInit {
+  return {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  };
+}
+
 export function apiPost<S extends z.ZodType>(
   path: string,
   body: Record<string, unknown>,
   schema: S
 ): Promise<z.output<S>> {
-  return request(path, schema, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
+  return request(path, schema, toPost(body));
 }
 
 /** Pide un archivo. Si algo falla, el servidor responde con el sobre de siempre. */
-export async function apiDownload(path: string): Promise<Blob> {
-  const response = await orNetworkError(fetch(path, { method: 'POST' }));
+export async function apiDownload(path: string, body: Record<string, unknown> = {}): Promise<Blob> {
+  const response = await orNetworkError(fetch(path, toPost(body)));
   if (!response.ok) await openEnvelope(response);
   return orNetworkError(response.blob());
 }

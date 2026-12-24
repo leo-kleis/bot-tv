@@ -162,6 +162,12 @@ class SessionStore:
             await self._repo.close(session.account.id, [session.id])
             self._drop([f for f, k in self._kept.items() if k.session.id == session.id])
 
+    async def close_one(self, account_id: UUID, session_id: UUID) -> None:
+        """Cierra una entrada de una cuenta, abierta en otro navegador."""
+        async with self._lock:
+            await self._repo.close(account_id, [session_id])
+            self._drop([f for f, k in self._kept.items() if k.session.id == session_id])
+
     async def close_all(self, account_id: UUID, except_id: UUID | None = None) -> None:
         """Cierra las entradas de una cuenta, salvo una si se indica."""
         async with self._lock:

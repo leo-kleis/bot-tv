@@ -47,6 +47,18 @@ export function formatCompact(value: number): string {
   return value >= THOUSAND ? `${(value / THOUSAND).toFixed(1)}k` : String(value);
 }
 
+const dayFormat = new Intl.DateTimeFormat(APP_LOCALE, {
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+/** "23-12-2026" en hora local. */
+export function formatDay(iso: DateInput): string {
+  const date = parseDate(iso);
+  return date ? dayFormat.format(date) : '';
+}
+
 /** "18:48" en hora local; vacío si la fecha no es válida. */
 export function formatTime(iso: DateInput): string {
   const date = parseDate(iso);

@@ -41,6 +41,7 @@ const privacySchema = z.object({
   contact: z.string().nullable(),
   /** Cuánto se guarda la auditoría. */
   audit_days: z.number(),
+  log_days: z.number(),
 });
 
 export function privacyQuery() {

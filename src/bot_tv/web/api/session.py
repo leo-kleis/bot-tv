@@ -108,6 +108,7 @@ async def endpoint_get_privacy(request: Request) -> Response:
         {
             "contact": settings.privacy_contact,
             "audit_days": settings.audit_retention.days,
+            "log_days": settings.log_retention.days,
         }
     )
 

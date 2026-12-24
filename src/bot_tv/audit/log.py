@@ -8,7 +8,7 @@ import json
 import logging
 import random
 import re
-from collections.abc import AsyncGenerator, Mapping, Sequence
+from collections.abc import AsyncGenerator, Callable, Mapping, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
@@ -100,6 +100,11 @@ class AuditLog:
         self._review_lock = asyncio.Lock()
         self._queue: list[tuple[datetime, AuditEvent]] = []
         self._tasks: list[asyncio.Task[None]] = []
+        self._listeners: list[Callable[[Sequence[AuditRow]], None]] = []
+
+    def on_written(self, listener: Callable[[Sequence[AuditRow]], None]) -> None:
+        """Avisa de cada escritura, después de hecha."""
+        self._listeners.append(listener)
 
     def start(self) -> None:
         """Empieza a escribir lo que se acumula y a borrar lo que vence."""
@@ -245,6 +250,8 @@ class AuditLog:
                     raise
                 self._head = rows[-1].id, rows[-1].seal
                 await self._copy(rows)
+                for listener in self._listeners:
+                    listener(rows)
                 return rows
         raise asyncpg.InterfaceError("Otra copia de la app no deja escribir.")
 

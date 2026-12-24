@@ -10,7 +10,7 @@ import { useLive } from '@/live';
 
 import { AccountRow } from './account-row';
 import { ConnectionNotice } from './connection-notice';
-import type { LoginResult } from './login-result';
+import type { LoginResult } from '@/hooks/use-login-result';
 
 const OFFLINE_REFRESH_MS = 5000;
 

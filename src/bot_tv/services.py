@@ -20,12 +20,16 @@ from bot_tv.accounts import (
     SessionStore,
     Throttle,
 )
+from bot_tv.admin import Activity, Alerts
 from bot_tv.audit import AuditLog
 from bot_tv.audit.mirror import AuditMirror
 from bot_tv.config import ServerSettings, Vault, protected_folder
 from bot_tv.database.repositories import (
     AccountRepository,
     AccountSecretRepository,
+    ActivityRepository,
+    AdminRepository,
+    AlertRepository,
     OwnDataRepository,
     PasskeyRepository,
     ProfileRepository,
@@ -35,6 +39,8 @@ from bot_tv.database.repositories import (
     TokenRepository,
 )
 from bot_tv.database.repositories.audit_repo import AuditRepository
+from bot_tv.database.usage import USAGE
+from bot_tv.logs import LogStore
 from bot_tv.mail import MailChange, Mailer
 
 
@@ -51,6 +57,7 @@ class Services:
     twitch_profiles: ProfileRepository
     secrets: AccountSecretRepository
     own_data: OwnDataRepository
+    mailer: Mailer
     mail_change: MailChange
     passwords: Passwords
     sessions: SessionStore
@@ -59,24 +66,37 @@ class Services:
     profile: Profile
     passkeys: Passkeys
     rescue: OwnerRescue
+    admin: AdminRepository
+    activity: Activity
+    alerts: Alerts
+    alert_repo: AlertRepository
+    logs: LogStore
+    # Tiene un máximo de operaciones al mes, que Administración muestra.
+    is_prisma: bool
 
     async def start(self) -> None:
         """Empieza a escribir lo que se acumula y a borrar lo que vence."""
+        self.logs.start()
+        await USAGE.start(self.settings)
         self.audit.retention = self.settings.audit_retention
         self.audit.start()
         self.sessions.start()
         self.rescue.start()
+        self.alerts.start()
 
     async def close(self) -> None:
         """Termina los correos y la auditoría que estaban pendientes."""
         await self.rescue.stop()
         await self.sessions.stop()
-        await self.notices.close()
         await self.audit.close()
+        await self.alerts.stop()
+        await self.notices.close()
+        await USAGE.stop(self.settings)
+        self.logs.stop()
 
 
 async def create_services(
-    pool: asyncpg.Pool, vault: Vault, audit_folder: Path
+    pool: asyncpg.Pool, vault: Vault, audit_folder: Path, *, is_prisma: bool = False
 ) -> Services:
     settings = ServerSettings(ServerSettingsRepository(pool), vault)
     await settings.load()
@@ -120,6 +140,8 @@ async def create_services(
     rescue = OwnerRescue(
         protected_folder(), accounts, keys=keys, audit=audit, notices=notices
     )
+    admin, activity_repo = AdminRepository(pool), ActivityRepository(pool)
+    alert_repo = AlertRepository(pool)
     return Services(
         vault=vault,
         settings=settings,
@@ -130,6 +152,7 @@ async def create_services(
         twitch_profiles=ProfileRepository(pool),
         secrets=AccountSecretRepository(pool),
         own_data=OwnDataRepository(pool),
+        mailer=mailer,
         mail_change=MailChange(settings, mailer),
         passwords=passwords,
         sessions=sessions,
@@ -138,7 +161,18 @@ async def create_services(
         profile=profile,
         passkeys=passkeys,
         rescue=rescue,
+        admin=admin,
+        activity=Activity(activity_repo, audit),
+        alerts=Alerts(alert_repo, activity_repo, admin, audit, notices),
+        alert_repo=alert_repo,
+        # Junto a la copia de la auditoría: cada base tiene los suyos.
+        logs=LogStore(audit_folder / "logs", lambda: settings.log_retention),
+        is_prisma=is_prisma,
     )
+
+
+def is_prisma_database(database_url: str) -> bool:
+    return (urlsplit(database_url).hostname or "").endswith(".prisma.io")
 
 
 def audit_folder_for(database_url: str) -> Path:

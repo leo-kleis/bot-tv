@@ -25,6 +25,7 @@ import { useAddPasskey } from '@/hooks/use-add-passkey';
 import { useRescueFocus } from '@/hooks/use-rescue-focus';
 import { formatDate } from '@/lib/format';
 import { describePasskeyError } from '@/lib/passkey-error';
+import { SIGN_IN_METHODS } from '@/lib/sign-in-methods';
 import { notify } from '@/live';
 
 interface RemovableProps {
@@ -123,13 +124,6 @@ function Passkeys() {
   );
 }
 
-const METHODS: Record<Device['method'], string> = {
-  password: 'con contraseña',
-  twitch: 'con Twitch',
-  passkey: 'con llave de acceso',
-  link: 'al confirmar el correo',
-  install: 'al instalar la app',
-};
 const PHONE = /Android|iPhone|iPad/;
 
 function DeviceLine({ device, onRemoved }: RemovableProps & { device: Device }) {
@@ -153,7 +147,7 @@ function DeviceLine({ device, onRemoved }: RemovableProps & { device: Device }) 
           {isCurrent && <span className="font-normal text-success"> · Este dispositivo</span>}
         </>
       }
-      value={`${address} · Entró el ${formatDate(createdAt)}, ${METHODS[method]}`}
+      value={`${address} · Entró el ${formatDate(createdAt)}, ${SIGN_IN_METHODS[method]}`}
     >
       {!isCurrent && id && (
         <LineButton

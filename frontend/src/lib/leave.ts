@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 
-import { ENTRY_PATHS, PATHS, SETTINGS_PATHS } from './paths';
+import { ADMIN_PATHS, ENTRY_PATHS, PATHS, SETTINGS_PATHS } from './paths';
 import { forgetReading } from './storage';
 
 const SIGN_IN = ENTRY_PATHS.signIn;
@@ -15,6 +15,7 @@ export function safeReturnPath(path: string | null): string {
   const views: readonly string[] = [
     ...Object.values(PATHS),
     ...Object.values(SETTINGS_PATHS),
+    ...Object.values(ADMIN_PATHS),
     ENTRY_PATHS.install,
   ];
   return path !== null && views.includes(path) ? path : '/';

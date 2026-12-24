@@ -49,8 +49,8 @@ if TYPE_CHECKING:
 ATTEMPT_COOKIE = "bot_tv_google"
 # Otro nombre que el del retorno de Twitch: a esa sección se vuelve de los dos.
 RESULT_PARAM = "google"
-# Sección de Configuración donde se cambia la cuenta que envía.
-MAIL_SETTINGS_PATH = "/configuracion/correos"
+# Sección de Administración donde se cambia la cuenta que envía.
+MAIL_SETTINGS_PATH = "/administracion/servidor"
 
 
 @while_installing

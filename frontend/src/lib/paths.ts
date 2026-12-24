@@ -6,6 +6,8 @@ export const PATHS = {
   community: '/comunidad',
   agent: '/agente',
   settings: '/configuracion',
+  /** Solo la ve quien administra el servidor. */
+  admin: '/administracion',
 } as const;
 
 /** Secciones de Configuración. La primera es la que se abre. */
@@ -16,8 +18,16 @@ export const SETTINGS_PATHS = {
   agent: `${PATHS.settings}/agente`,
   preferences: `${PATHS.settings}/preferencias`,
   data: `${PATHS.settings}/datos`,
-  /** Solo la ve quien administra. Google vuelve aquí (web/api/mail.py). */
-  mail: `${PATHS.settings}/correos`,
+} as const;
+
+/** Secciones de Administración. Los correos de las alertas llevan a ellas (notices.py). */
+export const ADMIN_PATHS = {
+  activity: PATHS.admin,
+  accounts: `${PATHS.admin}/cuentas`,
+  logs: `${PATHS.admin}/registros`,
+  alerts: `${PATHS.admin}/alertas`,
+  /** Google vuelve aquí al cambiar la cuenta que envía los correos (web/api/mail.py). */
+  server: `${PATHS.admin}/servidor`,
 } as const;
 
 /** La vista a la que pertenece una dirección: la de una sección es la de su vista. */

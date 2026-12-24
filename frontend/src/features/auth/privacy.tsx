@@ -10,6 +10,7 @@ import { ENTRY_PATHS } from '@/lib/paths';
 import { PRIVACY_DATE } from '@/lib/privacy';
 
 const DEFAULT_AUDIT_DAYS = 365;
+const DEFAULT_LOG_DAYS = 30;
 
 function Topic({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -31,6 +32,7 @@ export function PrivacyPage() {
   const isInside = Boolean(useQuery(sessionQuery()).data?.account);
   const server = useQuery(privacyQuery()).data;
   const auditTime = formatDays(server?.audit_days ?? DEFAULT_AUDIT_DAYS);
+  const logTime = formatDays(server?.log_days ?? DEFAULT_LOG_DAYS);
   return (
     <EntryPage
       title="Aviso de privacidad"
@@ -126,6 +128,9 @@ export function PrivacyPage() {
         <List>
           <li>Tu cuenta y tu canal: hasta que borres la cuenta.</li>
           <li>Lo que haces en la app: {auditTime}.</li>
+          <li>
+            Los registros técnicos del servidor, que pueden nombrar cuentas de Twitch: {logTime}.
+          </li>
           <li>Cada sesión: 7 días. El nombre de un equipo: hasta que lo cierres en Seguridad.</li>
         </List>
         <p>
