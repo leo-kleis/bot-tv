@@ -128,6 +128,8 @@ class AuditRepository(BaseRepository):
                     last_id = EXCLUDED.last_id,
                     seal = EXCLUDED.seal,
                     proof = EXCLUDED.proof
+                -- Otra copia de la app pudo borrar más entretanto.
+                WHERE audit_checkpoint.last_id < EXCLUDED.last_id
                 """,
                 last_id,
                 seal,

@@ -1,7 +1,11 @@
 import { z } from 'zod';
 
+import { endSession } from '@/lib/leave';
+
 const NETWORK_ERROR = 'No hay conexión con el servidor.';
 const UNEXPECTED_DATA = 'El servidor respondió con datos inesperados.';
+
+const NO_SESSION_CODE = 'no_session';
 
 /** Fallo de una consulta, con un mensaje listo para mostrar. `status` es 0 si no hubo respuesta. */
 export class ApiError extends Error {
@@ -9,7 +13,11 @@ export class ApiError extends Error {
 
   constructor(
     message: string,
-    readonly status: number
+    readonly status: number,
+    /** Qué falló, para las pantallas que hacen algo distinto según el motivo. */
+    readonly code: string | null = null,
+    /** Desde cuándo se puede volver a intentar. */
+    readonly until: string | null = null
   ) {
     super(message);
   }
@@ -20,6 +28,8 @@ const envelopeSchema = z.object({
   ok: z.boolean(),
   data: z.unknown().optional(),
   error: z.string().optional(),
+  code: z.string().optional(),
+  until: z.string().nullish(),
 });
 
 function isAbort(error: unknown): boolean {
@@ -54,8 +64,14 @@ async function request<S extends z.ZodType>(
 
   const envelope = envelopeSchema.safeParse(body);
   if (!response.ok || !envelope.success || !envelope.data.ok) {
-    const message = envelope.success ? envelope.data.error : undefined;
-    throw new ApiError(message ?? `Error del servidor (HTTP ${response.status}).`, response.status);
+    const failure = envelope.success ? envelope.data : undefined;
+    if (failure?.code === NO_SESSION_CODE) endSession();
+    throw new ApiError(
+      failure?.error ?? `Error del servidor (HTTP ${response.status}).`,
+      response.status,
+      failure?.code,
+      failure?.until
+    );
   }
 
   const parsed = schema.safeParse(envelope.data.data);

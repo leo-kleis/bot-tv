@@ -1,9 +1,8 @@
-import { Eye, Settings, SquarePen, Users } from 'lucide-react';
+import { Eye, SquarePen, Users } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 
 import { Tip } from '@/components/tip';
-import { ViewLink } from '@/components/view-link';
 import { useScreen } from '@/hooks/use-screen';
 import { formatClock, formatNumber } from '@/lib/format';
 import { PATHS } from '@/lib/paths';
@@ -12,6 +11,7 @@ import { cn } from '@/lib/utils';
 import { changeView } from '@/lib/view-change';
 import { type ChannelUsers, useLive } from '@/live';
 
+import { AccountMenu } from './account-menu';
 import { ConnectionStatus } from './connection-status';
 
 const BADGE =
@@ -139,36 +139,7 @@ function ViewersBadge() {
   );
 }
 
-/** Configuración vive aquí y no en las pestañas: se usa al empezar y cuando algo falla. */
-function SettingsLink() {
-  const isOpen = useLocation().pathname === PATHS.settings;
-  const needsAttention = useLive(
-    state => state.bot.state === 'stopped' || state.bot.state === 'failed'
-  );
-  return (
-    <Tip label="Configuración">
-      <ViewLink
-        to={PATHS.settings}
-        aria-label={needsAttention ? 'Configuración, el bot necesita atención' : 'Configuración'}
-        aria-current={isOpen ? 'page' : undefined}
-        className={cn(
-          'relative grid size-9 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors duration-(--duration-slow) hover:bg-accent hover:text-foreground slim:-mr-1.5',
-          isOpen && 'bg-ring/15 text-highlight'
-        )}
-      >
-        <Settings aria-hidden="true" className="size-5 short:size-4.5" />
-        {needsAttention && (
-          <span
-            aria-hidden="true"
-            className="absolute top-1 right-1 size-2.25 rounded-full border-2 border-panel bg-warning"
-          />
-        )}
-      </ViewLink>
-    </Tip>
-  );
-}
-
-/** Cabecera, igual en todas las vistas: conexiones, directo y personas. */
+/** Cabecera, igual en todas las vistas: conexiones, directo, personas y la cuenta. */
 export function Header({ onEditStream }: { onEditStream: () => void }) {
   return (
     <header className="z-20 flex items-center gap-3 border-b bg-panel/96 px-4 [grid-area:header] short:gap-2 slim:gap-2 slim:px-3">
@@ -176,7 +147,7 @@ export function Header({ onEditStream }: { onEditStream: () => void }) {
       <StreamInfo onEdit={onEditStream} />
       <ViewersBadge />
       <PeopleBadge />
-      <SettingsLink />
+      <AccountMenu />
     </header>
   );
 }

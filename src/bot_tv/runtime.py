@@ -8,6 +8,7 @@ import logging
 import time
 from collections.abc import AsyncGenerator
 from typing import TYPE_CHECKING
+from uuid import UUID
 
 import twitchio
 
@@ -54,6 +55,8 @@ class BotRuntime:
         self, database: asyncpg.Pool, event_bus: EventBus, settings: ServerSettings
     ) -> None:
         self.settings = settings
+        # De quién es este bot. Sin cuenta todavía no hay nada que iniciar.
+        self.account_id: UUID | None = None
         self.database = database
         self.event_bus = event_bus
         self.token_repo = TokenRepository(database)
@@ -159,8 +162,11 @@ class BotRuntime:
         twitch_app = self.settings.twitch_app
         if twitch_app is None:
             raise CannotStartError(APP_CREDENTIALS_MISSING_MSG)
-        broadcaster = await self.token_repo.get_credentials(AccountRole.BROADCASTER)
-        bot = await self.token_repo.get_credentials(AccountRole.BOT)
+        if self.account_id is None:
+            raise CannotStartError(NO_ACCOUNTS_MSG)
+        get_credentials = self.token_repo.get_credentials
+        broadcaster = await get_credentials(self.account_id, AccountRole.BROADCASTER)
+        bot = await get_credentials(self.account_id, AccountRole.BOT)
         if broadcaster is None:
             raise CannotStartError(NO_ACCOUNTS_MSG if bot is None else ONLY_BOT_MSG)
         return twitch_app, broadcaster, bot

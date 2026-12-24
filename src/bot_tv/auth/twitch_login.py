@@ -14,7 +14,7 @@ import json
 import logging
 import secrets
 import time
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from enum import StrEnum
 from typing import Any
 from urllib.parse import urlencode
@@ -47,7 +47,19 @@ class LoginResult(StrEnum):
     INVALID = "invalid"
     MISSING_SCOPES = "missing_scopes"
     SAME_ACCOUNT = "same_account"
+    TAKEN = "taken"
+    NOT_LINKED = "not_linked"
+    CONFIRMED = "confirmed"
     FAILED = "failed"
+
+
+class LoginUse(StrEnum):
+    """Para qué se va a Twitch. Todos vuelven a la misma dirección."""
+
+    # Vincular una cuenta: es el único que pide permisos.
+    LINK = "link"
+    ENTER = "enter"
+    CONFIRM = "confirm"
 
 
 class LoginError(Exception):
@@ -60,15 +72,19 @@ class LoginError(Exception):
 
 @dataclass(frozen=True, slots=True)
 class LoginAttempt:
-    """Un inicio de sesión en curso, atado a un rol y al navegador que lo pidió."""
+    """Una ida a Twitch en curso, atada al navegador que la pidió."""
 
-    role: AccountRole
+    use: LoginUse
     redirect_uri: str
-    state: str
-
-    @classmethod
-    def create(cls, role: AccountRole, redirect_uri: str) -> LoginAttempt:
-        return cls(role, redirect_uri, secrets.token_urlsafe(_STATE_BYTES))
+    # A dónde se vuelve al terminar, dentro de la app.
+    return_to: str
+    # Sesión que la pidió. Sin ella, quien va a entrar.
+    session_id: str | None = None
+    # Solo al vincular.
+    role: AccountRole | None = None
+    # Que Twitch pregunte siempre con qué cuenta: puede haber dos en el navegador.
+    asks_account: bool = True
+    state: str = field(default_factory=lambda: secrets.token_urlsafe(_STATE_BYTES))
 
     def authorize_url(self, app: TwitchApp) -> str:
         """Página de Twitch a la que va la persona."""
@@ -76,11 +92,10 @@ class LoginAttempt:
             "client_id": app.client_id,
             "redirect_uri": self.redirect_uri,
             "response_type": "code",
-            "scope": " ".join(sorted(REQUIRED_SCOPES[self.role])),
+            # Para entrar no se pide ningún permiso: basta saber quién es.
+            "scope": " ".join(sorted(REQUIRED_SCOPES[self.role])) if self.role else "",
             "state": self.state,
-            # Muestra siempre con qué cuenta se entra: son dos, y el navegador suele
-            # tener abierta la otra.
-            "force_verify": "true",
+            "force_verify": "true" if self.asks_account else "false",
         }
         return f"{AUTHORIZE_URL}?{urlencode(query)}"
 
@@ -94,9 +109,11 @@ class LoginAttempt:
         """Lee la cookie. Falla si no está, venció o no la escribió esta app."""
         try:
             data = json.loads(get_vault().unseal(_ATTEMPT_PURPOSE, (), sealed))
-            if time.time() - data["created_at"] > ATTEMPT_LIFETIME_SECONDS:
+            if time.time() - data.pop("created_at") > ATTEMPT_LIFETIME_SECONDS:
                 raise LoginError(LoginResult.EXPIRED)
-            return cls(AccountRole(data["role"]), data["redirect_uri"], data["state"])
+            data["use"] = LoginUse(data["use"])
+            data["role"] = AccountRole(data["role"]) if data["role"] else None
+            return cls(**data)
         except SealError, ValueError, KeyError, TypeError:
             raise LoginError(LoginResult.EXPIRED) from None
 
@@ -137,7 +154,18 @@ async def _request(
     return data
 
 
-async def finish_login(app: TwitchApp, attempt: LoginAttempt, code: str) -> LoginTokens:
+@dataclass(frozen=True, slots=True)
+class _Issued:
+    """Los tokens recién entregados, y de quién dice Twitch que son."""
+
+    token: str = field(repr=False)
+    refresh: str = field(repr=False)
+    user_id: str
+    username: str
+    scopes: frozenset[str]
+
+
+async def _exchange(app: TwitchApp, attempt: LoginAttempt, code: str) -> _Issued:
     """Cambia el código por los tokens y averigua de qué cuenta son."""
     issued = await _request(
         "POST",
@@ -163,20 +191,35 @@ async def finish_login(app: TwitchApp, attempt: LoginAttempt, code: str) -> Logi
     )
     if identity.get("client_id") != app.client_id or not identity.get("user_id"):
         raise LoginError(LoginResult.FAILED)
-    account = Account(
-        role=attempt.role,
+    return _Issued(
+        token,
+        refresh,
         user_id=str(identity["user_id"]),
         username=str(identity.get("login") or identity["user_id"]),
         scopes=frozenset(identity.get("scopes") or ()),
     )
+
+
+async def identify(app: TwitchApp, attempt: LoginAttempt, code: str) -> tuple[str, str]:
+    """Id y usuario de quien volvió. Sus tokens se descartan: no hacen falta."""
+    issued = await _exchange(app, attempt, code)
+    return issued.user_id, issued.username
+
+
+async def finish_link(app: TwitchApp, attempt: LoginAttempt, code: str) -> LoginTokens:
+    """La cuenta que se vincula, con sus tokens, su nombre y su foto."""
+    if attempt.role is None:
+        raise LoginError(LoginResult.FAILED)
+    issued = await _exchange(app, attempt, code)
+    account = Account(attempt.role, issued.user_id, issued.username, issued.scopes)
     if account.missing_scopes:
-        await revoke(app, token)
+        await revoke(app, issued.token)
         raise LoginError(LoginResult.MISSING_SCOPES)
-    profile = await _fetch_profile(app, token)
+    profile = await _fetch_profile(app, issued.token)
     return LoginTokens(
         account,
-        token,
-        refresh,
+        issued.token,
+        issued.refresh,
         display_name=str(profile.get("display_name") or account.username),
         profile_image_url=profile.get("profile_image_url") or None,
     )
@@ -195,6 +238,26 @@ async def _fetch_profile(app: TwitchApp, token: str) -> dict[str, Any]:
         return {}
     users = answer.get("data")
     return users[0] if isinstance(users, list) and users else {}
+
+
+async def accepts_app(app: TwitchApp) -> bool:
+    """Si Twitch reconoce la aplicación con ese secreto."""
+    try:
+        issued = await _request(
+            "POST",
+            EXCHANGE_URL,
+            action="la aplicación",
+            data={
+                "client_id": app.client_id,
+                "client_secret": app.client_secret,
+                "grant_type": "client_credentials",
+            },
+        )
+    except LoginError:
+        return False
+    if token := issued.get("access_token"):
+        await revoke(app, str(token))
+    return "access_token" in issued
 
 
 async def revoke(app: TwitchApp, token: str) -> None:

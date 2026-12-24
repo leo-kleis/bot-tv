@@ -36,6 +36,10 @@ class AccountRoleConflictError(Exception):
         self.role = role
 
 
+class TwitchAccountTakenError(Exception):
+    """La cuenta de Twitch, o su canal, ya es de otra cuenta de la app."""
+
+
 class SessionExpiredError(Exception):
     """Twitch ya no acepta los tokens guardados de una cuenta."""
 

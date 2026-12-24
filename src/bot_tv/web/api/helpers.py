@@ -4,19 +4,26 @@ from __future__ import annotations
 
 import contextlib
 import json
+from collections.abc import Awaitable, Callable
 from datetime import date, datetime
 from decimal import Decimal
 from typing import TYPE_CHECKING, Any
 
 from starlette.requests import Request
-from starlette.responses import JSONResponse
+from starlette.responses import JSONResponse, Response
+
+from bot_tv.accounts import AccessError, AccessProblem
+from bot_tv.audit import Action, AuditEvent, Outcome
+from bot_tv.web.gate import get_session, get_visitor
 
 if TYPE_CHECKING:
     from bot_tv.agent import TalkAgent
     from bot_tv.bot import Bot
     from bot_tv.runtime import BotRuntime
+    from bot_tv.services import Services
 
 MAX_BODY_BYTES = 65536
+OWNER_ONLY_MSG = "Solo puede hacerlo quien administra el servidor."
 BOT_UNAVAILABLE_MSG = "El bot no está en marcha. Revisa Configuración."
 
 
@@ -24,8 +31,16 @@ class BotUnavailableError(Exception):
     """El endpoint necesita el bot y no está en marcha: `create_app` responde 503."""
 
 
+def get_services(request: Request) -> Services:
+    return request.app.state.services
+
+
 def get_runtime(request: Request) -> BotRuntime:
-    return request.app.state.runtime
+    """El bot de la cuenta que pide. El de otra cuenta no existe para ella."""
+    runtime: BotRuntime = request.app.state.runtime
+    if get_session(request).account.id != runtime.account_id:
+        raise BotUnavailableError
+    return runtime
 
 
 def get_bot(request: Request) -> Bot:
@@ -46,6 +61,52 @@ def get_agent(request: Request) -> TalkAgent:
 
 async def handle_bot_unavailable(request: Request, exc: Exception) -> JSONResponse:
     return _err(BOT_UNAVAILABLE_MSG, status=503)
+
+
+async def handle_audit_unavailable(request: Request, exc: Exception) -> JSONResponse:
+    return _err(str(exc), status=503)
+
+
+_ACCESS_STATUS = {
+    AccessProblem.TOO_MANY: 429,
+    AccessProblem.NOT_CONFIRMED: 403,
+    AccessProblem.NO_MAIL: 503,
+}
+
+
+async def handle_access_error(request: Request, exc: Exception) -> JSONResponse:
+    """Por qué no se pudo entrar o hacer un cambio de la cuenta, con su código."""
+    if not isinstance(exc, AccessError):
+        raise exc
+    content = {
+        "ok": False,
+        "error": str(exc),
+        "code": exc.problem,
+        "until": exc.until.isoformat() if exc.until else None,
+    }
+    return JSONResponse(content, _ACCESS_STATUS.get(exc.problem, 400))
+
+
+type Endpoint = Callable[[Request], Awaitable[Response]]
+
+
+def owner_only(endpoint: Endpoint) -> Endpoint:
+    """Solo para quien administra. Que otra cuenta lo intente queda anotado."""
+
+    async def guarded(request: Request) -> Response:
+        session = get_session(request)
+        if session.account.is_owner:
+            return await endpoint(request)
+        services = get_services(request)
+        actor = get_visitor(request, services).as_actor(session.account, session.id)
+        services.audit.enqueue(
+            AuditEvent(
+                actor, Action.ACCESS_DENIED, Outcome.REFUSED, target=request.url.path
+            )
+        )
+        return _err(OWNER_ONLY_MSG, status=403)
+
+    return guarded
 
 
 def _serialize(obj: Any) -> Any:
@@ -131,8 +192,12 @@ async def _parse_body(
                 return {}
 
     with contextlib.suppress(json.JSONDecodeError, UnicodeDecodeError):
-        body = await request.body()
-        if not body or len(body) > max_bytes:
+        body = b""
+        async for chunk in request.stream():
+            body += chunk
+            if len(body) > max_bytes:  # sin esperar a que llegue completo
+                return {}
+        if not body:
             return {}
         content_type = request.headers.get("content-type", "").lower()
         if not content_type.startswith("application/json"):

@@ -35,6 +35,11 @@ class Vault:
         self._master_key = master_key
         self._ciphers: dict[str, AESGCM] = {}
 
+    @property
+    def master_key(self) -> bytes:
+        """Solo para la copia que guarda quien administra."""
+        return self._master_key
+
     def derive_key(self, purpose: str) -> bytes:
         """Clave propia de un propósito. No permite conocer la maestra ni las otras."""
         hkdf = HKDF(

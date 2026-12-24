@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import logging
+import time
 from collections import OrderedDict
 from dataclasses import asdict
 from typing import TYPE_CHECKING, Any
@@ -45,11 +47,14 @@ from bot_tv.events import (
     UserRoleUpdatedEvent,
     ViewerUpdateEvent,
 )
-from bot_tv.utils.env import CORS_ORIGINS, IDLE_SHUTDOWN_SECONDS, MAX_WS_CLIENTS
+from bot_tv.utils.env import IDLE_SHUTDOWN_SECONDS, MAX_WS_CLIENTS
+from bot_tv.web.gate import WS_CLOSED_SESSION_CODE, get_session, read_session_key
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Collection
+    from uuid import UUID
 
+    from bot_tv.accounts import SessionStore
     from bot_tv.event_bus import EventBus
     from bot_tv.runtime import BotRuntime
 
@@ -57,8 +62,10 @@ LOGGER = logging.getLogger(__name__)
 
 WS_SEND_TIMEOUT_SECONDS = 2.0
 WS_POLICY_VIOLATION_CODE = 1008
+WS_GOING_AWAY_CODE = 1001
+# Cada cuánto se comprueba que la entrada de una conexión siga abierta.
+SESSION_CHECK_SECONDS = 5 * 60.0
 MAX_SERIALIZED_CACHE_SIZE = 4096
-_DEFAULT_CORS_ORIGINS = CORS_ORIGINS
 
 # Mapeo tipo de evento Python → tipo de mensaje JSON
 EVENT_TYPE_MAP: dict[type, str] = {
@@ -154,13 +161,24 @@ def _serialize(event: object) -> str | None:
         return None
 
 
+async def _close(ws: WebSocket, code: int) -> None:
+    with contextlib.suppress(WebSocketDisconnect, RuntimeError, OSError):
+        await ws.close(code=code)
+
+
 class WebSocketManager:
     """Gestiona las conexiones WebSocket activas y el broadcast de eventos."""
 
-    def __init__(self, event_bus: EventBus, runtime: BotRuntime) -> None:
+    def __init__(
+        self, event_bus: EventBus, runtime: BotRuntime, sessions: SessionStore
+    ) -> None:
         self._event_bus = event_bus
         self._runtime = runtime
-        self._connections: set[WebSocket] = set()
+        self._sessions = sessions
+        sessions.on_closed(self._cut)
+        # Cada conexión, con la entrada que la abrió.
+        self._connections: dict[WebSocket, UUID] = {}
+        self._closing: set[asyncio.Task[None]] = set()
         self._registered = False
         self._shutdown_callback: Callable[[], None] | None = None
         self._idle_task: asyncio.Task[None] | None = None
@@ -244,7 +262,8 @@ class WebSocketManager:
         )
         dead = {ws for ws in results if ws is not None}
         if dead:
-            self._connections -= dead
+            for ws in dead:
+                self._connections.pop(ws, None)
             if not self._connections:
                 self._schedule_idle_shutdown()
 
@@ -275,47 +294,12 @@ class WebSocketManager:
         for ws in clients:
             if ws.client_state != WebSocketState.CONNECTED:
                 continue
-            try:
-                await ws.close(code=1001)
-            except WebSocketDisconnect, RuntimeError, OSError:
-                LOGGER.debug("Cliente WebSocket ya cerrado al apagar servidor")
+            await _close(ws, WS_GOING_AWAY_CODE)
 
     async def handle(self, ws: WebSocket) -> None:
-        """Maneja el ciclo de vida de una conexión WebSocket entrante."""
-        from bot_tv.web.server import (
-            is_allowed_request_origin,
-            is_authorized_request,
-            is_valid_host_header,
-        )
-
-        query_token = ws.query_params.get("token", "").strip()
-        if not is_authorized_request(ws.headers, ws.cookies, query_token=query_token):
-            LOGGER.warning("Conexión WebSocket rechazada: WEB_ACCESS_TOKEN inválido.")
-            await ws.close(code=WS_POLICY_VIOLATION_CODE)
-            return
-
-        override_cors = (
-            CORS_ORIGINS if CORS_ORIGINS is not _DEFAULT_CORS_ORIGINS else None
-        )
-        host_values = ws.headers.getlist("host")
-        if len(host_values) != 1 or not is_valid_host_header(
-            host_values[0], ws.scope, cors_origins=override_cors
-        ):
-            LOGGER.warning(
-                "Conexión WebSocket rechazada por cabecera Host inválida: %s",
-                host_values[0] if host_values else "<ausente>",
-            )
-            await ws.close(code=WS_POLICY_VIOLATION_CODE)
-            return
-
-        if not is_allowed_request_origin(
-            ws.headers, ws.scope, cors_origins=override_cors
-        ):
-            LOGGER.warning(
-                "Conexión WS rechazada por Origin inválido: %s (Host: %s)",
-                ws.headers.get("origin", "<ausente>"),
-                host_values[0],
-            )
+        """Atiende una conexión en vivo. `Gate` ya comprobó que tiene sesión."""
+        session = get_session(ws)
+        if session.account.id != self._runtime.account_id:
             await ws.close(code=WS_POLICY_VIOLATION_CODE)
             return
 
@@ -328,7 +312,7 @@ class WebSocketManager:
             return
 
         await ws.accept()
-        self._connections.add(ws)
+        self._connections[ws] = session.id
         self._cancel_idle_shutdown()
         LOGGER.info(
             "WebSocket conectado (%d/%d clientes activos)",
@@ -349,16 +333,14 @@ class WebSocketManager:
                 return
 
             # Mantener la conexión abierta hasta que el cliente desconecte
-            while True:
-                data = await ws.receive_text()
-                LOGGER.debug("Mensaje WS recibido (ignorado): %s", data[:100])
+            await self._stay(ws)
 
         except WebSocketDisconnect, asyncio.CancelledError, OSError:
             pass
         except Exception:
             LOGGER.exception("Error en WebSocket handler")
         finally:
-            self._connections.discard(ws)
+            self._connections.pop(ws, None)
             LOGGER.info(
                 "WebSocket desconectado (%d/%d clientes activos)",
                 len(self._connections),
@@ -366,6 +348,34 @@ class WebSocketManager:
             )
             if not self._connections:
                 self._schedule_idle_shutdown()
+
+    async def _stay(self, ws: WebSocket) -> None:
+        """Espera a que el navegador se vaya, o a que su entrada termine."""
+        session_key = read_session_key(ws.scope)
+        next_check = time.monotonic() + SESSION_CHECK_SECONDS
+        while True:
+            # El plazo no depende de que el navegador calle: enviar algo cada tanto
+            # mantendría abierta una entrada que ya terminó.
+            remaining = next_check - time.monotonic()
+            if remaining > 0:
+                with contextlib.suppress(TimeoutError):
+                    await asyncio.wait_for(ws.receive_text(), remaining)
+                continue
+            # Pudo vencer, o cerrarla otra copia de la app.
+            if await self._sessions.find(session_key) is None:
+                await ws.close(code=WS_CLOSED_SESSION_CODE)
+                return
+            next_check = time.monotonic() + SESSION_CHECK_SECONDS
+
+    def _cut(self, session_ids: Collection[UUID]) -> None:
+        """Se cerraron unas entradas: su conexión en vivo termina ya."""
+        for ws, session_id in tuple(self._connections.items()):
+            if session_id in session_ids:
+                # Deja de recibir desde este momento, sin esperar a que cierre.
+                del self._connections[ws]
+                task = asyncio.create_task(_close(ws, WS_CLOSED_SESSION_CODE))
+                self._closing.add(task)
+                task.add_done_callback(self._closing.discard)
 
     async def _send_history(self, ws: WebSocket) -> bool:
         """Envía el historial acumulado del EventBus en un único lote al cliente."""

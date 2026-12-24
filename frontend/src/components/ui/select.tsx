@@ -19,6 +19,13 @@ function focusSelectTrigger() {
   });
 }
 
+// By the end of the exit the person may already be somewhere else, writing: focus stays there.
+function keepFocusOutsideSelect(event: Event) {
+  const active = document.activeElement;
+  if (active && active !== document.body && !active.closest('[role="listbox"]'))
+    event.preventDefault();
+}
+
 // While the list is open Radix hides the rest of the page with aria-hidden, with no dialog around
 // it, so every focusable element of the page sits under aria-hidden (axe aria-hidden-focus). The
 // list is not a modal dialog (focus stays in it until it closes): what it hid while open is shown
@@ -149,6 +156,7 @@ function SelectContent({
           data-align-trigger={position === 'item-aligned'}
           transition={transition}
           exitTransition={exitTransition}
+          onCloseAutoFocus={keepFocusOutsideSelect}
           className={cn(
             'relative z-50 max-h-(--radix-select-content-available-height) min-w-36 origin-(--radix-select-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-lg border bg-popover p-1 text-popover-foreground shadow-lg filter-none! data-[align-trigger=true]:animate-none',
             position === 'popper' &&

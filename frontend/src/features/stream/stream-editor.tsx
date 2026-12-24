@@ -197,7 +197,7 @@ export function StreamEditor({ open, onClose }: { open: boolean; onClose: () => 
           titleRef.current?.focus();
         }}
       >
-        <DialogHeader className="shrink-0 pr-14">
+        <DialogHeader className="shrink-0">
           <DialogTitle>Editar información del stream</DialogTitle>
         </DialogHeader>
         <EditorForm titleRef={titleRef} listContainer={listContainer} onClose={onClose} />

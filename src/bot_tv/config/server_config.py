@@ -61,7 +61,17 @@ def parse_master_key(text: str) -> bytes:
 
 def load_server_config() -> ServerConfig | None:
     """La configuración del servidor; None si todavía no está instalado."""
+    if sys.platform != "win32" and not has_environment_key():
+        raise ServerConfigError(
+            "Falta MASTER_KEY. Crea una con: "
+            "uv run python extra/server_config.py new-key"
+        )
     return _from_environment() or read_server_file() or _from_dotenv()
+
+
+def has_environment_key() -> bool:
+    """La clave la define el hosting, y no el archivo de este equipo."""
+    return bool(os.getenv("MASTER_KEY", "").strip())
 
 
 def _database_url_variable() -> str:
@@ -84,11 +94,6 @@ def _from_dotenv() -> ServerConfig | None:
     database_url = _database_url_variable()
     if not database_url:
         return None
-    if sys.platform != "win32":
-        raise ServerConfigError(
-            "Falta MASTER_KEY. Crea una con: "
-            "uv run python extra/server_config.py new-key"
-        )
     config = ServerConfig(database_url, new_master_key())
     path = save_server_config(config)
     LOGGER.info("La configuración del servidor quedó cifrada en %s.", path.parent)

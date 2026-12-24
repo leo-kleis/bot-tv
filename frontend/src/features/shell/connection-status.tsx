@@ -1,7 +1,8 @@
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { Power } from 'lucide-react';
 import { useState } from 'react';
 
+import { sessionQuery } from '@/api/session';
 import { exitBot } from '@/api/system';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { Tip } from '@/components/tip';
@@ -75,6 +76,7 @@ export function ConnectionStatus() {
   const ircConnected = useLive(state => state.ircConnected);
   const exited = useLive(state => state.exited);
   const botState = useLive(state => state.bot.state);
+  const isOwner = useQuery(sessionQuery()).data?.account?.is_owner ?? false;
   useBackToClose(isOpen, () => setIsOpen(false));
 
   const exit = useMutation({
@@ -117,18 +119,20 @@ export function ConnectionStatus() {
             <StatusRow name="Bot" status={bot} />
             <StatusRow name="IRC" status={irc} />
           </div>
-          <Button
-            variant="destructive"
-            className="mt-2.5 min-h-8.5 w-full py-1 text-body-sm"
-            disabled={exited}
-            onClick={() => {
-              setIsOpen(false);
-              setIsConfirming(true);
-            }}
-          >
-            <Power aria-hidden="true" />
-            {exited ? 'Bot apagado' : 'Apagar bot'}
-          </Button>
+          {isOwner && (
+            <Button
+              variant="destructive"
+              className="mt-2.5 min-h-8.5 w-full py-1 text-body-sm"
+              disabled={exited}
+              onClick={() => {
+                setIsOpen(false);
+                setIsConfirming(true);
+              }}
+            >
+              <Power aria-hidden="true" />
+              {exited ? 'Bot apagado' : 'Apagar bot'}
+            </Button>
+          )}
         </PopoverContent>
       </Popover>
       <ConfirmDialog

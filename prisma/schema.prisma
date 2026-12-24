@@ -219,7 +219,7 @@ model AccountSession {
   account_id   String    @map("account_id") @db.Uuid
   device_id    String?   @map("device_id") @db.Uuid
   secret_hash  Bytes     @unique @map("secret_hash")
-  // "password" | "twitch" | "passkey" | "install"
+  // "password" | "twitch" | "passkey" | "link" | "install"
   method       String    @map("method")
   address      String    @map("address")
   created_at   DateTime  @default(now()) @map("created_at") @db.Timestamptz

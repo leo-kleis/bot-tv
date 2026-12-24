@@ -114,7 +114,7 @@ function DialogHeader({ className, ...props }: React.ComponentProps<'div'>) {
     <div
       data-slot="dialog-header"
       className={cn(
-        'border-b border-foreground/6 bg-foreground/2 px-5.5 py-4.5 phone:px-3.5 phone:py-3 short:px-3.5 short:py-2.5',
+        'border-b border-foreground/6 bg-foreground/2 py-4.5 pr-14 pl-5.5 phone:py-3 phone:pl-3.5 short:py-2.5 short:pl-3.5',
         className
       )}
       {...props}

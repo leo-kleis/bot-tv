@@ -1,0 +1,57 @@
+import { useState } from 'react';
+
+import { EXPIRED_PARAM, leaveTo, RETURN_PARAM, safeReturnPath } from '@/lib/leave';
+import { PATHS, SETTINGS_PATHS } from '@/lib/paths';
+
+const RESULT_PARAM = 'resultado';
+
+const VIEW_NAMES: Record<string, string> = {
+  [PATHS.chat]: 'Chat',
+  [PATHS.stream]: 'Stream',
+  [PATHS.analytics]: 'Analíticas',
+  [PATHS.community]: 'Comunidad',
+  [PATHS.agent]: 'Agente',
+  [SETTINGS_PATHS.account]: 'Configuración',
+  [SETTINGS_PATHS.security]: 'Configuración',
+  [SETTINGS_PATHS.twitch]: 'Configuración',
+};
+
+interface SignInParams {
+  returnTo: string;
+  /** Nombre de la vista a la que se vuelve; null si es el inicio. */
+  returnName: string | null;
+  isExpired: boolean;
+  /** Cómo terminó la ida a Twitch, si se viene de ahí. */
+  result: string | null;
+}
+
+/**
+ * Por qué se llegó a la entrada. Se lee una vez y se quita de la dirección: recargar no debe
+ * repetir un aviso viejo.
+ */
+export function useSignInParams(): SignInParams {
+  const [params] = useState(() => {
+    const query = new URLSearchParams(window.location.search);
+    const returnTo = safeReturnPath(query.get(RETURN_PARAM));
+    const kept = returnTo === '/' ? '' : `?${RETURN_PARAM}=${returnTo}`;
+    window.history.replaceState(window.history.state, '', window.location.pathname + kept);
+    return {
+      returnTo,
+      returnName: VIEW_NAMES[returnTo] ?? null,
+      isExpired: query.has(EXPIRED_PARAM),
+      result: query.get(RESULT_PARAM),
+    };
+  });
+  return params;
+}
+
+/** La clave de un enlace del correo. Va después del `#`, que el navegador no envía al servidor. */
+export function useLinkKey(): string {
+  const [key] = useState(() => window.location.hash.slice(1));
+  return key;
+}
+
+/** Abre la app ya con la sesión. */
+export function enterApp(path = '/'): void {
+  leaveTo(path);
+}

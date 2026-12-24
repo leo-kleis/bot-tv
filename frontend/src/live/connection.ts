@@ -7,6 +7,8 @@ const MAX_RETRY_MS = 5000;
 const RETRY_FACTOR = 1.3;
 /** Pasado este tiempo sin respuesta, la interfaz se muestra como desconectada. */
 const FIRST_CONNECTION_TIMEOUT_MS = 2500;
+/** El servidor cierra así cuando la sesión de esta conexión terminó (gate.py). */
+const SESSION_ENDED_CODE = 4401;
 
 function socketUrl(): string {
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -16,8 +18,17 @@ function socketUrl(): string {
 /**
  * Mantiene abierta la conexión con el servidor: reintenta cada vez más lento, y de inmediato al
  * volver a la app o recuperar la red. Devuelve la función que la cierra.
+ *
+ * `onSessionEnded` se llama si el servidor la cortó porque terminó la sesión. Si la rechaza al
+ * abrirla, el navegador no dice por qué: `onRejected` lo averigua.
  */
-export function openLiveConnection(): () => void {
+export function openLiveConnection({
+  onSessionEnded,
+  onRejected,
+}: {
+  onSessionEnded: () => void;
+  onRejected: () => void;
+}): () => void {
   let socket: WebSocket | null = null;
   let retryDelay = FIRST_RETRY_MS;
   let retryTimer: number | undefined;
@@ -50,16 +61,23 @@ export function openLiveConnection(): () => void {
     if (socket) return;
 
     const current = new WebSocket(socketUrl());
+    let wasOpen = false;
     socket = current;
     current.onopen = () => {
+      wasOpen = true;
       window.clearTimeout(firstTimeout);
       retryDelay = FIRST_RETRY_MS;
       dispatch({ type: 'connection/opened' });
     };
     current.onmessage = receive;
-    current.onclose = () => {
+    current.onclose = event => {
       socket = null;
       dispatch({ type: 'connection/closed' });
+      if (event.code === SESSION_ENDED_CODE) {
+        onSessionEnded();
+        return;
+      }
+      if (!wasOpen) onRejected();
       retryTimer = window.setTimeout(connect, retryDelay);
       retryDelay = Math.min(retryDelay * RETRY_FACTOR, MAX_RETRY_MS);
     };

@@ -14,16 +14,11 @@ IS_DEV: bool = not IS_PRODUCTION
 APP_ENV: str = "production" if IS_PRODUCTION else "development"
 
 # ==========================================
-# Aplicación de Twitch
-# ==========================================
-CLIENT_ID: str = os.getenv("TWITCH_CLIENT_ID", "")
-CLIENT_SECRET: str = os.getenv("TWITCH_CLIENT_SECRET", "")
-
-# ==========================================
 # Seguridad y Cifrado
 # ==========================================
 # Solo para abrir lo que cifró una versión anterior: hoy cifra la clave maestra.
 ENCRYPTION_KEY: str = os.getenv("ENCRYPTION_KEY", "").strip()
+CLIENT_SECRET: str = os.getenv("TWITCH_CLIENT_SECRET", "")
 
 # ==========================================
 # Google Gemini AI
@@ -36,7 +31,6 @@ GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-3.1-flash-lite")
 # ==========================================
 WEB_HOST: str = os.getenv("WEB_HOST") or os.getenv("HOST", "0.0.0.0")  # noqa: S104
 WEB_PORT: int = int(os.getenv("WEB_PORT") or os.getenv("PORT", "8080"))
-WEB_ACCESS_TOKEN: str = os.getenv("WEB_ACCESS_TOKEN", "")
 
 # Orígenes adicionales permitidos (ej. dominio Tailscale https://bot-tv.tailnet.ts.net)
 CORS_ORIGINS: frozenset[str] = frozenset(

@@ -1,13 +1,15 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Outlet, useLocation, useMatches, useNavigate } from 'react-router';
 
+import { sessionQuery } from '@/api/session';
 import { LoadingState } from '@/components/view-states';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { ExitGuard, Header, MainTabs, Toaster, useClipShortcut } from '@/features/shell';
 import { StreamEditor } from '@/features/stream';
 import { useScreen } from '@/hooks/use-screen';
-import { PATHS } from '@/lib/paths';
+import { leaveTo } from '@/lib/leave';
+import { ENTRY_PATHS, PATHS, SETTINGS_PATHS, viewOf } from '@/lib/paths';
 import { announceViewShown } from '@/lib/view-change';
 import { dispatch, useLive } from '@/live';
 
@@ -52,8 +54,17 @@ function useOpenSettingsFirst(pathname: string): void {
   useEffect(() => {
     if (isDecided.current || botState === 'unknown') return;
     isDecided.current = true;
-    if (botState === 'stopped' && pathname === PATHS.chat) void navigate(PATHS.settings);
+    if (botState === 'stopped' && pathname === PATHS.chat) void navigate(SETTINGS_PATHS.twitch);
   }, [botState, pathname, navigate]);
+}
+
+/** Falta terminar la instalación: sus pasos van antes que la app. */
+function useFinishInstalling(): void {
+  const { data } = useQuery(sessionQuery());
+  const isInstalling = data?.is_installing ?? false;
+  useEffect(() => {
+    if (isInstalling) leaveTo(ENTRY_PATHS.install);
+  }, [isInstalling]);
 }
 
 /** Lo que se consultó mientras el bot no estaba falló o quedó viejo: se pide de nuevo. */
@@ -81,6 +92,7 @@ export function AppShell() {
   useClipShortcut();
   useOpenSettingsFirst(pathname);
   useRefreshWhenBotStarts();
+  useFinishInstalling();
   useEffect(() => {
     const timer = window.setTimeout(preloadViews, PRELOAD_DELAY_MS);
     return () => window.clearTimeout(timer);
@@ -102,7 +114,7 @@ export function AppShell() {
           <h1 className="sr-only">{title}</h1>
           <div id="vista" className="h-full [view-transition-name:vista]">
             <Suspense fallback={<LoadingState>Cargando...</LoadingState>}>
-              <div key={pathname} className="h-full">
+              <div key={viewOf(pathname)} className="h-full">
                 <Outlet />
               </div>
             </Suspense>

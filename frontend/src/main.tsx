@@ -1,33 +1,17 @@
 import './styles/index.css';
 
-import { QueryClientProvider } from '@tanstack/react-query';
-import { StrictMode } from 'react';
-import { createRoot } from 'react-dom/client';
-import { createBrowserRouter } from 'react-router';
-import { RouterProvider } from 'react-router/dom';
-
-import { createQueryClient } from '@/api/query-client';
-import { routes } from '@/app/routes';
-import { addExitEntry } from '@/features/shell';
+import { isEntryPath } from '@/lib/paths';
 import { startTextSize } from '@/lib/storage';
-import { openLiveConnection } from '@/live';
 
 startTextSize();
-openLiveConnection();
-addExitEntry();
-
-const queryClient = createQueryClient();
-const router = createBrowserRouter(routes);
 
 const root = document.getElementById('root');
 if (root) {
-  createRoot(root).render(
-    <StrictMode>
-      <QueryClientProvider client={queryClient}>
-        <RouterProvider router={router} />
-      </QueryClientProvider>
-    </StrictMode>
-  );
+  // Dos programas distintos: quien no ha entrado no descarga la app, y nada pasa de uno al otro.
+  const load = isEntryPath(window.location.pathname)
+    ? import('@/app/entry')
+    : import('@/app/inside');
+  void load.then(({ start }) => start(root));
 }
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {

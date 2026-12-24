@@ -9,6 +9,7 @@ from bot_tv.auth.accounts import (
     AccountRole,
     AccountRoleConflictError,
     SessionExpiredError,
+    TwitchAccountTakenError,
 )
 
 __all__ = [
@@ -18,4 +19,5 @@ __all__ = [
     "AccountRole",
     "AccountRoleConflictError",
     "SessionExpiredError",
+    "TwitchAccountTakenError",
 ]

@@ -7,7 +7,7 @@ import {
   TriangleAlert,
   UserRound,
 } from 'lucide-react';
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 
 import {
   type AccountRole,
@@ -22,6 +22,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { UserAvatar } from '@/components/user-avatar';
+import { useTwitchTrip } from '@/hooks/use-twitch-trip';
 import { formatDate } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { notify } from '@/live';
@@ -62,23 +63,6 @@ function accountStatus(account: TwitchAccount): AccountStatus {
     };
   }
   return { icon: CircleCheck, label: 'Conectada', tone: 'text-success' };
-}
-
-/** Lleva a la página de Twitch para entrar con la cuenta de un rol. */
-function useConnect(role: AccountRole) {
-  const connect = useMutation({
-    mutationFn: () => startConnection(role),
-    onSuccess: ({ url }) => window.location.assign(url),
-    onError: error => notify.error(error.message),
-  });
-  // Volver con el botón atrás muestra la página como quedó, con el botón todavía esperando.
-  const reset = useEffectEvent(() => connect.reset());
-  useEffect(() => {
-    const listener = (event: PageTransitionEvent) => event.persisted && reset();
-    window.addEventListener('pageshow', listener);
-    return () => window.removeEventListener('pageshow', listener);
-  }, []);
-  return { start: () => connect.mutate(), isLeaving: connect.isPending || connect.isSuccess };
 }
 
 interface DisconnectButtonProps {
@@ -140,7 +124,10 @@ interface AccountRowProps {
 export function AccountRow({ account, isOptional, blocked, failure }: AccountRowProps) {
   const { role, user_id: userId, username } = account;
   const { icon: StatusIcon, label, tone, advice } = accountStatus(account);
-  const { start, isLeaving } = useConnect(role);
+  const { go, isLeaving } = useTwitchTrip(
+    () => startConnection(role),
+    error => notify.error(error.message)
+  );
   const roleLabel = ROLE_LABELS[role];
   const isConnected = userId !== null;
   // Con la cuenta en orden no hay nada que conectar: el botón solo confundiría.
@@ -205,7 +192,7 @@ export function AccountRow({ account, isOptional, blocked, failure }: AccountRow
               aria-label={`${connectLabel} ${roleLabel}`}
               blocked={blocked || isLeaving}
               className="min-h-9 px-3.5 text-body-sm phone:min-h-11"
-              onClick={start}
+              onClick={() => go()}
             >
               {isLeaving ? <Spinner aria-hidden="true" /> : <TwitchIcon className="size-4" />}
               {connectLabel}

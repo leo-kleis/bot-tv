@@ -7,3 +7,32 @@ export const PATHS = {
   agent: '/agente',
   settings: '/configuracion',
 } as const;
+
+/** Secciones de Configuración. La primera es la que se abre. */
+export const SETTINGS_PATHS = {
+  account: PATHS.settings,
+  security: `${PATHS.settings}/seguridad`,
+  twitch: `${PATHS.settings}/twitch`,
+} as const;
+
+/** La vista a la que pertenece una dirección: la de una sección es la de su vista. */
+export function viewOf(pathname: string): string {
+  return `/${pathname.split('/')[1] ?? ''}`;
+}
+
+/** Pantallas que se ven sin haber entrado. La lista que manda es la del servidor (gate.py). */
+export const ENTRY_PATHS = {
+  signIn: '/entrar',
+  register: '/registro',
+  verify: '/confirmar',
+  recover: '/recuperar',
+  closeDevice: '/cerrar',
+  privacy: '/privacidad',
+  /** Existe solo hasta terminar la instalación. Desde la cuenta en adelante pide sesión. */
+  install: '/instalar',
+} as const;
+
+export function isEntryPath(pathname: string): boolean {
+  const paths: readonly string[] = Object.values(ENTRY_PATHS);
+  return paths.includes(pathname);
+}

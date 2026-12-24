@@ -150,8 +150,9 @@ class AuditLog:
         try:
             yield step
         except BaseException as e:
-            step.outcome = Outcome.FAILED
-            step.detail["reason"] = type(e).__name__
+            if step.outcome is Outcome.DONE:  # si ya se rechazó, ese es el motivo
+                step.outcome = Outcome.FAILED
+                step.detail["reason"] = type(e).__name__
             raise
         finally:
             # La acción ya ocurrió: si la base no responde, su resultado espera en cola.
@@ -165,7 +166,14 @@ class AuditLog:
             )
 
     async def flush(self) -> None:
-        """Escribe lo acumulado. Si no se puede, queda para la próxima vez."""
+        """Escribe lo acumulado. Si no se puede, queda para la próxima vez.
+
+        Quien espera puede irse a la mitad; la escritura termina igual. Cortada entre
+        la base y la cola, se repetiría.
+        """
+        await asyncio.shield(self._drain())
+
+    async def _drain(self) -> None:
         async with self._flush_lock:
             while batch := self._queue[:_MAX_BATCH]:
                 try:
@@ -298,7 +306,7 @@ def _clean(text: str) -> str:
 
 def _clean_detail(detail: Mapping[str, DetailValue]) -> dict[str, DetailValue]:
     return {
-        name: _HIDDEN
+        _clean(name): _HIDDEN
         if _SECRET_NAME.search(name)
         else _clean(value)
         if isinstance(value, str)

@@ -27,7 +27,11 @@ export const routes: RouteObject[] = [
               { path: PATHS.agent, element: <Agent />, handle: { title: 'Agente' } },
             ],
           },
-          { path: PATHS.settings, element: <Settings />, handle: { title: 'Configuración' } },
+          {
+            path: `${PATHS.settings}/:section?`,
+            element: <Settings />,
+            handle: { title: 'Configuración' },
+          },
           { path: '*', element: <NotFound />, handle: { title: 'Página no encontrada' } },
         ],
       },

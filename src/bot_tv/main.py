@@ -16,22 +16,22 @@ from typing import Any
 
 import asyncpg
 import uvicorn
+from starlette.types import ASGIApp
 
 from bot_tv.config import (
+    ServerConfig,
     ServerConfigError,
-    ServerSettings,
+    Vault,
     get_vault,
+    has_environment_key,
     init_vault,
     load_server_config,
 )
-from bot_tv.database import (
-    DatabaseConnectionError,
-    ServerSettingsRepository,
-    TokenRepository,
-    init_pg_pool,
-)
+from bot_tv.database import DatabaseConnectionError, init_pg_pool
 from bot_tv.event_bus import EventBus
+from bot_tv.install import OutdatedDatabaseError, Stage, find_stage, run_installer
 from bot_tv.runtime import BotRuntime
+from bot_tv.services import audit_folder_for, create_services
 from bot_tv.utils.env import (
     APP_ENV,
     IDLE_SHUTDOWN_SECONDS,
@@ -51,7 +51,10 @@ from bot_tv.web.server import create_app
 
 LOGGER = logging.getLogger(__name__)
 _DEFAULT_FORWARDED_ALLOW_IPS = "127.0.0.1,::1"
-NOT_INSTALLED_MSG = "Falta la dirección de la base de datos: define DATABASE_URL."
+OTHER_KEY_MSG = (
+    "MASTER_KEY no es la clave de esta base: define la de la copia que se guardó al "
+    "instalar la app."
+)
 OUTDATED_DATABASE_MSG = (
     "A la base de datos le faltan tablas de esta versión: ejecuta `pnpm prisma:deploy`."
 )
@@ -85,8 +88,7 @@ async def _require_free_port() -> None:
     sys.exit(1)
 
 
-def _create_server(runtime: BotRuntime, event_bus: EventBus) -> uvicorn.Server:
-    app = create_app(runtime, event_bus)
+def _create_server(app: ASGIApp) -> uvicorn.Server:
     certificates = _local_certificates()
     certfile, keyfile = certificates or (None, None)
     server = uvicorn.Server(
@@ -105,10 +107,6 @@ def _create_server(runtime: BotRuntime, event_bus: EventBus) -> uvicorn.Server:
             or _DEFAULT_FORWARDED_ALLOW_IPS,
         )
     )
-    app.state.server = server
-    app.state.ws_manager.set_shutdown_callback(
-        lambda: setattr(server, "should_exit", True)
-    )
     LOGGER.info(
         "Dashboard [%s] en %s://%s:%d",
         APP_ENV.upper(),
@@ -119,20 +117,32 @@ def _create_server(runtime: BotRuntime, event_bus: EventBus) -> uvicorn.Server:
     return server
 
 
-async def _serve(pool: asyncpg.Pool) -> None:
+async def _serve(pool: asyncpg.Pool, config: ServerConfig) -> None:
     event_bus = EventBus()
-    settings = ServerSettings(ServerSettingsRepository(pool), get_vault())
-    await settings.load()
+    folder = audit_folder_for(config.database_url)
+    services = await create_services(pool, get_vault(), folder)
     # Va después de leer los ajustes: si faltan tablas, no llega a tocar los tokens.
-    await TokenRepository(pool).convert_legacy_tokens()
-    await settings.import_from_environment()
-    runtime = BotRuntime(pool, event_bus, settings)
-    server = _create_server(runtime, event_bus)
+    await services.tokens.convert_legacy_tokens()
+    await services.settings.import_from_environment()
+    runtime = BotRuntime(pool, event_bus, services.settings)
+    owner = await services.accounts.get_owner()
+    runtime.account_id = owner.id if owner else None
+    if owner and services.settings.install_step:
+        # Si la instalación se cortó justo después de crear la cuenta, faltó esto.
+        await services.tokens.adopt_legacy_accounts(owner.id)
+    app = create_app(runtime, event_bus, services)
+    server = _create_server(app)
+    app.state.server = server
+    app.state.ws_manager.set_shutdown_callback(
+        lambda: setattr(server, "should_exit", True)
+    )
+    await services.start()
     await runtime.start()
     try:
         await server.serve()
     finally:
         await runtime.stop()
+        await services.close()
 
 
 def _handle_loop_error(
@@ -158,31 +168,46 @@ async def _run() -> None:
         IDLE_SHUTDOWN_SECONDS,
     )
     await _require_free_port()
+    init_http_client()
     try:
-        config = load_server_config()
+        config = await _install_if_needed()
+        if config is None:
+            return
+        init_vault(config.master_key)
+        pool = await init_pg_pool(config.database_url)
+        LOGGER.info("Conexión con PostgreSQL establecida.")
+        try:
+            await _serve(pool, config)
+        finally:
+            await pool.close()
     except ServerConfigError as exc:
         LOGGER.critical("%s", exc)
         sys.exit(1)
-    if config is None:
-        LOGGER.critical(NOT_INSTALLED_MSG)
-        sys.exit(1)
-    init_vault(config.master_key)
-    try:
-        pool = await init_pg_pool(config.database_url)
     except DatabaseConnectionError as exc:
         LOGGER.critical("No se pudo conectar a la base de datos PostgreSQL: %s", exc)
         sys.exit(1)
-    LOGGER.info("Conexión con PostgreSQL establecida.")
-
-    init_http_client()
-    try:
-        await _serve(pool)
-    except asyncpg.UndefinedTableError:
+    except OutdatedDatabaseError:
         LOGGER.critical(OUTDATED_DATABASE_MSG)
         sys.exit(1)
     finally:
         await close_http_client()
-        await pool.close()
+
+
+async def _install_if_needed() -> ServerConfig | None:
+    """La configuración de un servidor ya instalado. None si se cerró sin terminar."""
+    config = load_server_config()
+    stage = Stage.DATABASE
+    if config is not None:
+        pool = await init_pg_pool(config.database_url)
+        try:
+            stage = await find_stage(pool, Vault(config.master_key))
+        finally:
+            await pool.close()
+    if stage is Stage.DONE:
+        return config
+    if stage is Stage.MASTER_KEY and has_environment_key():
+        raise ServerConfigError(OTHER_KEY_MSG)
+    return await run_installer(config, stage, _create_server)
 
 
 def main() -> None:

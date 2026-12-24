@@ -115,7 +115,7 @@ export function HelpDialog({ redirectUri }: { redirectUri: string | undefined })
       </Button>
       <Dialog open={isOpen} onOpenChange={setIsOpen}>
         <DialogContent onInteractOutside={keepOpenOnToast}>
-          <DialogHeader className="shrink-0 pr-14">
+          <DialogHeader className="shrink-0">
             <DialogTitle>Conectar con Twitch</DialogTitle>
             <DialogDescription>Los dos primeros pasos se hacen una sola vez.</DialogDescription>
           </DialogHeader>

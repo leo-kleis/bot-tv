@@ -69,7 +69,7 @@ Construida el 2026-12-23 en `frontend/src/features/settings/`.
 
 ### Entrada
 
-Diseño elegido el 2026-12-23. Todavía no está construida.
+Diseño elegido el 2026-12-23. Construida en `frontend/src/features/auth/`.
 
 - Tarea: entrar a la app con la cuenta propia
 - Plantilla: `auth` del plugin, con el aspecto de bot-tv. Se aparta de su diseño base: dos zonas en vez de una tarjeta al centro
@@ -77,24 +77,27 @@ Diseño elegido el 2026-12-23. Todavía no está construida.
 - Entrar, en este orden: "Entrar con Twitch" (principal), "Usar llave de acceso" y "Entrar con contraseña", que muestra los campos "Correo o usuario de Twitch" y "Contraseña" en la misma pantalla
 - La contraseña es la de bot-tv y la pantalla lo dice: "La de bot-tv, no la de Twitch."
 - Otras pantallas: crear cuenta (con invitación), confirmar correo, vincular canal, recuperar contraseña, correo enviado y contraseña nueva
+- Desde un equipo nuevo, si la cuenta lo pide: el código que llegó al correo
+- Desde un correo: confirmar la dirección y "No fui yo", que cierra la sesión de un equipo. Las dos piden un clic
 - Avisos: datos incorrectos, junto al formulario y sin decir cuál falló; demasiados intentos, con la hora desde la que se puede volver a probar; sesión vencida, con la vista a la que se vuelve
 - Acciones: entrar con Twitch, con llave o con contraseña, mostrar la contraseña, recuperarla, crear la cuenta, enviar otro correo, vincular Twitch, agregar una llave, dejarlo para más tarde, abrir la ayuda y la privacidad
 - Totales: ninguno
 
 ### Instalación
 
-Aprobada el 2026-12-23. Todavía no está construida. Solo se ve en un servidor sin instalar.
+Aprobada el 2026-12-23. Construida en `frontend/src/features/install/`. Solo se ve en un servidor sin instalar.
 
 - Tarea: dejar la app lista para usarse, con la cuenta de quien la administra
 - Plantilla: `onboarding` del plugin en su orden, con la distribución de Entrada: los pasos a la izquierda, con su estado, y el paso actual a la derecha. En el teléfono queda "Paso 2 de 7"
 - Pasos: código del servidor, base de datos, tu cuenta, clave maestra, aplicación de Twitch, correo y tu canal. El correo se puede dejar para más tarde
+- Si la base ya se usaba en otro equipo, después de su dirección se pide la clave maestra de la copia. Si el canal o la aplicación de Twitch venían de la versión anterior, su paso solo los muestra
 - La clave maestra no deja seguir hasta descargar la copia y marcar que se guardó en otro lugar
 - Acciones: continuar, descargar la clave, copiar la dirección de retorno, enviar un correo de prueba, vincular Twitch, agregar una llave, usar solo una cuenta Bot
 - Totales: el paso actual sobre el total
 
 ### Configuración por secciones
 
-Aprobada el 2026-12-23. Reemplaza a la vista de una sola sección cuando existan las cuentas.
+Aprobada el 2026-12-23. Construidas Cuenta, Seguridad y Twitch en `frontend/src/features/settings/`; las demás se agregan con lo que muestran.
 
 - Tarea: cambiar lo propio de la cuenta y revisar quién ha entrado con ella
 - Plantilla: `settings` del plugin. Las secciones van a la izquierda, y en el teléfono arriba, en dos filas. Se ve una a la vez
@@ -169,6 +172,16 @@ Pedido por: leo-kleis.
 | Qué cambió | Reglas | Por qué |
 |---|---|---|
 | Se define la pantalla de entrada, con dos zonas y Twitch como acción principal | `GOV-004`, `PAT-001`, `PAT-034` | Elegida entre dos diseños |
+| Se construye. Se suman el código de un equipo nuevo, "No fui yo" y la página de privacidad, con las mismas piezas | `PAT-034`, `CNT-026` | Las tres formas salen del plan de cuentas aprobado |
+| Se construye Instalación, con el paso "Esta base ya se usaba" | `PAT-034`, `GOV-004` | Sin él, instalar en otro equipo perdería lo cifrado |
+| Configuración pasa a secciones con dirección propia (`/configuracion/seguridad`), y "Confirma que eres tú" se abre sola cuando un cambio lo necesita | `PAT-029`, `LAY-020` | Maqueta aprobada |
+| La cabecera de las ventanas (`dialog`) reserva el lugar del botón de cerrar también en el teléfono | `FND-025` | La "X" tapaba el texto |
+| Al cambiar de pantalla, cerrar una ventana o desaparecer una línea, el foco va al título o vuelve al botón que la abrió; una ventana con un campo se abre en él | `A11Y-032`, `PAT-029` | Revisión de la fase: quien usa el teclado se perdía |
+| "Enviar otro" envía de verdad, y se agrega "Escribir otro correo" | `CNT-026` | Revisión de la fase: solo volvía al formulario |
+| Los enlaces dentro de una frase van subrayados | `A11Y-012` | Solo por el color no se distinguían del texto |
+| El menú de la cuenta reemplaza al engranaje, y apagar el bot solo lo ve quien administra | `PAT-029` | Maqueta aprobada |
+| Piezas nuevas: `checkbox` del registro con el aspecto de bot-tv; `form-fields` y `notice`, propias y compartidas | `FND-018`, `FND-025` | Las usan también Instalación y Configuración |
+| Una lista (`select`) ya no le quita el foco a lo que se está escribiendo al terminar de cerrarse | `A11Y-032` | Se podía perder lo escrito justo después de elegir |
 | Se definen Instalación, Configuración por secciones, Administración y Chat de otro canal, con el menú de la cuenta en vez del engranaje | `GOV-004`, `LAY-020`, `PAT-029` | Necesarias para las cuentas. Mostradas como maquetas con las piezas de la app, no en la página de definición, porque la app conserva su aspecto (`GOV-005`) |
 
 ### 2026-12-23 · Movimiento de paneles y pestañas

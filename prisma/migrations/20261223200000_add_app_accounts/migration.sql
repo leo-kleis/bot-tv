@@ -339,7 +339,7 @@ ALTER TABLE "accounts"
     ADD CONSTRAINT "accounts_status_check" CHECK ("status" IN ('active', 'suspended')),
     ADD CONSTRAINT "accounts_retention_check" CHECK ("visited_retention_days" BETWEEN 1 AND 365);
 ALTER TABLE "account_sessions"
-    ADD CONSTRAINT "account_sessions_method_check" CHECK ("method" IN ('password', 'twitch', 'passkey', 'install'));
+    ADD CONSTRAINT "account_sessions_method_check" CHECK ("method" IN ('password', 'twitch', 'passkey', 'link', 'install'));
 ALTER TABLE "one_time_links"
     ADD CONSTRAINT "one_time_links_kind_check" CHECK ("kind" IN ('invite', 'verify_email', 'change_email', 'reset_password', 'sign_in_code', 'close_session')),
     -- Una invitación es la única sin cuenta.

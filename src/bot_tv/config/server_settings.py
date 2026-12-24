@@ -32,6 +32,7 @@ class SettingName(StrEnum):
     PUBLIC_URL = "public_url"
     AUDIT_RETENTION_DAYS = "audit_retention_days"
     LOG_RETENTION_DAYS = "log_retention_days"
+    INSTALL_STEP = "install_step"
 
 
 _SECRETS = frozenset({SettingName.TWITCH_CLIENT_SECRET, SettingName.MAIL_PASSWORD})
@@ -138,6 +139,11 @@ class ServerSettings:
         """Dirección con que se abre la app desde afuera, sin barra al final."""
         url = self._values.get(SettingName.PUBLIC_URL)
         return url.rstrip("/") if url else None
+
+    @property
+    def install_step(self) -> str | None:
+        """Paso en que quedó la instalación. Sin ninguno, ya terminó."""
+        return self._values.get(SettingName.INSTALL_STEP)
 
     @property
     def audit_retention(self) -> timedelta:

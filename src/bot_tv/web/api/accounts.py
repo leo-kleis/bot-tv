@@ -1,20 +1,29 @@
-"""Endpoints de Configuración: cuentas de Twitch y estado del bot."""
+"""Cuentas de Twitch: vincularlas, entrar o confirmar con ellas, y estado del bot."""
 
 from __future__ import annotations
 
 import contextlib
 import logging
 from typing import TYPE_CHECKING
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 
 from starlette.background import BackgroundTask
 from starlette.responses import JSONResponse, RedirectResponse
 
+from bot_tv.accounts import (
+    AccessError,
+    AccessProblem,
+    Session,
+    require_confirmed,
+)
+from bot_tv.accounts.notices import SIGN_IN_PATH
+from bot_tv.audit import Action
 from bot_tv.auth import (
     ROLE_LABELS,
     AccountRole,
     AccountRoleConflictError,
     SessionExpiredError,
+    TwitchAccountTakenError,
 )
 from bot_tv.auth.twitch_login import (
     ATTEMPT_LIFETIME_SECONDS,
@@ -22,41 +31,47 @@ from bot_tv.auth.twitch_login import (
     LoginError,
     LoginResult,
     LoginTokens,
-    finish_login,
+    LoginUse,
+    finish_link,
+    identify,
     revoke,
 )
 from bot_tv.events import BotState
-from bot_tv.runtime import APP_CREDENTIALS_MISSING_MSG, BotRuntime
-from bot_tv.utils.env import IS_PRODUCTION, WEB_ACCESS_TOKEN
-from bot_tv.web.api.helpers import _err, _ok, get_runtime
+from bot_tv.runtime import APP_CREDENTIALS_MISSING_MSG
+from bot_tv.web.api.helpers import (
+    _err,
+    _get_str,
+    _ok,
+    _parse_body,
+    get_runtime,
+    get_services,
+)
+from bot_tv.web.api.session import request_origin
+from bot_tv.web.gate import (
+    CALLBACK_PATH,
+    RETURN_PARAM,
+    find_session,
+    get_session,
+    get_visitor,
+    save_keys,
+)
 
 if TYPE_CHECKING:
     from starlette.requests import Request
     from starlette.responses import Response
 
+    from bot_tv.config import TwitchApp
+    from bot_tv.runtime import BotRuntime
+
 LOGGER = logging.getLogger(__name__)
 
-CALLBACK_PATH = "/api/auth/twitch/callback"
-SETTINGS_PATH = "/configuracion"
+SETTINGS_PATH = "/configuracion/twitch"
 ATTEMPT_COOKIE = "bot_tv_login"
-OPEN_PANEL_MSG = (
-    "Define WEB_ACCESS_TOKEN en el servidor para poder cambiar las cuentas: sin esa "
-    "clave, cualquiera con la dirección podría hacerlo."
-)
 
 
 def _redirect_uri(request: Request) -> str:
-    """Dirección de retorno, según cómo se abrió la app. El middleware validó Host."""
-    return f"{request.url.scheme}://{request.url.netloc}{CALLBACK_PATH}"
-
-
-def _blocked_reason(runtime: BotRuntime) -> str | None:
-    """Por qué no se pueden cambiar las cuentas en este servidor."""
-    if runtime.settings.twitch_app is None:
-        return APP_CREDENTIALS_MISSING_MSG
-    if IS_PRODUCTION and not WEB_ACCESS_TOKEN.strip():
-        return OPEN_PANEL_MSG
-    return None
+    """Dirección de retorno, según cómo se abrió la app. `Gate` validó el nombre."""
+    return request_origin(request) + CALLBACK_PATH
 
 
 def _requested_role(request: Request) -> AccountRole | None:
@@ -66,8 +81,8 @@ def _requested_role(request: Request) -> AccountRole | None:
 
 async def endpoint_get_accounts(request: Request) -> Response:
     """Cuentas conectadas, estado del bot y datos de la aplicación de Twitch."""
-    runtime = get_runtime(request)
-    accounts = await runtime.token_repo.get_accounts()
+    services, runtime = get_services(request), get_runtime(request)
+    accounts = await services.tokens.get_accounts(get_session(request).account.id)
     items = []
     for role in AccountRole:
         account = accounts.get(role)
@@ -81,27 +96,25 @@ async def endpoint_get_accounts(request: Request) -> Response:
                 "is_expired": account is not None and runtime.is_expired(account),
             }
         )
+    has_app = services.settings.twitch_app is not None
     return _ok(
         {
             "accounts": items,
             "bot": {"state": runtime.status.state, "message": runtime.status.message},
             "redirect_uri": _redirect_uri(request),
-            "blocked_reason": _blocked_reason(runtime),
+            "blocked_reason": None if has_app else APP_CREDENTIALS_MISSING_MSG,
         }
     )
 
 
-async def endpoint_connect_account(request: Request) -> Response:
-    """Prepara la ida a Twitch y retorna la dirección a la que hay que ir."""
-    role = _requested_role(request)
-    if role is None:
-        return _err("Cuenta desconocida.", status=404)
-    runtime = get_runtime(request)
-    twitch_app = runtime.settings.twitch_app
-    if (reason := _blocked_reason(runtime)) or twitch_app is None:
-        return _err(reason or APP_CREDENTIALS_MISSING_MSG, status=403)
+# ── La ida a Twitch ────────────────────────────────────────────────────────
 
-    attempt = LoginAttempt.create(role, _redirect_uri(request))
+
+def _go_to_twitch(request: Request, attempt: LoginAttempt) -> Response:
+    """Dirección de Twitch a la que hay que ir. El intento queda en una cookie."""
+    twitch_app = get_services(request).settings.twitch_app
+    if twitch_app is None:
+        return _err(APP_CREDENTIALS_MISSING_MSG, status=503)
     response = _ok({"url": attempt.authorize_url(twitch_app)})
     response.set_cookie(
         ATTEMPT_COOKIE,
@@ -116,20 +129,190 @@ async def endpoint_connect_account(request: Request) -> Response:
     return response
 
 
-def _back_to_settings(
-    role: AccountRole | None,
-    result: LoginResult,
-    background: BackgroundTask | None = None,
-) -> Response:
-    query = {"resultado": str(result), **({"cuenta": str(role)} if role else {})}
-    response = RedirectResponse(
-        f"{SETTINGS_PATH}?{urlencode(query)}",
-        status_code=303,
-        headers={"Cache-Control": "no-store"},
-        background=background,
+async def endpoint_connect_account(request: Request) -> Response:
+    """Vincular una cuenta de Twitch, con los permisos de su rol."""
+    role = _requested_role(request)
+    if role is None:
+        return _err("Cuenta desconocida.", status=404)
+    session = get_session(request)
+    require_confirmed(session)
+    attempt = LoginAttempt(
+        LoginUse.LINK,
+        _redirect_uri(request),
+        SETTINGS_PATH,
+        session_id=str(session.id),
+        role=role,
     )
+    return _go_to_twitch(request, attempt)
+
+
+async def endpoint_enter_with_twitch(request: Request) -> Response:
+    """Entrar a la app con una cuenta de Twitch ya vinculada."""
+    body = await _parse_body(request)
+    attempt = LoginAttempt(
+        LoginUse.ENTER,
+        _redirect_uri(request),
+        safe_return_path(_get_str(body, RETURN_PARAM)),
+        asks_account=body.get("asks_account") is True,
+    )
+    return _go_to_twitch(request, attempt)
+
+
+async def endpoint_confirm_with_twitch(request: Request) -> Response:
+    """Demostrar de nuevo quién es, volviendo a pasar por Twitch."""
+    body = await _parse_body(request)
+    attempt = LoginAttempt(
+        LoginUse.CONFIRM,
+        _redirect_uri(request),
+        safe_return_path(_get_str(body, RETURN_PARAM)),
+        session_id=str(get_session(request).id),
+    )
+    return _go_to_twitch(request, attempt)
+
+
+def safe_return_path(path: str) -> str:
+    """Una vista de la app. Cualquier otra cosa, el inicio: nunca otro sitio."""
+    parts = urlsplit(path)
+    is_view = (
+        path.startswith("/")
+        and not path.startswith(("//", "/\\", "/api/"))
+        and not parts.scheme
+        and not parts.netloc
+        and path.isprintable()
+    )
+    return parts.path if is_view else "/"
+
+
+# ── El retorno ─────────────────────────────────────────────────────────────
+
+
+async def endpoint_twitch_callback(request: Request) -> Response:
+    """Retorno desde Twitch: termina lo que se había empezado."""
+    attempt: LoginAttempt | None = None
+    twitch_app = get_services(request).settings.twitch_app
+    try:
+        if twitch_app is None:
+            raise LoginError(LoginResult.FAILED)
+        attempt = LoginAttempt.open(request.cookies.get(ATTEMPT_COOKIE, ""))
+        code = _read_code(request, attempt)
+        match attempt.use:
+            case LoginUse.ENTER:
+                response = await _enter(request, twitch_app, attempt, code)
+            case LoginUse.CONFIRM:
+                response = await _confirm(request, twitch_app, attempt, code)
+            case LoginUse.LINK:
+                response = await _link(request, twitch_app, attempt, code)
+    except LoginError as e:
+        response = _go_back(request, attempt, e.result)
     # Cada intento sirve una vez, haya salido como haya salido.
     response.delete_cookie(ATTEMPT_COOKIE, path=CALLBACK_PATH)
+    return response
+
+
+def _read_code(request: Request, attempt: LoginAttempt) -> str:
+    params = request.query_params
+    attempt.check_state(params.get("state", ""))
+    if params.get("error") == "access_denied":
+        raise LoginError(LoginResult.CANCELLED)
+    if "error" in params or not params.get("code"):
+        LOGGER.error("Twitch no completó el inicio de sesión.")
+        raise LoginError(LoginResult.FAILED)
+    return params["code"]
+
+
+def _redirect(path: str, query: dict[str, str] | None = None) -> RedirectResponse:
+    url = f"{path}?{urlencode(query)}" if query else path
+    return RedirectResponse(url, 303, {"Cache-Control": "no-store"})
+
+
+def _go_back(
+    request: Request, attempt: LoginAttempt | None, result: LoginResult
+) -> RedirectResponse:
+    """A la pantalla desde donde se fue, con el resultado."""
+    query = {"resultado": str(result)}
+    if attempt and attempt.role:
+        query["cuenta"] = str(attempt.role)
+    is_entering = attempt is not None and attempt.use is LoginUse.ENTER
+    if is_entering or find_session(request) is None:
+        if attempt and attempt.return_to != "/":
+            query[RETURN_PARAM] = attempt.return_to
+        return _redirect(SIGN_IN_PATH, query)
+    return _redirect(attempt.return_to if attempt else SETTINGS_PATH, query)
+
+
+def _own_session(request: Request, attempt: LoginAttempt) -> Session:
+    """La entrada que empezó el intento. En otra cuenta, no se termina."""
+    session = find_session(request)
+    if session is None or str(session.id) != attempt.session_id:
+        raise LoginError(LoginResult.EXPIRED)
+    return session
+
+
+async def _enter(
+    request: Request, twitch_app: TwitchApp, attempt: LoginAttempt, code: str
+) -> Response:
+    services = get_services(request)
+    twitch_id, username = await identify(twitch_app, attempt, code)
+    try:
+        opened = await services.access.sign_in_with_twitch(
+            twitch_id, username, get_visitor(request, services)
+        )
+    except AccessError as e:
+        is_unknown = e.problem is AccessProblem.TWITCH_NOT_LINKED
+        result = LoginResult.NOT_LINKED if is_unknown else LoginResult.FAILED
+        raise LoginError(result) from None
+    if previous := find_session(request):
+        await services.sessions.close(previous)
+    response = _redirect(attempt.return_to)
+    save_keys(response, request.scope, opened)
+    return response
+
+
+async def _confirm(
+    request: Request, twitch_app: TwitchApp, attempt: LoginAttempt, code: str
+) -> Response:
+    services = get_services(request)
+    session = _own_session(request, attempt)
+    twitch_id, _ = await identify(twitch_app, attempt, code)
+    try:
+        await services.access.confirm_with_twitch(
+            session, twitch_id, get_visitor(request, services)
+        )
+    except AccessError:
+        raise LoginError(LoginResult.NOT_LINKED) from None
+    return _go_back(request, attempt, LoginResult.CONFIRMED)
+
+
+async def _link(
+    request: Request, twitch_app: TwitchApp, attempt: LoginAttempt, code: str
+) -> Response:
+    # Primero la entrada: sin ella no se sabe de quién es el bot.
+    session = _own_session(request, attempt)
+    services, runtime = get_services(request), get_runtime(request)
+    issued = await finish_link(twitch_app, attempt, code)
+    account, role = issued.account, issued.account.role
+    actor = get_visitor(request, services).as_actor(session.account, session.id)
+    async with services.audit.action(
+        actor, Action.LINK_TWITCH, target=account.username, detail={"role": role}
+    ) as step:
+        try:
+            await services.tokens.save_account(
+                session.account.id, account, issued.token, issued.refresh
+            )
+        except (AccountRoleConflictError, TwitchAccountTakenError) as e:
+            is_taken = isinstance(e, TwitchAccountTakenError)
+            result = LoginResult.TAKEN if is_taken else LoginResult.SAME_ACCOUNT
+            step.refuse(result)
+            raise LoginError(result) from None
+
+    await _save_profile(runtime, issued)
+    LOGGER.info("Cuenta %s conectada: %s", ROLE_LABELS[role], account.username)
+    services.notices.twitch_linked(
+        session.account.email, account.username, ROLE_LABELS[role]
+    )
+    runtime.expired_roles.discard(role)
+    response = _go_back(request, attempt, LoginResult.CONNECTED)
+    response.background = BackgroundTask(runtime.restart)
     return response
 
 
@@ -142,39 +325,7 @@ async def _save_profile(runtime: BotRuntime, issued: LoginTokens) -> None:
         await users.set_profile_image_url(account.user_id, issued.profile_image_url)
 
 
-async def endpoint_twitch_callback(request: Request) -> Response:
-    """Retorno desde Twitch: conecta la cuenta y vuelve a Configuración."""
-    runtime = get_runtime(request)
-    params = request.query_params
-    role: AccountRole | None = None
-    twitch_app = runtime.settings.twitch_app
-    try:
-        if _blocked_reason(runtime) or twitch_app is None:
-            raise LoginError(LoginResult.FAILED)
-        attempt = LoginAttempt.open(request.cookies.get(ATTEMPT_COOKIE, ""))
-        role = attempt.role
-        attempt.check_state(params.get("state", ""))
-        if params.get("error") == "access_denied":
-            raise LoginError(LoginResult.CANCELLED)
-        if "error" in params or not params.get("code"):
-            LOGGER.error("Twitch no completó el inicio de sesión.")
-            raise LoginError(LoginResult.FAILED)
-        issued = await finish_login(twitch_app, attempt, params["code"])
-        try:
-            await runtime.token_repo.save_account(
-                issued.account, issued.token, issued.refresh
-            )
-        except AccountRoleConflictError:
-            raise LoginError(LoginResult.SAME_ACCOUNT) from None
-    except LoginError as e:
-        return _back_to_settings(role, e.result)
-
-    await _save_profile(runtime, issued)
-    LOGGER.info("Cuenta %s conectada: %s", ROLE_LABELS[role], issued.account.username)
-    runtime.expired_roles.discard(role)
-    return _back_to_settings(
-        role, LoginResult.CONNECTED, BackgroundTask(runtime.restart)
-    )
+# ── Desvincular, y el bot ──────────────────────────────────────────────────
 
 
 async def endpoint_disconnect_account(request: Request) -> Response:
@@ -182,21 +333,28 @@ async def endpoint_disconnect_account(request: Request) -> Response:
     role = _requested_role(request)
     if role is None:
         return _err("Cuenta desconocida.", status=404)
-    runtime = get_runtime(request)
-    twitch_app = runtime.settings.twitch_app
-    if (reason := _blocked_reason(runtime)) or twitch_app is None:
-        return _err(reason or APP_CREDENTIALS_MISSING_MSG, status=403)
+    services, runtime = get_services(request), get_runtime(request)
+    session = get_session(request)
+    require_confirmed(session)
+    await services.profile.require_another_way(session.account)
+    twitch_app = services.settings.twitch_app
+    account_id = session.account.id
+    actor = get_visitor(request, services).as_actor(session.account, session.id)
 
-    # Al salir, el inicio deja dicho en el estado qué falta conectar.
-    async with runtime.stopped():
+    # Al salir, el inicio del bot deja dicho en el estado qué falta conectar.
+    async with (
+        services.audit.action(actor, Action.UNLINK_TWITCH, detail={"role": role}),
+        runtime.stopped(),
+    ):
         # Si ya no se pueden descifrar los tokens, no hay con qué retirar el permiso.
         with contextlib.suppress(SessionExpiredError):
-            credentials = await runtime.token_repo.get_credentials(role)
-            if credentials is not None:
+            credentials = await services.tokens.get_credentials(account_id, role)
+            if credentials is not None and twitch_app is not None:
                 await revoke(twitch_app, credentials.token)
-        await runtime.token_repo.delete_account(role)
+        await services.tokens.delete_account(account_id, role)
         runtime.expired_roles.discard(role)
     LOGGER.info("Cuenta %s desconectada.", ROLE_LABELS[role])
+    services.notices.twitch_unlinked(session.account.email, ROLE_LABELS[role])
     return _ok()
 
 

@@ -33,8 +33,10 @@ class AuditMirror:
         for day, lines in by_day.items():
             with (self._folder / f"{day}.jsonl").open("ab+") as file:
                 # Un corte de luz pudo dejar la última línea a medias.
-                if file.tell() and file.seek(-1, os.SEEK_END) and file.read(1) != b"\n":
-                    file.write(b"\n")
+                if file.tell():
+                    file.seek(-1, os.SEEK_END)
+                    if file.read(1) != b"\n":
+                        file.write(b"\n")
                 file.write("".join(lines).encode())
 
     def seals(self) -> dict[int, bytes]:

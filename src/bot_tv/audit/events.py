@@ -33,6 +33,7 @@ class Action(StrEnum):
     """Acciones de la app. El grupo es lo que va antes del punto."""
 
     SIGN_IN = "access.sign_in"
+    REQUEST_CODE = "access.request_code"
     SIGN_OUT = "access.sign_out"
     NEW_DEVICE = "access.new_device"
     CLOSE_SESSION = "access.close_session"

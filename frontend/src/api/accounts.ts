@@ -1,6 +1,7 @@
 import { queryOptions } from '@tanstack/react-query';
 import { z } from 'zod';
 
+import { withIdentity } from '@/lib/identity';
 import { botStateSchema } from '@/live';
 
 import { apiGet, apiPost, ignoredSchema } from './client';
@@ -43,11 +44,13 @@ export function accountsQuery() {
 
 /** Prepara el inicio de sesión y entrega la página de Twitch a la que hay que ir. */
 export function startConnection(role: AccountRole): Promise<{ url: string }> {
-  return apiPost(`/api/accounts/${role}/connect`, {}, z.object({ url: z.string() }));
+  return withIdentity(() =>
+    apiPost(`/api/accounts/${role}/connect`, {}, z.object({ url: z.string() }))
+  );
 }
 
 export function disconnectAccount(role: AccountRole): Promise<unknown> {
-  return apiPost(`/api/accounts/${role}/disconnect`, {}, ignoredSchema);
+  return withIdentity(() => apiPost(`/api/accounts/${role}/disconnect`, {}, ignoredSchema));
 }
 
 /** Inicia el bot, o lo reintenta ya si esperaba para hacerlo. Su estado llega por el WebSocket. */
