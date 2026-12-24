@@ -15,6 +15,7 @@ if TYPE_CHECKING:
         VisitedMessage,
         VisitedRepository,
     )
+    from bot_tv.events import Visit
 
 LOGGER = logging.getLogger(__name__)
 
@@ -27,23 +28,25 @@ _MAX_PENDING = 5000
 class VisitHistory:
     """Lo escrito en un canal desde que se abrió, camino a la base."""
 
-    def __init__(
-        self, repo: VisitedRepository, account_id: UUID, channel_id: str
-    ) -> None:
+    def __init__(self, repo: VisitedRepository, account_id: UUID, visit: Visit) -> None:
         self._repo = repo
         self._account_id = account_id
-        self._channel_id = channel_id
+        self._visit = visit
         self._pending: dict[UUID, VisitedMessage] = {}
         # Escribir y borrar, de a uno: si no, lo borrado podría entrar después.
         self._lock = asyncio.Lock()
         self._task = asyncio.create_task(self._flush_forever())
+        # Se juntaron muchos antes de tiempo.
+        self._early_flush: asyncio.Task[None] | None = None
 
-    async def add(self, message: VisitedMessage) -> None:
+    def add(self, message: VisitedMessage) -> None:
+        """Sin esperar nada: si se borra enseguida, ya tiene que estar aquí."""
         self._pending[message.id] = message
         while len(self._pending) > _MAX_PENDING:
             del self._pending[next(iter(self._pending))]
-        if len(self._pending) >= _MAX_BATCH:
-            await self.flush()
+        is_flushing = self._early_flush is not None and not self._early_flush.done()
+        if len(self._pending) >= _MAX_BATCH and not is_flushing:
+            self._early_flush = asyncio.create_task(self.flush())
 
     async def delete(self, message_id: UUID) -> None:
         """Se borró en Twitch: aquí tampoco queda."""
@@ -56,7 +59,7 @@ class VisitHistory:
         async with self._lock:
             self.drop(user_id)
             await self._repo.delete_from_channel(
-                self._account_id, self._channel_id, user_id
+                self._account_id, self._visit.channel_id, user_id
             )
 
     def drop(self, user_id: str | None) -> None:
@@ -79,9 +82,7 @@ class VisitHistory:
             if not batch:
                 return
             try:
-                await self._repo.save_messages(
-                    self._account_id, self._channel_id, batch
-                )
+                await self._repo.save_messages(self._account_id, self._visit, batch)
             except Exception as e:
                 LOGGER.error(
                     "Chat de otro canal sin guardar por ahora: %s", type(e).__name__

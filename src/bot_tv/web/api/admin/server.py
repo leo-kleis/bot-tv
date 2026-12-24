@@ -161,6 +161,7 @@ async def endpoint_change_retention(request: Request) -> Response:
 @owner_only
 async def endpoint_change_contact(request: Request) -> Response:
     """Lo que muestra el aviso de privacidad, que es público. Vacío, nada."""
+    require_confirmed(get_session(request))
     contact = _get_str(await _parse_body(request), "contact")
     if len(contact) > _MAX_CONTACT or not contact.isprintable():
         return _err(BAD_CONTACT_MSG)

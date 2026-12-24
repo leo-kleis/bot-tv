@@ -55,8 +55,9 @@ function useOpenSettingsFirst(pathname: string): void {
   const { data } = useQuery({ ...accountsQuery(), enabled: isStopped });
   const isDecided = useRef(false);
   useEffect(() => {
-    // Detenido no basta: también lo está mientras descansa.
-    if (isDecided.current || botState === 'unknown' || (isStopped && !data)) return;
+    // Detenido no basta: también lo está mientras descansa. Iniciando, todavía no se sabe.
+    const isKnown = botState !== 'unknown' && botState !== 'starting';
+    if (isDecided.current || !isKnown || (isStopped && !data)) return;
     isDecided.current = true;
     const hasAccount = data?.accounts.some(account => account.user_id !== null) ?? false;
     if (isStopped && !hasAccount && pathname === PATHS.chat) void navigate(SETTINGS_PATHS.twitch);

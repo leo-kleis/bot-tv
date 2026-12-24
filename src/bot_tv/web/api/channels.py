@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 from starlette.responses import JSONResponse
 from starlette.routing import Route
 
+from bot_tv.accounts import require_confirmed
 from bot_tv.audit import Action, AuditEvent
 from bot_tv.auth import AccountRole
 from bot_tv.database.repositories.visited_repo import VisitPreferences
@@ -176,6 +177,9 @@ async def endpoint_save_visit_preferences(request: Request) -> Response:
     if not is_valid or days not in RETENTION_DAYS:
         return _err(BAD_PREFERENCES_MSG)
     chat, account = _get_chat(request), get_session(request).account
+    if days < (await chat.repo.get_preferences(account.id)).days:
+        # Lo que pasa del plazo nuevo se borra ahora, y no vuelve.
+        require_confirmed(get_session(request))
     async with get_services(request).audit.action(
         get_actor(request),
         Action.CHANGE_PREFERENCE,
@@ -190,7 +194,8 @@ async def endpoint_save_visit_preferences(request: Request) -> Response:
 
 
 async def endpoint_forget_person(request: Request) -> Response:
-    """Borra lo que alguien escribió, y no lo guarda más."""
+    """Borra lo que alguien escribió, y no lo guarda más. No se puede deshacer."""
+    require_confirmed(get_session(request))
     name = _get_str(await _parse_body(request), "name").lstrip("@").lower()
     if not name:
         return _err(NO_PERSON_MSG)

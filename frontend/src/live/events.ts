@@ -95,7 +95,6 @@ const eventSchemas = {
     timestamp,
   }),
   clip_created: z.object({ url: z.string(), broadcaster_name: z.string(), timestamp }),
-  bot_log: z.object({ level: z.string(), module: z.string(), message: z.string(), timestamp }),
   twitch_follow: z.object({
     ...person,
     user_id: z.string(),

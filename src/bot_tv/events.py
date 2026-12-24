@@ -195,16 +195,6 @@ class ClipCreatedEvent:
 # ── Logs del bot ─────────────────────────────────────────────────────────────
 
 
-@dataclass(frozen=True, slots=True)
-class BotLogEvent:
-    """Entrada de log del sistema del bot."""
-
-    level: str  # "INFO", "WARNING", "ERROR", "CRITICAL"
-    module: str
-    message: str
-    timestamp: str = field(default_factory=_now)
-
-
 # ── Twitch EventSub Alerts ──────────────────────────────────────────────────
 @dataclass(frozen=True, slots=True)
 class TwitchFollowEvent:

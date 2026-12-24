@@ -1,4 +1,4 @@
-[![Version](https://img.shields.io/badge/version-1.0.0--beta.1-8b5cf6?style=flat-square)](#)
+[![Version](https://img.shields.io/badge/version-1.0.0--beta.2-8b5cf6?style=flat-square)](#)
 [![Python](https://img.shields.io/badge/python-3.14-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
 [![TwitchIO](https://img.shields.io/badge/twitchio-v3.3.2-9146FF?style=flat-square&logo=twitch&logoColor=white)](https://twitchio.dev/)
 [![Node.js](https://img.shields.io/badge/node.js-v24.12.0-339933?style=flat-square&logo=nodedotjs&logoColor=white)](https://nodejs.org/)
@@ -13,20 +13,25 @@ Aplicación Web interactiva (PWA) y Bot de Twitch con integración de Inteligenc
 
 - Para una descripción detallada de todas las herramientas, endpoints y funcionalidades del sistema, consulta [docs/features.md](docs/features.md).
 - Para el modelo relacional y flujo de migraciones, consulta [docs/database.md](docs/database.md).
+- Para cuentas, seguridad, privacidad y qué hacer si algo sale mal, consulta [docs/seguridad.md](docs/seguridad.md).
 - Para la guía de despliegue en servidor / nube con **HTTPS** y **encendido bajo demanda (scale-to-zero)**, consulta [docs/deployment.md](docs/deployment.md).
 
 ---
 
 ## Características (`v1.0.0-beta.2`)
 
-- **Dashboard Web & PWA Unificado**: Panel de administración visual en tiempo real adaptable a escritorio, tablet y móvil con soporte PWA. Incluye vistas de Chat, Stream, Comunidad, Analíticas enfocadas por sesión, Agente conversacional y Configuración, cada una con su dirección.
+- **Dashboard Web & PWA Unificado**: Panel de administración visual en tiempo real adaptable a escritorio, tablet y móvil con soporte PWA. Incluye vistas de Chat, Stream, Comunidad, Analíticas enfocadas por sesión, Agente conversacional, Configuración y Administración, cada una con su dirección.
+- **Instalación desde el navegador**: La base de datos, tu cuenta, la aplicación de Twitch, los correos y tu canal se configuran paso a paso en la app, sin escribir claves en archivos.
+- **Cuentas propias**: Nadie entra sin una. Se entra con contraseña, Twitch o llave de acceso, y las demás personas con una invitación. Cada cuenta tiene su canal, su bot, su agente y sus datos, sin ver los de otra.
+- **Administración y auditoría**: Quién hizo qué, con filtros y exportación, alertas por correo, registros técnicos y los ajustes del servidor.
+- **Chat de otros canales**: Leer y escribir en cualquier canal, y moderar donde se es moderador. Lo que se guarda de ellos vence solo.
 - **Cuentas de Twitch desde la app**: Basta con la del streamer, que se conecta en Configuración con el inicio de sesión de Twitch; la del bot es opcional. El servidor abre aunque falten, y el bot se inicia, reintenta y detiene sin afectar a la web.
 - **Frontend en React**: TypeScript estricto, Tailwind y las piezas de `kleis-design-system`, empaquetado con Vite. Cada vista viene en su propio archivo y se descarga después de abrir la app, y hay HMR en desarrollo (`pnpm dev`).
 - **Integración Twitch IRC y EventSub**: Conexión nativa con TwitchIO para responder comandos, moderar el chat, crear clips y capturar eventos del canal.
 - **Analíticas de Stream en Tiempo Real**: Seguimiento de sesiones de directo, evolución de espectadores (`viewer_snapshots`), actividad de chat por intervalo, ranking de chatters por sesión, crecimiento diario de seguidores y desglose consolidado de eventos (`stream_events`).
 - **Agente IA Conversacional**: Asistente inteligente integrado alimentado por Google Gemini con _function calling_, sanitización contra _prompt injection_, selector de modelo en línea y límite de contexto configurable en código (`AGENT_CONTEXT_LIMIT`).
 - **Persistencia Híbrida de Alto Rendimiento**: Gestión de esquema con Prisma ORM y consultas asíncronas nativas en Python mediante `asyncpg` con reconexión automática ante cortes de red.
-- **Seguridad Criptográfica y MultiFernet**: Cifrado simétrico de tokens OAuth con rotación automática mediante `MultiFernet` (prioridad `ENCRYPTION_KEY` con fallback HKDF/PBKDF2/SHA-256 desde `TWITCH_CLIENT_SECRET`).
+- **Secretos cifrados**: Los tokens y las claves se guardan en la base con AES-256-GCM. La clave maestra vive fuera de ella, protegida por Windows o por tu hosting.
 
 ---
 
@@ -49,46 +54,36 @@ git clone https://github.com/leo-kleis/bot-tv.git
 cd bot-tv
 ```
 
-### 2. Configurar variables de entorno
-
-Copia la plantilla `.env.example` a `.env` y completa tus credenciales:
+### 2. Instalar dependencias y compilar
 
 ```bash
-cp .env.example .env
-```
-
-### 3. Instalar dependencias y preparar el proyecto
-
-```bash
-# Instalar dependencias de Python
+# Dependencias de Python
 uv sync
 
-# Instalar dependencias de Node/Frontend
+# Dependencias de Node
 pnpm install
 
-# Compilar los bundles de frontend con Vite hacia src/bot_tv/web/dist/
+# Compilar la interfaz hacia src/bot_tv/web/dist/
 pnpm run build
-
-# Aplicar las migraciones de Prisma en PostgreSQL
-pnpm run prisma:deploy
 ```
 
-### 4. Conectar las cuentas de Twitch
+### 3. Instalar desde el navegador
 
-La primera vez, la app abre en **Configuración** porque no hay cuentas conectadas.
+Necesitas una base de datos PostgreSQL vacía (por ejemplo, una gratuita en [Prisma Console](https://console.prisma.io/)) y su dirección de conexión.
 
-1. Inicia la app con `uv run bot-tv` y ábrela en el mismo equipo (`localhost:8080`, con `https://` si tienes certificados en `certs/`).
-2. En **Configuración**, abre **Ayuda**, copia la **dirección de retorno** y regístrala en la [consola de Twitch](https://dev.twitch.tv/console/apps), en _OAuth Redirect URLs_ de tu aplicación. Tiene que ser idéntica. Twitch exige HTTPS en las direcciones que no son `localhost`, y admite registrar varias: agrega la de cada dirección desde la que quieras conectar cuentas.
-3. Presiona **Conectar** en **Streamer** y entra a Twitch con la cuenta de tu canal.
-4. Si quieres que las respuestas y la moderación salgan con otro nombre, presiona **Conectar** en **Bot** y entra con esa cuenta. Tiene que ser moderadora de tu canal.
+1. Inicia la app con `uv run bot-tv` y abre `http://localhost:8080` en el mismo equipo (`https://` si tienes certificados en `certs/`).
+2. Escribe el código que quedó en `~/.bot-tv/codigo.txt`: demuestra que el equipo es tuyo.
+3. Sigue los pasos: base de datos, tu cuenta, copia de la clave maestra, aplicación de Twitch, correos y tu canal. Cada uno explica de dónde sacar lo que pide.
 
-Con la cuenta del streamer la app ya funciona completa. Los tokens quedan cifrados en la base de datos y se renuevan sin intervención; si Twitch cierra una sesión, Configuración lo dice y permite conectarla otra vez.
+No hay que escribir claves en ningún archivo. Con la cuenta de tu canal la app ya funciona completa; la del bot es opcional, y se conecta en **Configuración, Twitch** si quieres que las respuestas y la moderación salgan con otro nombre.
 
-#### Si vienes de una versión con `bot-setup`
+En Linux, macOS o un hosting, la clave maestra y la base van en variables de entorno: consulta [docs/deployment.md](docs/deployment.md).
 
-- Aplica las migraciones (`pnpm run prisma:deploy`) antes de iniciar.
-- Conecta tus cuentas una vez, como arriba: las filas anteriores no dicen cuál era el bot y se ignoran.
-- Quita `BOT_ID`, `OWNER_ID` e `IRC_TOKEN` de tu `.env`: ya no se leen.
+#### Si vienes de una versión anterior
+
+- Aplica las migraciones (`pnpm run prisma:deploy`) antes de iniciar. Haz un respaldo antes.
+- La primera vez, la app toma de tu `.env` la dirección de la base, la aplicación de Twitch y la clave de Gemini, y las guarda cifradas. Después puedes quitarlas de ese archivo, junto con `ENCRYPTION_KEY`, `WEB_ACCESS_TOKEN`, `BOT_ID`, `OWNER_ID` e `IRC_TOKEN`.
+- Crea tu cuenta en los pasos de la instalación: tu historial, seguidores y apodos pasan a ella.
 
 ---
 
@@ -133,13 +128,11 @@ uv run python extra/local_db.py run <comando>  # ejecuta un comando contra la co
 
 Si colocas tus certificados en el directorio `certs/` (con nombres terminados en `-key.pem` y `.pem`, por ejemplo generados con `mkcert` para la IP local de tu máquina), Uvicorn habilitará TLS automáticamente en modo `development` (`https://<ip-local>:8080`), permitiendo instalar la PWA en dispositivos móviles sin advertencias de seguridad.
 
-### Autenticación Web y PWA
+### Entrar desde otro equipo
 
-Si defines `WEB_ACCESS_TOKEN` en `.env`:
+Se entra con la cuenta creada al instalar, y las demás personas con una invitación. Fuera del mismo equipo la app exige HTTPS: usa certificados propios, como arriba, o un proxy como [Tailscale](docs/deployment.md).
 
-- Accede mediante `https://<ip-host>:8080/?token=TU_TOKEN`.
-- El middleware valida el token, establece una cookie de sesión `HttpOnly; SameSite=Lax` y redirige a la URL limpia sin parámetros, impidiendo que el token quede expuesto en el historial.
-- Las rutas `/api/health`, `/manifest.json`, `/sw.js`, `/favicon.ico` e iconos quedan exentas para posibilitar la instalación nativa como PWA.
+Si no puedes entrar, consulta [docs/seguridad.md](docs/seguridad.md#5-si-perdiste-el-acceso).
 
 ---
 
@@ -174,8 +167,9 @@ bot-tv/
 ├── docs/                    # Documentación técnica
 │   ├── database.md          # Arquitectura híbrida y modelos de datos
 │   ├── deployment.md        # Guía de despliegue Cloud (scale-to-zero + HTTPS)
-│   └── features.md          # Herramientas y funcionalidades de la app
-├── extra/                   # Scripts auxiliares: base local, diagnóstico y migración
+│   ├── features.md          # Herramientas y funcionalidades de la app
+│   └── seguridad.md         # Cuentas, auditoría, privacidad y qué hacer si algo sale mal
+├── extra/                   # Scripts auxiliares: base local, respaldo y diagnóstico
 ├── frontend/                # Interfaz web (React + TypeScript)
 │   ├── public/              # Service Worker, manifest e iconos
 │   ├── src/
@@ -191,12 +185,20 @@ bot-tv/
 │   └── schema.prisma
 ├── src/
 │   └── bot_tv/
+│       ├── accounts/        # Cuentas de la app: entrar, sesiones, llaves, avisos
 │       ├── actions/         # Lógica de acciones, clips y moderación
+│       ├── admin/           # Lectura de la auditoría y alertas
 │       ├── agent/           # Integración con Google Gemini AI y herramientas
-│       ├── auth/            # Cuentas de Twitch, permisos e inicio de sesión
+│       ├── audit/           # Registro sellado de lo que hace cada cuenta
+│       ├── auth/            # Twitch y Google: permisos e inicio de sesión
 │       ├── components/      # Componentes modulares y oyentes EventSub
+│       ├── config/          # Clave maestra, cifrado y ajustes del servidor
 │       ├── database/        # Repositorios y capas de datos (asyncpg)
+│       ├── install/         # Instalación desde el navegador
+│       ├── logs/            # Registros técnicos para Administración
+│       ├── mail/            # Envío de correos con Gmail
 │       ├── utils/           # Utilidades de red, seguridad, env y logging
+│       ├── visited/         # Chat de otros canales
 │       ├── web/             # Servidor Starlette/Uvicorn y Dashboard Web (PWA)
 │       │   ├── api/         # Endpoints REST modulares
 │       │   ├── dist/        # Bundle frontend generado por Vite (producción/local)
@@ -205,9 +207,12 @@ bot-tv/
 │       ├── bot.py           # Instancia principal del Bot (TwitchIO)
 │       ├── irc.py           # Conexión IRC de Twitch para presencia de sala
 │       ├── main.py          # Entrypoint unificado de la Aplicación Web (bot-tv / bot-web)
-│       └── runtime.py       # Inicia, reintenta y detiene el bot
+│       ├── runtime.py       # Inicia, reintenta y detiene el bot de una cuenta
+│       ├── runtimes.py      # Los bots de todas las cuentas
+│       └── services.py      # Lo que comparte todo el servidor
 ├── Dockerfile               # Configuración de contenedor para despliegue
-├── .env.example             # Plantilla de variables de entorno
+├── .env.example             # Variables opcionales del servidor
+├── SECURITY.md              # Cómo avisar de una falla de seguridad
 ├── package.json             # Manifiesto y scripts Node.js (v1.0.0-beta.2)
 └── pyproject.toml           # Configuración del proyecto Python (v1.0.0-beta.2)
 ```

@@ -118,37 +118,48 @@ class VisitedRepository(BaseRepository):
         ]
 
     async def save_messages(
-        self, account_id: UUID, channel_id: str, messages: Sequence[VisitedMessage]
+        self, account_id: UUID, visit: Visit, messages: Sequence[VisitedMessage]
     ) -> None:
-        """Agrega varios de una vez. Los de alguien que pidió no quedar, no."""
+        """Agrega varios de una vez. Los de alguien que pidió no quedar, no.
+
+        El canal sigue abierto: cuenta como recién visitado, y si ya se había borrado
+        por antiguo, vuelve. Con la cuenta borrada entretanto, no guarda nada.
+        """
         await self._execute(
             """
+            WITH channel AS (
+                INSERT INTO visited_channels
+                    (account_id, channel_id, username, display_name, role)
+                SELECT id, $2, $9, $10, $11 FROM accounts WHERE id = $1
+                ON CONFLICT (account_id, channel_id)
+                    DO UPDATE SET last_visited_at = now()
+                RETURNING account_id, channel_id
+            )
             INSERT INTO visited_messages (
                 account_id, channel_id, id, user_id, username, display_name, message,
                 timestamp
             )
-            SELECT $1, $2, m.* FROM unnest(
+            SELECT channel.*, m.* FROM channel, unnest(
                 $3::uuid[], $4::text[], $5::text[], $6::text[], $7::text[],
                 $8::timestamptz[]
             ) AS m(id, user_id, username, display_name, message, timestamp)
             WHERE NOT EXISTS (
                 SELECT 1 FROM forgotten_people f
                 WHERE f.account_id = $1 AND f.user_id = m.user_id
-            ) AND EXISTS (
-                -- Si la cuenta se borró entretanto, no hay dónde guardarlos.
-                SELECT 1 FROM visited_channels c
-                WHERE c.account_id = $1 AND c.channel_id = $2
             )
             ON CONFLICT (account_id, id) DO NOTHING
             """,
             account_id,
-            channel_id,
+            visit.channel_id,
             [m.id for m in messages],
             [m.user_id for m in messages],
             [m.username for m in messages],
             [m.display_name for m in messages],
             [m.message for m in messages],
             [m.timestamp for m in messages],
+            visit.login,
+            visit.display_name,
+            visit.role,
             context_label="mensajes de otro canal",
         )
 
@@ -263,12 +274,15 @@ class VisitedRepository(BaseRepository):
                 """
                 UPDATE stream_events
                 SET event_data = event_data - '{message,user_input}'::text[]
-                WHERE event_data @> jsonb_build_object('user_name', $2::text)
+                WHERE (event_data @> jsonb_build_object('user_id', $2::text)
+                        -- Los de antes solo dicen el nombre.
+                        OR event_data @> jsonb_build_object('user_name', $3::text))
                     AND channel_id IN (
                         SELECT channel_id FROM account_channels WHERE account_id = $1
                     )
                 """,
                 account_id,
+                user_id,
                 username,
             )
             await conn.execute(

@@ -88,6 +88,10 @@ export function PrivacyPage() {
           usuario, tus mensajes, desde cuándo lo sigues y si eres moderador, VIP o suscriptor. Quien
           lleva el canal puede ponerte un apodo. Sirve para moderar y para saber quién participa.
         </p>
+        <p>
+          Quien tiene una cuenta también puede leer aquí el chat de un canal que no es suyo. Lo que
+          escribas ahí mientras lo tiene abierto queda en su cuenta, y se borra solo.
+        </p>
       </Topic>
       <Topic title="Con qué permiso">
         <p>
@@ -155,7 +159,8 @@ export function PrivacyPage() {
         </p>
         <p>
           Si solo escribes en un canal, pídeselo a quien lo lleva: puede borrar tus mensajes y tu
-          apodo, y dejar de guardar lo que escribas.
+          apodo, y dejar de guardar lo que escribas. Si no sabes quién guarda algo tuyo, pregúntale
+          a quien administra este servidor.
         </p>
         <p>
           Al borrar la cuenta, en el registro de seguridad queda lo que hiciste, con un número en

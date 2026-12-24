@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
+from collections import defaultdict, deque
 from collections.abc import Callable, Coroutine
 from typing import TYPE_CHECKING, Any
 
@@ -24,6 +26,10 @@ ADMIN_ACCOUNTS_PATH = "/administracion/cuentas"
 ADMIN_ALERTS_PATH = "/administracion/alertas"
 SIGN_IN_PATH = "/entrar"
 
+# Avisos a una misma persona en un día. Los enlaces y códigos que pide no cuentan.
+_MAX_TOLD = 20
+_TOLD_WINDOW_SECONDS = 24 * 60 * 60.0
+
 _PROTECTION_NAMES = {
     "only_strong_sign_in": "Entrar solo con Twitch o llave de acceso",
     "code_on_new_device": "Código al correo en un equipo nuevo",
@@ -37,6 +43,8 @@ class Notices:
         self._mailer = mailer
         self._settings = settings
         self._tasks: set[asyncio.Task[None]] = set()
+        # Cuándo se le avisó algo a cada persona.
+        self._told: defaultdict[str, deque[float]] = defaultdict(deque)
         # Los correos dejaron de salir y no se arregla solo.
         self.on_down: Callable[[str], None] | None = None
 
@@ -77,8 +85,8 @@ class Notices:
             "Los correos de bot-tv salen desde aquí",
             (
                 "Cambiaste la cuenta que los envía, y esta es la prueba.",
-                "Si no fuiste tú, recupera la cuenta desde la entrada, con “Olvidé mi "
-                "contraseña”, y revisa la sección Correos de Configuración.",
+                "Si no fuiste tú, recupera la cuenta desde la entrada, con “¿Olvidaste "
+                "tu contraseña?”, y revisa Correos en Administración, Servidor.",
             ),
             ("Abrir bot-tv", self.link(SIGN_IN_PATH, "")),
         )
@@ -105,8 +113,8 @@ class Notices:
                 (
                     f"El nuevo sería {hidden}. Hasta que abran el enlace que enviamos "
                     "ahí, sigue siendo este.",
-                    "Si no fuiste tú, recupera la cuenta ahora con “Olvidé mi "
-                    "contraseña”: ese enlace deja de servir y se cierran todas las "
+                    "Si no fuiste tú, recupera la cuenta ahora con “¿Olvidaste "
+                    "tu contraseña?”: ese enlace deja de servir y se cierran todas las "
                     "sesiones.",
                 ),
                 ("Recuperar la cuenta", self.link(RESET_PATH, "")),
@@ -181,7 +189,7 @@ class Notices:
         )
 
     def new_device(self, to: str, visitor: Visitor, key: str) -> None:
-        self._send(
+        self._tell(
             to,
             Mail(
                 "Entraron a tu cuenta desde un equipo nuevo",
@@ -263,18 +271,33 @@ class Notices:
         )
 
     def _changed(self, to: str, subject: str, what: str) -> None:
-        self._send(
+        self._tell(
             to,
             Mail(
                 subject,
                 (
                     what,
                     "Si no fuiste tú, recupera la cuenta desde la entrada, con "
-                    "“Olvidé mi contraseña”.",
+                    "“¿Olvidaste tu contraseña?”.",
                 ),
                 ("Abrir bot-tv", self.link(SIGN_IN_PATH, "")),
             ),
         )
+
+    def _tell(self, to: str, mail: Mail) -> None:
+        """Avisa de algo que ya pasó.
+
+        Lo que la persona puede repetir sin fin no puede gastar los correos del día, que
+        son de todos. Con tantos avisos ya se enteró, y queda en la auditoría.
+        """
+        now, told = time.monotonic(), self._told[to]
+        while told and now - told[0] > _TOLD_WINDOW_SECONDS:
+            told.popleft()
+        if len(told) >= _MAX_TOLD:
+            LOGGER.warning("Demasiados avisos a una misma persona: este no sale.")
+            return
+        told.append(now)
+        self._send(to, mail)
 
     def _send(self, to: str, mail: Mail) -> None:
         self.run_later(self._deliver(to, mail))

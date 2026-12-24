@@ -137,13 +137,12 @@ function ActivityTable({
         {rows.map(row => (
           <TableRow key={row.id} className="cursor-pointer" onClick={() => onOpen(row)}>
             <TableCell className={cn(CELL, 'whitespace-nowrap tabular-nums phone:w-24')}>
-              <button
-                type="button"
-                className="rounded-sm text-left hover:text-highlight"
-                aria-label={`Detalle: ${row.who}, ${row.label}, ${formatDate(row.at)}`}
-              >
+              <button type="button" className="rounded-sm text-left hover:text-highlight">
                 {formatDay(row.at)} <br className="hidden phone:block" />
                 {formatTimeWithSeconds(row.at)}
+                <span className="sr-only">
+                  , {row.who}: {row.label}
+                </span>
               </button>
             </TableCell>
             <TableCell className={cn(CELL, 'wrap-anywhere')}>

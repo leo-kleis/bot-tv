@@ -1,6 +1,8 @@
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 import { z } from 'zod';
 
+import { withIdentity } from '@/lib/identity';
+
 import { apiGet, apiPost, ignoredSchema, listOf, withQuery } from './client';
 
 const channelSchema = z.object({
@@ -115,12 +117,14 @@ export function visitPreferencesQuery() {
 }
 
 export function saveVisitPreferences(data: { is_saving: boolean; days: number }): Promise<unknown> {
-  return apiPost('/api/preferences/channels', data, ignoredSchema);
+  return withIdentity(() => apiPost('/api/preferences/channels', data, ignoredSchema));
 }
 
 /** Borra lo que escribió, en el canal propio y en otros, y no lo guarda más. */
 export function forgetPerson(name: string): Promise<{ name: string }> {
-  return apiPost('/api/people/forget', { name }, z.object({ name: z.string() }));
+  return withIdentity(() =>
+    apiPost('/api/people/forget', { name }, z.object({ name: z.string() }))
+  );
 }
 
 export function rememberPerson(userId: string): Promise<unknown> {

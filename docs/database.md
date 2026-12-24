@@ -12,7 +12,7 @@ El proyecto utiliza una arquitectura de base de datos dividida sobre **Prisma Po
    Toda la estructura física de la base de datos (tablas, claves primarias, claves foráneas e índices) se define y gestiona en el archivo [schema.prisma](../prisma/schema.prisma) usando TypeScript/Node.js.
 
 2. **Ejecución y Consultas en Producción (Python + `asyncpg`):**
-   El backend en Python se conecta directamente a PostgreSQL mediante la librería `asyncpg` y ejecuta sentencias SQL parametrizadas de alto rendimiento a través de los repositorios en `src/bot_tv/database/repositories/`, los cuales heredan de `BaseRepository` con soporte de reintentos automáticos (`_with_retry`) ante desconexiones transitorias.
+   El backend en Python se conecta directamente a PostgreSQL mediante la librería `asyncpg` y ejecuta sentencias SQL parametrizadas de alto rendimiento a través de los repositorios en `src/bot_tv/database/repositories/`, los cuales heredan de `BaseRepository` con soporte de reintentos automáticos (`_with_retry`) ante desconexiones transitorias. Los que tienen datos de una cuenta heredan de `AccountDataRepository` y exigen un `AccountContext` (`src/bot_tv/context.py`): ningún método recibe el canal.
 
 3. **Caché en Memoria y Precarga Asíncrona (`UserMemoryCache`):**
    Para minimizar la latencia en el chat en vivo y en la búsqueda de usuarios, `UserMemoryCache` precarga en memoria en segundo plano durante el arranque los registros de usuarios y seguidores, permitiendo fallback transparente directo a PostgreSQL mientras la precarga completa su ejecución.
@@ -28,8 +28,7 @@ Almacena la información global de los usuarios que interactúan con el bot.
 - `user_id` (TEXT, PK): ID único de usuario de Twitch.
 - `username` (TEXT, indexado): Nombre de usuario en minúsculas.
 - `display_name` (TEXT): Nombre para mostrar en el chat.
-- `nickname` (TEXT): Apodo personalizado asignado en el bot.
-- `is_bot` (BOOLEAN): Indica si la cuenta es un bot.
+- `nickname` (TEXT), `is_bot` (BOOLEAN): De antes de las cuentas. La app los pasa una vez a `account_people` y no los vuelve a usar. No se borran todavía: quien actualiza una base antigua los necesita para ese paso.
 - `profile_image_url` (TEXT): URL de la imagen de perfil de Twitch.
 - **Índices:** `idx_users_username` (`username`), `idx_users_username_lower` (`LOWER(username)`).
 
@@ -50,8 +49,8 @@ Representa la relación de cada usuario con cada canal en el que el bot está ac
 
 Consultas analíticas asociadas:
 
-- `AnalyticsRepository.get_followers_balance(channel_id, start_at, end_at)`: calcula el recuento de nuevos seguidores (`followed_at`), bajas (`unfollowed_at`) y el balance neto dentro del intervalo temporal de una sesión de transmisión.
-- `AnalyticsRepository.get_session_follower_events(channel_id, stream_id)`: consulta los eventos individuales de alta (`follow`) y baja (`unfollow`) ocurridos durante la sesión mediante una unión `UNION ALL` y `LEFT JOIN users` acotada al intervalo `[started_at, COALESCE(ended_at, NOW())]` (coincidente con los límites temporales de `get_followers_balance`), devolviendo la lista cronológica de eventos (`events`), el recuento de altas (`new_count`) y de bajas (`lost_count`).
+- `AnalyticsRepository.get_followers_balance(start_at, end_at)`: calcula el recuento de nuevos seguidores (`followed_at`), bajas (`unfollowed_at`) y el balance neto dentro del intervalo temporal de una sesión de transmisión.
+- `AnalyticsRepository.get_session_follower_events(stream_id)`: consulta los eventos individuales de alta (`follow`) y baja (`unfollow`) ocurridos durante la sesión mediante una unión `UNION ALL` y `LEFT JOIN users` acotada al intervalo `[started_at, COALESCE(ended_at, NOW())]` (coincidente con los límites temporales de `get_followers_balance`), devolviendo la lista cronológica de eventos (`events`), el recuento de altas (`new_count`) y de bajas (`lost_count`).
 
 ### Tabla: `chat_history`
 
@@ -65,7 +64,7 @@ Almacena el historial de mensajes de los canales.
 - `stream_id` (TEXT, nullable): Identificador de la sesión de stream activa cuando se envió el mensaje.
 - **Índices:** `idx_chat_history_channel_user` (`channel_id, user_id`), `idx_chat_history_channel_ts` (`channel_id, timestamp DESC`), `idx_chat_history_stream_ts` (`stream_id, timestamp`).
 
-A través de `AnalyticsRepository.get_session_messages(channel_id, stream_id, since=None, until=None, user_id=None, limit=100, offset=0)`, se consultan mensajes vinculados a una sesión (`c.channel_id = $1 AND c.stream_id = $2`) uniendo `chat_history` con `users`, aplicando filtros de rango semiabierto `[since, until)` (`timestamp >= since` y `timestamp < until`) y usuario (`user_id`), devolviendo el recuento exacto (`total`), los registros paginados y el indicador booleano `has_more`.
+A través de `AnalyticsRepository.get_session_messages(stream_id, since=None, until=None, user_id=None, limit=100, offset=0)`, se consultan mensajes vinculados a una sesión (`c.channel_id = $1 AND c.stream_id = $2`) uniendo `chat_history` con `users`, aplicando filtros de rango semiabierto `[since, until)` (`timestamp >= since` y `timestamp < until`) y usuario (`user_id`), devolviendo el recuento exacto (`total`), los registros paginados y el indicador booleano `has_more`.
 
 ### Tabla: `stream_sessions`
 
@@ -131,7 +130,7 @@ La clave maestra y la dirección de la base no están en la base ni en el códig
 
 ### Tabla: `app_settings`
 
-Configuraciones clave-valor globales de la aplicación. Nota: la clave `agent_context_limit` fue retirada de base de datos; el límite de contexto del agente se configura directamente en código mediante la constante `AGENT_CONTEXT_LIMIT` en `src/bot_tv/agent/client.py`.
+De antes de las cuentas: el modelo del agente, que pasa una vez a `accounts.agent_model`. Lo de todo el servidor está en `server_settings`, y el límite de contexto del agente en `AGENT_CONTEXT_LIMIT` (`src/bot_tv/agent/client.py`).
 
 - `key` (TEXT, PK): Nombre de la configuración.
 - `value` (TEXT): Valor de la configuración.
@@ -162,7 +161,7 @@ Todo lo de una cuenta se borra con ella (`ON DELETE CASCADE`), y las relaciones 
 | `one_time_links` | Invitaciones, confirmaciones y recuperación. Sirven una vez; solo se guarda la huella |
 | `sign_in_throttle` | Fallos seguidos al entrar, por cuenta y por dirección, sin que se pueda leer cuál |
 | `visited_channels`, `visited_messages` | Chat de otros canales mientras la cuenta los tuvo abiertos. Se borra al vencer |
-| `forgotten_people` | Personas que pidieron no quedar en ese historial |
+| `forgotten_people` | Personas que pidieron no quedar guardadas. Se saltan al escribir en `chat_history`, `visited_messages` y `stream_events` |
 
 ### Servidor y auditoría
 
@@ -209,6 +208,10 @@ pnpm run prisma:push
 
 También sobre la copia local.
 
-### Paso 3: Sincronizar en la aplicación de Python
+### Paso 3: Decir de quién es
+
+Una tabla o columna con datos de una cuenta va también en `_LISTINGS` (`src/bot_tv/database/repositories/own_data_repo.py`), para que la persona la exporte, y en `_CHANNEL_TABLES` si cuelga del canal, para que se borre con su cuenta. Si es privada, en `PRIVATE_TABLES` de `extra/local_db.py`.
+
+### Paso 4: Sincronizar en la aplicación de Python
 
 Actualiza las sentencias SQL en los archivos de repositorio dentro de `src/bot_tv/database/repositories/` y refleja cualquier cambio de modelo en este documento (`docs/database.md`).

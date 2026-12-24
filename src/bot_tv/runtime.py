@@ -141,9 +141,10 @@ class BotRuntime:
         own_chat = bot.chat_repo.paused() if bot else contextlib.nullcontext()
         async with self.visited.paused(), own_chat:
             await self.visited.repo.forget(self.account_id, user_id, username)
+        await self.visited.forget_person(user_id)
         if bot is not None:
-            # También el que recuerda el bot.
-            await bot.user_repo.set_nickname(user_id, None, cache=bot.ready_user_cache)
+            # También el apodo que recuerda el bot.
+            bot.user_cache.set_nickname(user_id, None)
             self.event_bus.forget(
                 lambda e: isinstance(e, ChatMessageEvent) and e.user_id == user_id
             )

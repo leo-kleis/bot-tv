@@ -46,7 +46,7 @@ MODERATION_ACTIONS, MODERATION_WINDOW = 20, timedelta(minutes=10)
 # Cuánto pasa antes de repetir la misma alerta de la misma cuenta.
 _QUIET: Mapping[AlertKind, timedelta] = {
     AlertKind.SIGN_IN_ATTEMPTS: SIGN_IN_WINDOW,
-    AlertKind.NEW_DEVICE: timedelta(),
+    AlertKind.NEW_DEVICE: timedelta(minutes=10),
     AlertKind.FOREIGN_DATA: timedelta(hours=1),
     AlertKind.MASS_MODERATION: timedelta(hours=1),
     AlertKind.DELICATE_CHANGE: timedelta(minutes=10),

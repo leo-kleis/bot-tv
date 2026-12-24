@@ -3,7 +3,7 @@
 Uso: uv run python extra/local_db.py <comando>
 
   setup         respaldo, carga y relleno en un solo paso
-  backup        copia la base real a backups/ (solo la lee)
+  backup        copia la base real a backups/, sin cuentas ni claves (solo la lee)
   restore       recrea la base local y carga el ultimo respaldo
   seed          agrega los datos de relleno, todos marcados con "demo"
   check         compara la base local con el respaldo
@@ -159,16 +159,23 @@ def source_environment() -> dict[str, str]:
         raise LocalDbError(str(e)) from None
     values = dotenv_values(ROOT / ".env")
     address = values.get("DIRECT_URL") or values.get("DATABASE_URL") or ""
-    url = urlsplit(config.database_url if config else address)
+    return connection_environment(config.database_url if config else address)
+
+
+def connection_environment(address: str) -> dict[str, str]:
+    """Una direccion como variables PG*, para usarla desde un contenedor."""
+    url = urlsplit(address)
     if not url.hostname:
         raise LocalDbError("No se encontro la direccion de la base real.")
+    is_here = url.hostname in (LOCAL_HOST, "localhost")
     return {
-        "PGHOST": url.hostname,
+        # Dentro del contenedor, este equipo tiene otro nombre.
+        "PGHOST": "host.docker.internal" if is_here else url.hostname,
         "PGPORT": str(url.port or 5432),
         "PGUSER": unquote(url.username or ""),
         "PGPASSWORD": unquote(url.password or ""),
         "PGDATABASE": url.path.lstrip("/") or "postgres",
-        "PGSSLMODE": "require",
+        "PGSSLMODE": "prefer" if is_here else "require",
     }
 
 

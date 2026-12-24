@@ -299,7 +299,6 @@ export function reduce(state: LiveState, action: LiveAction): LiveState {
 
     // Llegan, pero la interfaz no los muestra.
     case 'prediction_progress':
-    case 'bot_log':
       return state;
   }
 }

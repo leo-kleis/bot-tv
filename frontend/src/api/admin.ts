@@ -250,7 +250,7 @@ export function changeRetention(data: { audit_days: number; log_days: number }):
 }
 
 export function changeContact(contact: string): Promise<unknown> {
-  return apiPost('/api/admin/server/contact', { contact }, ignoredSchema);
+  return withIdentity(() => apiPost('/api/admin/server/contact', { contact }, ignoredSchema));
 }
 
 /** El texto del archivo con la clave maestra. */

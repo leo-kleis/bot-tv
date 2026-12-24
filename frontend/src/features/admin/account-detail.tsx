@@ -71,7 +71,7 @@ function Sheet({ number }: { number: number }) {
           {!session.is_current && (
             <LineButton
               variant="ghost"
-              aria-label={`Cerrar la sesión de ${session.device}`}
+              aria-label={`Cerrar sesión en ${session.device}`}
               blocked={close.isPending}
               onClick={() => close.mutate({ number, session: session.id })}
             >

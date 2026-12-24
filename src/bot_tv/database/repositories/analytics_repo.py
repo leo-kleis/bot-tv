@@ -165,7 +165,10 @@ class AnalyticsRepository(AccountDataRepository):
         event_data: dict[str, Any],
         timestamp: datetime | str | None = None,
     ) -> int | None:
-        """Inserta un evento de Twitch con carga JSONB en stream_events."""
+        """Inserta un evento de Twitch en stream_events.
+
+        Si trae algo que escribió una persona, `event_data` dice su `user_id`.
+        """
         dt_timestamp = to_utc_datetime(timestamp) or datetime.now(UTC)
         raw_json = json.dumps(event_data)
 
@@ -175,8 +178,8 @@ class AnalyticsRepository(AccountDataRepository):
             )
             SELECT $1, $2, $3, CASE WHEN EXISTS (
                 -- Pidió no quedar guardado: sin lo que escribió.
-                SELECT 1 FROM forgotten_people f JOIN users u USING (user_id)
-                WHERE f.account_id = $6 AND u.username = $4::jsonb ->> 'user_name'
+                SELECT 1 FROM forgotten_people f
+                WHERE f.account_id = $6 AND f.user_id = $4::jsonb ->> 'user_id'
             ) THEN $4::jsonb - '{message,user_input}'::text[] ELSE $4::jsonb END, $5
             RETURNING id;
         """

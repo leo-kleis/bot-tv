@@ -15,7 +15,6 @@ from starlette.websockets import WebSocket, WebSocketDisconnect, WebSocketState
 
 from bot_tv.events import (
     AgentResponseEvent,
-    BotLogEvent,
     BotStatusEvent,
     ChatMessageEvent,
     ClipCreatedEvent,
@@ -87,7 +86,6 @@ EVENT_TYPE_MAP: dict[type, str] = {
     FollowerProgressEvent: "follower_progress",
     AgentResponseEvent: "agent_response",
     ClipCreatedEvent: "clip_created",
-    BotLogEvent: "bot_log",
     BotStatusEvent: "bot_status",
     TwitchFollowEvent: "twitch_follow",
     TwitchRaidEvent: "twitch_raid",

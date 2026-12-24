@@ -77,13 +77,6 @@ class AlertRepository(BaseRepository):
         )
         return [_to_alert(row) for row in rows]
 
-    async def count_pending(self) -> int:
-        row = await self._fetchrow(
-            "SELECT count(*) AS total FROM alerts WHERE reviewed_at IS NULL",
-            context_label="cuántas alertas",
-        )
-        return row["total"] if row else 0
-
     async def review(self, alert_id: int) -> bool:
         row = await self._fetchrow(
             """

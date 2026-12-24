@@ -207,6 +207,7 @@ class TwitchEventsComponent(commands.Component):
         msg = payload.message.text if payload.message else ""
 
         event_data: dict[str, Any] = {
+            "user_id": payload.user.id,
             "user_name": username,
             "display_name": display_name,
             "tier": payload.tier or "1000",
@@ -239,6 +240,7 @@ class TwitchEventsComponent(commands.Component):
             "bits": payload.bits or 0,
             "message": payload.message or "",
             "anonymous": payload.anonymous,
+            "user_id": payload.user.id if payload.user else None,
             "user_name": user_name,
             "display_name": display_name,
         }
@@ -272,6 +274,7 @@ class TwitchEventsComponent(commands.Component):
             "reward_title": reward_title,
             "reward_cost": reward_cost,
             "user_input": user_input,
+            "user_id": payload.user.id,
             "user_name": username,
             "display_name": display_name,
         }

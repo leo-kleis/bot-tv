@@ -17,6 +17,9 @@ const VisitPerson = lazy(async () => ({ default: (await import('./visit-person')
 
 type Visit = NonNullable<VisitState['visit']>;
 
+/** Cada cuánto se pregunta si sigue en vivo, y con cuánta gente. */
+const VIEWERS_REFRESH_MS = 60_000;
+
 const DONE: Record<VisitAction['type'], (name: string) => string> = {
   ban: name => `Baneaste a ${name}.`,
   purge: name => `Purgaste los mensajes de ${name}.`,
@@ -25,7 +28,7 @@ const DONE: Record<VisitAction['type'], (name: string) => string> = {
 
 /** Dónde se está, si transmite, y con qué rol. */
 function VisitHeader({ visit, isReconnecting }: { visit: Visit; isReconnecting: boolean }) {
-  const { data } = useQuery(channelsQuery());
+  const { data } = useQuery({ ...channelsQuery(), refetchInterval: VIEWERS_REFRESH_MS });
   const viewers =
     [...(data?.moderated ?? []), ...(data?.recent ?? [])].find(
       channel => channel.channel_id === visit.channel_id

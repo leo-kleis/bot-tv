@@ -12,7 +12,7 @@
   ```bash
   APP_ENV=production uv run bot-tv
   ```
-- Las cuentas de Twitch no se configuran por comando: se conectan en la app, en **Configuración**.
+- Nada de la app se configura por comando: la base, tu cuenta, Twitch, los correos y las claves se definen al instalar, en el navegador, y se cambian en **Configuración** y **Administración**.
 
 ## Mise
 
@@ -199,13 +199,22 @@ Si marca un valor de ejemplo que no es una clave, agrega `gitleaks:allow` en un 
   ```bash
   uv run python extra/server_config.py run <comando>
   ```
+- Usa otra dirección de la base, con la misma clave maestra ([seguridad.md](seguridad.md#si-cambia-la-dirección-de-la-base)):
+  ```bash
+  uv run python extra/server_config.py set-database
+  ```
 - Dice de dónde sale la configuración del servidor, sin mostrarla:
   ```bash
   uv run python extra/server_config.py status
   ```
-- Consulta o verifica IDs de Twitch:
+- Crea una clave maestra, para los secretos de un hosting:
   ```bash
-  uv run python extra/check_twitch_id.py
+  uv run python extra/server_config.py new-key
+  ```
+- Respalda la base real completa, sin modificarla, y la carga en una base vacía ([seguridad.md](seguridad.md#7-respaldo-y-restauración)):
+  ```bash
+  uv run python extra/backup.py save
+  uv run python extra/backup.py load <archivo>
   ```
 - Crea una copia local de la base real en Docker, con datos de relleno y sin los tokens:
   ```bash

@@ -188,7 +188,11 @@ async def _run() -> None:
         LOGGER.critical("%s", exc)
         sys.exit(1)
     except DatabaseConnectionError as exc:
-        LOGGER.critical("No se pudo conectar a la base de datos PostgreSQL: %s", exc)
+        LOGGER.critical(
+            "No se pudo conectar a la base de datos PostgreSQL: %s Si su dirección "
+            "cambió, mira la sección 7 de docs/seguridad.md.",
+            exc,
+        )
         sys.exit(1)
     except OutdatedDatabaseError:
         LOGGER.critical(OUTDATED_DATABASE_MSG)

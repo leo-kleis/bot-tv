@@ -199,7 +199,7 @@ class VisitedChat:
         preferences = await self.repo.get_preferences(self._account_id)
         self._is_saving = preferences.is_saving
         # Antes de pedirlos: los mensajes pueden llegar mientras se piden los demás.
-        self._history = VisitHistory(self.repo, self._account_id, visit.channel_id)
+        self._history = VisitHistory(self.repo, self._account_id, visit)
         self.visit = visit
         try:
             await client.listen_to(visit.channel_id)
@@ -304,8 +304,6 @@ class VisitedChat:
         visit, chatter = self.visit, payload.chatter
         if visit is None:
             return
-        if chatter.id == visit.as_id:
-            await self._update_role([badge.set_id for badge in payload.badges])
         username = chatter.name or chatter.id
         now = payload.timestamp or datetime.now(UTC)
         color = get_chatter_rgb(chatter.color.hex if chatter.color else None, username)
@@ -328,10 +326,11 @@ class VisitedChat:
                 if part.type == "emote" and part.emote
             ],
         )
+        # Primero guardarlo, sin esperar nada entretanto: si se borra enseguida, el
+        # aviso de Twitch tiene que encontrarlo.
         self.recent.append(event)
-        await self._emit(event)
         if self._history is not None and self._is_saving:
-            await self._history.add(
+            self._history.add(
                 VisitedMessage(
                     UUID(payload.id),
                     event.user_id,
@@ -341,6 +340,11 @@ class VisitedChat:
                     now,
                 )
             )
+        await self._emit(event)
+        # Entretanto se pudo abrir otro canal, donde el rol es otro.
+        is_here = self.visit is not None and self.visit.channel_id == visit.channel_id
+        if is_here and chatter.id == visit.as_id:
+            await self._update_role([badge.set_id for badge in payload.badges])
 
     async def _update_role(self, badges: Sequence[str]) -> None:
         """Al escribir, Twitch confirma el rol: pudo cambiar desde que se entró."""
@@ -352,18 +356,28 @@ class VisitedChat:
     async def _on_deleted(self, message_id: str) -> None:
         if self.visit is None:
             return
+        # Los de este canal: mientras se avisa a las pantallas se pudo abrir otro.
+        channel_id, history = self.visit.channel_id, self._history
         self._forget_recent(lambda event: event.id == message_id)
-        await self._emit(VisitedDeleteEvent(self.visit.channel_id, message_id))
-        if self._history is not None:
-            await self._history.delete(UUID(message_id))
+        await self._emit(VisitedDeleteEvent(channel_id, message_id))
+        if history is not None:
+            await history.delete(UUID(message_id))
 
     async def _on_cleared(self, user_id: str | None) -> None:
         if self.visit is None:
             return
+        channel_id, history = self.visit.channel_id, self._history
         self._forget_recent(lambda event: user_id in (None, event.user_id))
+        await self._emit(VisitedClearEvent(channel_id, user_id))
+        if history is not None:
+            await history.clear(user_id)
+
+    async def forget_person(self, user_id: str) -> None:
+        """Pidió no quedar: tampoco en lo que muestra una pantalla al volver."""
+        if self.visit is None:
+            return
+        self._forget_recent(lambda event: event.user_id == user_id)
         await self._emit(VisitedClearEvent(self.visit.channel_id, user_id))
-        if self._history is not None:
-            await self._history.clear(user_id)
 
     def _forget_recent(self, is_gone: Callable[[VisitedMessageEvent], bool]) -> None:
         kept = [event for event in self.recent if not is_gone(event)]

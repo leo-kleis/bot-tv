@@ -20,7 +20,12 @@ A partir de la versión **`1.0.0-beta.1`**, el proyecto unifica toda su operaci�
 
 3. **Bucle Asíncrono Unificado y Cero Latencia**:
    - En `src/bot_tv/main.py`, el servidor web ASGI (Starlette + Uvicorn), el cliente del bot de Twitch (TwitchIO), el cliente IRC de presencia, el bus de eventos y el agente conversacional se ejecutan en el mismo loop de eventos, logrando una propagación instantánea por WebSocket.
-   - `BotRuntime` (`src/bot_tv/runtime.py`) inicia, reintenta y detiene el bot aparte: el servidor web abre sin cuentas conectadas y sigue en pie si el bot falla.
+   - `BotRuntime` (`src/bot_tv/runtime.py`) inicia, reintenta y detiene el bot de una cuenta aparte: el servidor web abre sin cuentas conectadas y sigue en pie si el bot falla.
+
+4. **Una cuenta por persona**:
+   - Cada cuenta de la app tiene su canal, su bot, su bus de eventos, su agente y sus datos (`Runtimes`, `src/bot_tv/runtimes.py`). La cuenta y el canal salen de la sesión, nunca del navegador, y las consultas exigen un `AccountContext`.
+   - El bot de una cuenta corre mientras alguien de ella tiene la app abierta, y 5 minutos más. El de quien administra no descansa en `development`.
+   - Cómo se entra, qué se registra y cómo se protege: [seguridad.md](seguridad.md).
 
 ---
 
@@ -30,7 +35,7 @@ A partir de la versión **`1.0.0-beta.1`**, el proyecto unifica toda su operaci�
 
 - **React 19 + TypeScript + Tailwind, empaquetado con Vite 8** (código en `frontend/`):
   - Compila hacia `src/bot_tv/web/dist/` mediante `pnpm run build`.
-  - **Una dirección por vista**: `/chat`, `/stream`, `/analiticas`, `/comunidad`, `/agente` y `/configuracion`. El servidor entrega la app en cualquiera de ellas, así que recargar conserva la vista.
+  - **Una dirección por vista**: `/chat`, `/stream`, `/analiticas`, `/comunidad`, `/agente`, `/configuracion` y `/administracion`, y sus secciones (`/chat/otro`, `/configuracion/seguridad`). El servidor entrega la app en cualquiera de ellas, así que recargar conserva la vista.
   - **División de Código**: cada vista viene en su propio archivo. La carga inicial trae el marco, la vista abierta y Stream, que comparte con la cabecera la ventana de edición; las demás se descargan dos segundos después, para que cambiar entre ellas no espere a la red.
   - **Navegadores**: los que admite Tailwind 4 (Safari 16.4, Chrome 111 y Firefox 128, o posteriores).
   - **Versionado de la PWA**: `frontend/vite.config.ts` copia `frontend/public/` y escribe la versión en `sw.js`.
@@ -55,18 +60,23 @@ A partir de la versión **`1.0.0-beta.1`**, el proyecto unifica toda su operaci�
 | Pestaña / Vista | Carpeta (`frontend/src/`) | Funcionalidades Principales |
 | --- | --- | --- |
 | **Chat** | `features/chat` | - Visualización de mensajes en tiempo real con avatares y colores contrastados con caché LRU.<br>- Renderizado de emotes (Twitch, BTTV y proxy FFZ).<br>- Iconos de rol antes del nombre (dueño, moderador, VIP, suscriptor y bot), con su tooltip.<br>- Menú contextual y soporte de teclado (`Enter`/`Space`) por mensaje y usuario.<br>- Eventos formateados: raids, subs, cheers de bits, canjes de puntos, predicciones, baneos y clips.<br>- Compositor unificado (`Composer`) con selector de cuenta emisora (Bot o Streamer).<br>- Menú popover de preferencias de visualización (`DisplaySettings`): tamaño de fuente compartido con el Agente y filtro para ocultar bots.<br>- Botón de limpieza global de sala (`/clear`) con confirmación modal.<br>- Botón de clip instantáneo y atajo de teclado web **`F6`**.<br>- Panel lateral de presencia IRC (fijo en escritorio y como panel deslizable en pantallas angostas o bajas). |
+| **Otro canal** | `features/chat` (`/chat/otro`) | - Buscar un canal por su nombre o dirección, o volver a los últimos y a los que se moderan, con si están en vivo.<br>- Leer y escribir ahí con la cuenta propia. El rol (moderador, VIP, suscriptor o ninguno) se ve al entrar.<br>- Siendo moderador: borrar un mensaje, purgar y banear.<br>- Lo que cada persona escribió ahí mientras se tuvo abierto.<br>- El chat propio sigue recibiendo mensajes. Funciona también con la cuenta del bot sola. |
 | **Stream** | `features/stream` | - Reproductor interactivo oficial embebido de Twitch.<br>- Modal accesible para edición de título y categoría con búsqueda reactiva.<br>- Desactivación automática inteligente en pantallas táctiles y móviles para optimizar batería y datos. |
 | **Seguidores / Comunidad** | `features/community` | - Tarjetas de métricas: total de seguidores, altas y bajas en la sesión activa.<br>- Barra de progreso en vivo del proceso de sincronización con Twitch.<br>- Filtros combinables por texto (con debounce), rol, estado de seguimiento, historial de mensajes y rango de fechas.<br>- Tabla con paginación de 50 registros y cabeceras ordenables accesibles por teclado (`aria-sort`). |
 | **Analíticas** | `features/analytics` | - Vista enfocada exclusivamente por sesión de transmisión (`stream_id`), sin selector de período general en la barra superior.<br>- Selector de intervalo de chat integrado en la cabecera de la tarjeta **Actividad del chat**.<br>- Tarjetas de resumen KPI consolidadas: duración, espectadores pico y promedio, mensajes totales y por minuto, total de eventos (con resumen descriptivo `events_detail` y desglose por recompensa para canjes de puntos), altas, bajas y balance neto de seguidores.<br>- Tarjeta interactiva **Balance de seguidores**: abre un panel lateral con pestañas de filtrado (`Todos`, `Nuevos`, `Perdidos`), búsqueda en tiempo real por usuario y marcas temporales en formato `DD/MM/AA HH:MM:SS`.<br>- Detalle de mensajes en un panel lateral: al pulsar una barra en **Actividad del chat** (intervalo `[since, until)` exacto) o un usuario en **Top 10 chatters** (`user_id`), abre la lista cronológica de mensajes de la sesión con paginación (`"Cargar más"`), filtro de texto rápido en cliente y marcas de tiempo en formato `DD/MM/AA HH:MM:SS`.<br>- 4 gráficos interactivos, que también se recorren con el teclado:<br>&nbsp;&nbsp;1. **Evolución de espectadores**: curva temporal de `viewer_snapshots` por minuto transcurrido, con el valor y la hora de cada punto (`Minuto X (HH:MM:SS)`).<br>&nbsp;&nbsp;2. **Actividad del chat**: barras que abren los mensajes de su intervalo.<br>&nbsp;&nbsp;3. **Top 10 chatters**: barras horizontales que abren los mensajes de cada usuario.<br>&nbsp;&nbsp;4. **Eventos del directo**: tarjeta de ancho completo con un gráfico de rosca (segmentos por `reward_title` para canjes de puntos) y las pestañas `Cronología` y `Por tipo` (al lado en pantallas grandes, mostrando cada evento individual en su momento exacto `DD/MM/AA HH:MM:SS · Min X` así como el último momento por categoría, métricas y usuarios recientes). |
 | **Agente IA** | `features/agent` | - Interfaz de chat directa con Google Gemini mediante compositor unificado (`Composer`).<br>- Selector inline de modelo IA directamente en la barra de entrada (aplica `POST /api/switch_model` de inmediato sin modal).<br>- Menú popover de preferencias de visualización (`DisplaySettings`), con el mismo tamaño de fuente del chat.<br>- Indicador en tiempo real de consumo de cuotas del modelo (RPM actual vs límite y cuenta regresiva de bloqueo).<br>- Botón para vaciar la memoria conversacional del agente y soporte multilínea (Enter para enviar, Shift+Enter para salto de línea).<br>- Límite de contexto en memoria configurable directamente en código mediante `AGENT_CONTEXT_LIMIT` en `src/bot_tv/agent/client.py`. |
-| **Configuración** | `features/settings` | - Conectar y desconectar la cuenta del streamer, que basta para usar toda la app, y la del bot, opcional, para responder y moderar con otro nombre.<br>- Estado de cada cuenta: conectada, sin conectar, faltan permisos o sesión vencida. En los dos últimos aparece "Volver a conectar".<br>- Aviso, solo si la app no está escuchando el canal, con el motivo y la opción de reintentar.<br>- **Ayuda**: ventana con los pasos para conectar, la dirección de retorno y qué hacer si Twitch la rechaza.<br>- Sin cuentas conectadas la app abre aquí, y las demás vistas dicen qué falta. |
-| **Control de Sistema** | `features/shell` | - Indicador de conexión en la cabecera, con el estado del servidor, del bot y del chat.<br>- **Apagar bot**, con confirmación, dentro de ese indicador. |
+| **Configuración** | `features/settings` | - **Cuenta**: correo y contraseña.<br>- **Seguridad**: llaves de acceso, dispositivos con su dirección, y dos refuerzos opcionales.<br>- **Twitch**: conectar y desconectar la cuenta del streamer, que basta para usar toda la app, y la del bot, opcional. Con el estado de cada una, y **Ayuda** con los pasos y la dirección de retorno.<br>- **Agente**: clave de Gemini, que no se vuelve a mostrar, y modelo.<br>- **Preferencias**: tamaño del texto, ocultar bots, qué se guarda de otros canales y las personas olvidadas.<br>- **Tus datos**: aviso de privacidad, exportar y borrar la cuenta. |
+| **Administración** | `features/admin` | Solo la ve quien administra.<br>- **Actividad**: qué hizo cada cuenta, con filtros, detalle, exportación para Excel y comprobación de la auditoría.<br>- **Cuentas**: invitar, ver dispositivos, cerrar sesiones, suspender y reactivar.<br>- **Registros**: los técnicos del servidor, en vivo.<br>- **Alertas**: las que faltan por revisar, que llegan también por correo.<br>- **Servidor**: aplicación de Twitch, cuenta que envía los correos, dirección pública, plazos, contacto para datos personales, clave maestra y apagar. |
+| **Entrada e Instalación** | `features/auth`, `features/install` | - Entrar, registrarse con una invitación, recuperar la contraseña y leer el aviso de privacidad. No descarga el código de la app.<br>- Instalar el servidor paso a paso desde el navegador. |
+| **Control de Sistema** | `features/shell` | - Indicador de conexión en la cabecera, con el estado del servidor, del bot y del chat.<br>- Menú de la cuenta: Configuración, Administración y Cerrar sesión.<br>- **Apagar bot**, con confirmación, dentro del indicador. Solo quien administra. |
 
 ---
 
 ## 3. Catálogo de la API REST (`src/bot_tv/web/api/`)
 
 Todos los endpoints responden con formato estándar JSON: `{ "ok": true, "data": ... }` o `{ "ok": false, "error": ... }`.
+
+Salvo los de entrar, instalar, `GET /api/health` y `GET /api/privacy`, todos exigen una sesión y responden `401` sin ella. Trabajan siempre con el canal de la cuenta que pide: ninguno acepta otro. Lo que es de otra cuenta responde `404`, igual que lo que no existe.
 
 ### 3.1 Agente de IA (`agent.py`)
 
@@ -109,15 +119,15 @@ Todos los endpoints responden con formato estándar JSON: `{ "ok": true, "data":
 
 ### 3.6 Analíticas de Stream (`analytics.py`)
 
-- `GET /api/analytics/overview`: Resumen consolidado de métricas KPI para la sesión especificada (`?stream_id=`) o la más reciente (`?channel_id=`), incluyendo `duration_seconds`, `avg_viewers`, `peak_viewers`, `total_messages`, `messages_per_minute`, `total_events`, `event_summary` (agrupado por `event_type` y `reward_title`), `events_detail` (formateado en español con desglose por recompensa en canjes de puntos), `new_followers`, `lost_followers` y `net_followers`.
-- `GET /api/analytics/stream_sessions`: Lista las sesiones de stream registradas (`?channel_id=`, `?limit=`).
+- `GET /api/analytics/overview`: Resumen consolidado de métricas KPI para la sesión especificada (`?stream_id=`) o la más reciente, incluyendo `duration_seconds`, `avg_viewers`, `peak_viewers`, `total_messages`, `messages_per_minute`, `total_events`, `event_summary` (agrupado por `event_type` y `reward_title`), `events_detail` (formateado en español con desglose por recompensa en canjes de puntos), `new_followers`, `lost_followers` y `net_followers`.
+- `GET /api/analytics/stream_sessions`: Lista las sesiones de stream registradas (`?limit=`).
 - `GET /api/analytics/viewers_timeline`: Serie temporal de espectadores (`viewer_snapshots`) de una sesión (`?stream_id=`).
-- `GET /api/analytics/chat_activity`: Volumen de mensajes y chatters únicos agrupados por intervalos de minutos (`?stream_id=`, `?channel_id=`, `?interval_minutes=`).
-- `GET /api/analytics/top_chatters`: Ranking de usuarios más activos filtrado por sesión (`?stream_id=`) o por período si se omite (`?channel_id=`, `?period=24h|7d|30d|all`, `?limit=`).
-- `GET /api/analytics/followers_growth`: Serie temporal histórica de nuevos seguidores y bajas agrupados por granularidad de calendario (`?channel_id=`, `?period=day|week|month`, `?since=`).
-- `GET /api/analytics/followers_events`: Lista cronológica de eventos de alta (`follow`) y baja (`unfollow`) de seguidores ocurridos durante la sesión especificada (`?stream_id=`, requerido; `?channel_id=`, opcional), retornando `{ "events": [...], "new_count": int, "lost_count": int }`.
+- `GET /api/analytics/chat_activity`: Volumen de mensajes y chatters únicos agrupados por intervalos de minutos (`?stream_id=`, `?interval_minutes=`).
+- `GET /api/analytics/top_chatters`: Ranking de usuarios más activos filtrado por sesión (`?stream_id=`) o por período si se omite (`?period=24h|7d|30d|all`, `?limit=`).
+- `GET /api/analytics/followers_growth`: Serie temporal histórica de nuevos seguidores y bajas agrupados por granularidad de calendario (`?period=day|week|month`, `?since=`).
+- `GET /api/analytics/followers_events`: Lista cronológica de eventos de alta (`follow`) y baja (`unfollow`) de seguidores ocurridos durante la sesión especificada (`?stream_id=`, requerido), retornando `{ "events": [...], "new_count": int, "lost_count": int }`.
 - `GET /api/analytics/stream_events`: Resumen y línea de tiempo de eventos ocurridos durante una transmisión (`?stream_id=`), con agrupación por tipo de evento y nombre de recompensa (`reward_title`) para canjes de puntos.
-- `GET /api/analytics/messages`: Consulta paginada de mensajes de chat vinculados a una sesión (`?stream_id=`, requerido) con filtros opcionales de canal (`?channel_id=`), rango temporal semiabierto (`?since=`, `?until=`), usuario (`?user_id=`), límite (`?limit=`, por defecto 100, máx 200) y desplazamiento (`?offset=`). Devuelve `{ "messages": [...], "total": int, "has_more": bool }`.
+- `GET /api/analytics/messages`: Consulta paginada de mensajes de chat vinculados a una sesión (`?stream_id=`, requerido) con filtros opcionales de rango temporal semiabierto (`?since=`, `?until=`), usuario (`?user_id=`), límite (`?limit=`, por defecto 100, máx 200) y desplazamiento (`?offset=`). Devuelve `{ "messages": [...], "total": int, "has_more": bool }`.
 
 ### 3.7 Cuentas de Twitch y Bot (`accounts.py`)
 
@@ -134,20 +144,47 @@ Los endpoints que necesitan el bot responden `503` cuando no está en marcha. Su
 - `POST /api/create_clip`: Genera un clip instantáneo del directo en emisión a través de la API Helix de Twitch.
 - `POST /api/exit`: Solicita el apagado ordenado de toda la aplicación.
 
+### 3.9 Cuentas de la app (`session.py`, `me.py`, `preferences.py`, `own_data.py`)
+
+- `GET /api/session` y `POST /api/session/*`: entrar con contraseña, código, Twitch o llave; registrarse, confirmar el correo, recuperar la contraseña, confirmar quién eres y salir.
+- `GET /api/me` y `POST /api/me/*`: correo, contraseña, refuerzos, dispositivos y llaves de acceso.
+- `POST /api/me/export` y `POST /api/me/delete`: descargar un ZIP con todo lo propio, y borrar la cuenta.
+- `GET|POST /api/preferences`, `POST /api/preferences/gemini`: preferencias y clave de Gemini.
+- `GET /api/privacy`: lo que el aviso de privacidad dice de este servidor.
+
+### 3.10 Chat de otros canales (`channels.py`)
+
+- `GET /api/channels`: donde se modera, los últimos visitados y con qué cuenta se entraría.
+- `POST /api/channels/open`, `POST /api/channels/leave`: entrar y salir. Hay uno abierto a la vez por cuenta.
+- `POST /api/channels/{channel}/send`, `POST /api/channels/{channel}/moderation/{ban|purge|delete}`: escribir y moderar.
+- `GET /api/channels/{channel}/people/{user}/messages`: lo que alguien escribió ahí.
+- `GET|POST /api/preferences/channels`, `POST /api/people/{forget|remember}`: qué se guarda, y de quién no.
+
+Lo que se escribe llega por WebSocket (`visit_status`, `visited_message`, `visited_delete`, `visited_clear`).
+
+### 3.11 Administración (`admin/`)
+
+Bajo `/api/admin/`, solo para quien administra; las demás cuentas reciben `403` y el intento queda anotado: `activity`, `accounts`, `alerts`, `logs` y `server`, con sus acciones. La cuenta que envía los correos se cambia en `/api/server/mail`.
+
 ---
 
 ## 4. Seguridad, Autenticación y Resiliencia
+
+El detalle para quien administra está en [seguridad.md](seguridad.md).
 
 - **Middleware de Seguridad ASGI (`SecurityHeadersMiddleware`)**:
   - Inyecta cabeceras defensivas: `Content-Security-Policy` (solo scripts propios, el reproductor de Twitch en un marco y las imágenes de los CDN de Twitch, BetterTTV y FrankerFaceZ), `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy: strict-origin-when-cross-origin` y `Strict-Transport-Security` en producción.
   - Validación estricta de cabecera `Host` contra el host configurado, localhost y dominios autorizados en `CORS_ORIGINS`.
   - Protección contra Cross-Site WebSocket Hijacking (CSWSH) y peticiones mutantes cross-origin mediante validación cruzada de `Origin`, `Host` y `Sec-Fetch-Site`, admitiendo orígenes de desarrollo local (incluido puerto Vite `5173`) en `APP_ENV=development`.
-- **Autenticación Web y Flujo PWA (`WEB_ACCESS_TOKEN`)**:
-  - Al recibir `?token=...`, valida la credencial con comparación de tiempo constante (`hmac.compare_digest`), asigna una cookie de sesión `HttpOnly; SameSite=Lax` (`bot_tv_token`) y emite una redirección HTTP 302 a la URL limpia sin parámetros de consulta para proteger las credenciales en el historial.
-  - Rutas exentas públicas (`/api/health`, `/manifest.json`, `/sw.js`, `/favicon.ico` e iconos) para garantizar la instalación y ciclo de vida de la PWA.
-- **Cifrado Simétrico y Rotación de Claves (`MultiFernet`)**:
-  - Cifra tokens OAuth priorizando `ENCRYPTION_KEY` si está presente en el entorno, o derivando una clave vía HKDF a partir de `TWITCH_CLIENT_SECRET`.
-  - Desencripta con tolerancia utilizando respaldos legacy (HKDF, PBKDF2HMAC con 600.000 iteraciones y SHA-256); los tokens guardados con una clave anterior pasan a la activa en su próxima renovación.
+- **Entrada (`src/bot_tv/accounts/`, `src/bot_tv/web/gate.py`)**:
+  - `Gate` revisa la sesión antes que cualquier dirección o conexión en vivo. Lo público es una lista cerrada.
+  - La cookie es `HttpOnly`, `SameSite` y, con HTTPS, `Secure` con prefijo `__Host-`. En la base queda solo la huella de la clave.
+  - Contraseñas con Argon2id, llaves de acceso con WebAuthn, y una espera que crece con cada intento fallido, por cuenta y por dirección.
+- **Cifrado (`src/bot_tv/config/vault.py`)**:
+  - AES-256-GCM con claves derivadas de la clave maestra, que no está en la base. Cada valor queda atado a su fila y su campo.
+  - Lo que cifró una versión anterior con `ENCRYPTION_KEY` se convierte solo al iniciar.
+- **Auditoría (`src/bot_tv/audit/`)**: cada acción queda en una tabla que solo admite agregar, con un sello encadenado y una copia fuera de la base.
+- **El agente solo usa las herramientas de la app**: las que trae la librería (archivos, terminal, páginas, tareas programadas) están cerradas, y su programa termina al responder cada pregunta.
 - **Registros sin secretos**: el formateador de logs oculta tokens, códigos y claves de cada línea (`redact_secrets`), también los que TwitchIO incluye en sus errores.
 - **Protección contra Prompt Injection**:
   - Las herramientas del agente IA (`src/bot_tv/agent/tools/`) sanitizan textos externos con `sanitize_untrusted_text` y marcan datos no confiables mediante delimitadores claros.

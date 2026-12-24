@@ -27,6 +27,7 @@ Las rutas dentro de las reglas son relativas a la raíz del repositorio. Una reg
 - Funcionalidades: `docs/features.md`
 - Base de datos: `docs/database.md`
 - Despliegue: `docs/deployment.md`
+- Cuentas, seguridad y privacidad: `docs/seguridad.md`
 
 ## Verificación del código modificado
 
