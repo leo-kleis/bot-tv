@@ -27,6 +27,8 @@ interface ConfirmDialogProps {
   cancelLabel?: string;
   /** Pide un texto opcional, que llega a `onConfirm`. */
   inputLabel?: string;
+  /** Con él, no se puede confirmar hasta escribir este mismo texto. */
+  requiredText?: string;
   /** La acción está en curso: no se puede repetir ni cerrar. */
   pending?: boolean;
   onConfirm?: (text: string) => void;
@@ -37,13 +39,14 @@ interface ConfirmDialogProps {
 
 type ConfirmFormProps = Pick<
   ConfirmDialogProps,
-  'inputLabel' | 'confirmLabel' | 'cancelLabel' | 'tone' | 'pending' | 'onConfirm'
+  'inputLabel' | 'requiredText' | 'confirmLabel' | 'cancelLabel' | 'tone' | 'pending' | 'onConfirm'
 > & { inputRef: Ref<HTMLInputElement> };
 
 /** Aparte de la ventana para que el texto escrito se descarte al cerrarla. */
 function ConfirmForm({
   inputRef,
   inputLabel,
+  requiredText = '',
   confirmLabel,
   cancelLabel,
   tone,
@@ -51,12 +54,13 @@ function ConfirmForm({
   onConfirm,
 }: ConfirmFormProps) {
   const [text, setText] = useState('');
+  const isMissing = requiredText !== '' && text.trim().toLowerCase() !== requiredText.toLowerCase();
   return (
     <form
       className="w-full"
       onSubmit={event => {
         event.preventDefault();
-        if (!pending) onConfirm?.(text);
+        if (!pending && !isMissing) onConfirm?.(text);
       }}
     >
       {inputLabel && (
@@ -67,6 +71,9 @@ function ConfirmForm({
           placeholder={inputLabel}
           aria-label={inputLabel}
           disabled={pending}
+          autoComplete="off"
+          autoCapitalize="none"
+          spellCheck={requiredText === ''}
           onChange={event => setText(event.target.value)}
         />
       )}
@@ -83,6 +90,7 @@ function ConfirmForm({
             type="submit"
             variant={tone === 'danger' ? 'destructive' : 'default'}
             disabled={pending}
+            blocked={isMissing}
             className="min-w-max flex-1 short:min-h-8.5"
           >
             {pending && <Spinner aria-hidden="true" />}
@@ -103,6 +111,7 @@ export function ConfirmDialog({
   confirmLabel,
   cancelLabel = 'Cancelar',
   inputLabel,
+  requiredText,
   pending = false,
   onConfirm,
   onCancel,
@@ -138,6 +147,7 @@ export function ConfirmDialog({
         <ConfirmForm
           inputRef={inputRef}
           inputLabel={inputLabel}
+          requiredText={requiredText}
           confirmLabel={confirmLabel}
           cancelLabel={cancelLabel}
           tone={tone}

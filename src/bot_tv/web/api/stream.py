@@ -12,6 +12,7 @@ from bot_tv.web.api.helpers import (
     _err,
     _ok,
     _parse_body,
+    get_actor,
     get_bot,
 )
 
@@ -48,13 +49,10 @@ async def endpoint_update_stream_info(request: Request) -> Response:
     if title is None and category_id is None:
         return _err("Debe enviar al menos 'title' o 'category_id'.")
 
-    result = await action_update_channel_info(
+    error = await action_update_channel_info(
         bot,
+        get_actor(request),
         title=title,
         category_id=category_id,
     )
-
-    if not result.get("ok"):
-        return _err(result.get("error", "Error al actualizar información del canal."))
-
-    return _ok({"updated": True})
+    return _err(error) if error else _ok({"updated": True})

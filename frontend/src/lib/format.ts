@@ -85,6 +85,17 @@ export function formatDate(iso: DateInput): string {
   return date ? dateTimeFormat.format(date) : '';
 }
 
+const DAYS_IN_YEAR = 365;
+const MONTHS_IN_YEAR = 12;
+
+/** Un plazo en meses si calza con años, y si no en días: "12 meses", "90 días". */
+export function formatDays(days: number): string {
+  if (days >= DAYS_IN_YEAR && days % DAYS_IN_YEAR === 0) {
+    return `${(days / DAYS_IN_YEAR) * MONTHS_IN_YEAR} meses`;
+  }
+  return days === 1 ? '1 día' : `${days} días`;
+}
+
 /** Tiempo entre dos fechas en su unidad mayor: "10 días", "3 meses". Sin fin, cuenta hasta ahora. */
 export function formatElapsed(fromIso: DateInput, toIso?: DateInput): string {
   const from = parseDate(fromIso);

@@ -12,10 +12,10 @@ from bot_tv.actions.stream import action_update_channel_info
 from bot_tv.agent.tools._helpers import (
     MAX_VOD_LIMIT,
     AgentToolFn,
+    AskerFn,
     clamp_limit,
     handle_tool_error,
     normalize_non_empty,
-    require_broadcaster_id,
 )
 from bot_tv.utils.formatting import format_date, parse_twitch_duration
 
@@ -27,11 +27,11 @@ LOGGER = logging.getLogger(__name__)
 
 async def _get_current_stream_field(
     bot: Bot,
-    channel_id: str,
     field: Literal["title", "game_name"],
     default: str,
 ) -> str:
     """Obtiene el título o categoría actual consultando stream activo o canal."""
+    channel_id = bot.broadcaster.user_id
     streams = bot.fetch_streams(user_ids=[channel_id])
     async for stream in streams:
         val = getattr(stream, field, None)
@@ -45,8 +45,9 @@ async def _get_current_stream_field(
     return default
 
 
-def build_stream_tools(bot: Bot) -> list[AgentToolFn]:
+def build_stream_tools(bot: Bot, get_asker: AskerFn) -> list[AgentToolFn]:
     """Construye las herramientas relacionadas con la gestión y consulta del stream."""
+    channel_id = bot.broadcaster.user_id
 
     async def change_stream_title(new_title: str) -> str:
         """Cambia el título del stream actual del canal.
@@ -59,21 +60,17 @@ def build_stream_tools(bot: Bot) -> list[AgentToolFn]:
             return title_err or "El parámetro 'new_title' no puede estar vacío."
 
         try:
-            channel_id, ch_err = await require_broadcaster_id(bot)
-            if ch_err or channel_id is None:
-                return ch_err or "No hay ningún canal configurado en el bot."
-
             old_title = await _get_current_stream_field(
                 bot,
-                channel_id,
                 "title",
                 "Desconocido (Stream offline o sin título)",
             )
 
-            res = await action_update_channel_info(bot, title=clean_title)
-            if not res.get("ok"):
-                err_msg = res.get("error", "Error desconocido")
-                return f"Error al cambiar el título: {err_msg}"
+            error = await action_update_channel_info(
+                bot, get_asker(), title=clean_title, by_agent=True
+            )
+            if error:
+                return f"Error al cambiar el título: {error}"
             return (
                 f"Título cambiado con éxito.\n"
                 f"Antes: '{old_title}'\n"
@@ -98,10 +95,6 @@ def build_stream_tools(bot: Bot) -> list[AgentToolFn]:
             return cat_err or "El parámetro 'category_name' no puede estar vacío."
 
         try:
-            channel_id, ch_err = await require_broadcaster_id(bot)
-            if ch_err or channel_id is None:
-                return ch_err or "No hay ningún canal configurado en el bot."
-
             games = await bot.fetch_games(names=[clean_category])
             if not games:
                 return (
@@ -114,15 +107,14 @@ def build_stream_tools(bot: Bot) -> list[AgentToolFn]:
             resolved_name = target_game.name
 
             old_category = await _get_current_stream_field(
-                bot, channel_id, "game_name", "Desconocida"
+                bot, "game_name", "Desconocida"
             )
 
-            res = await action_update_channel_info(bot, category_id=game_id)
-            if not res.get("ok"):
-                return (
-                    f"Error al cambiar la categoría: "
-                    f"{res.get('error', 'Error desconocido')}"
-                )
+            error = await action_update_channel_info(
+                bot, get_asker(), category_id=game_id, by_agent=True
+            )
+            if error:
+                return f"Error al cambiar la categoría: {error}"
             return (
                 f"Categoría cambiada con éxito.\n"
                 f"Antes: '{old_category}'\n"
@@ -142,10 +134,6 @@ def build_stream_tools(bot: Bot) -> list[AgentToolFn]:
         Retorna título, categoría y cantidad de espectadores actuales.
         """
         try:
-            channel_id, ch_err = await require_broadcaster_id(bot)
-            if ch_err or channel_id is None:
-                return ch_err or "No hay ningún canal configurado en el bot."
-
             streams = bot.fetch_streams(user_ids=[channel_id])
             async for stream in streams:
                 return (
@@ -192,9 +180,6 @@ def build_stream_tools(bot: Bot) -> list[AgentToolFn]:
             limit: Cantidad de streams pasados a retornar.
         """
         try:
-            channel_id, ch_err = await require_broadcaster_id(bot)
-            if ch_err or channel_id is None:
-                return ch_err or "No hay ningún canal configurado en el bot."
             safe_limit = clamp_limit(limit, maximum=MAX_VOD_LIMIT)
 
             game_id: str | None = None
@@ -230,9 +215,7 @@ def build_stream_tools(bot: Bot) -> list[AgentToolFn]:
                 end_utc = (video.created_at + duration).isoformat()
                 video_ranges.append((video, start_utc, end_utc))
                 count_tasks.append(
-                    bot.chat_repo.get_message_count_in_range(
-                        channel_id, start_utc, end_utc
-                    )
+                    bot.chat_repo.get_message_count_in_range(start_utc, end_utc)
                 )
 
             msg_counts = await asyncio.gather(*count_tasks)

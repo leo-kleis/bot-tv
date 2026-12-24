@@ -8,17 +8,19 @@ from collections import OrderedDict
 from typing import Any
 
 import httpx
-import twitchio
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
+from bot_tv.actions.chat import UNEXPECTED_MSG, action_send_message
 from bot_tv.utils.network import get_http_client
 from bot_tv.web.api.helpers import (
     _err,
     _get_str,
     _ok,
     _parse_body,
+    get_actor,
     get_bot,
+    refuse_unknown_sender,
 )
 
 LOGGER = logging.getLogger(__name__)
@@ -92,29 +94,16 @@ async def endpoint_send_chat_message(request: Request) -> Response:
             "caracteres de Twitch."
         )
     if sender_id not in (bot.broadcaster.user_id, bot.account.user_id):
+        await refuse_unknown_sender(request, bot, sender_id)
         return _err(
             "El 'sender_id' especificado no corresponde a una cuenta autorizada.",
             status=403,
         )
 
-    channel = twitchio.PartialUser(
-        id=bot.broadcaster.user_id,
-        name=bot.broadcaster.username,
-        http=bot.twitch_http,
-    )
-    try:
-        await channel.send_message(
-            message=message,
-            sender=sender_id,
-            token_for=sender_id,
-        )
-        return _ok({"message": "Mensaje enviado con éxito"})
-    except twitchio.HTTPException as e:
-        LOGGER.error("Fallo al enviar el mensaje de chat en Twitch: %s", e)
-        return _err(f"Error de Twitch (HTTP {e.status}).", status=502)
-    except Exception as e:
-        LOGGER.exception("Error inesperado al enviar mensaje de chat: %s", e)
-        return _err("Error interno del servidor al enviar el mensaje.", status=500)
+    error = await action_send_message(bot, get_actor(request), sender_id, message)
+    if error:
+        return _err(error, status=500 if error == UNEXPECTED_MSG else 502)
+    return _ok({"message": "Mensaje enviado con éxito"})
 
 
 async def endpoint_get_ffz_emotes(request: Request) -> Response:

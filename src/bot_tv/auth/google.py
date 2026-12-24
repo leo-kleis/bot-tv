@@ -53,6 +53,8 @@ class GoogleResult(StrEnum):
     # Se retiró el permiso, o cambió la contraseña de la cuenta de Google.
     REVOKED = "revoked"
     UNREACHABLE = "unreachable"
+    # Dio permiso, pero la prueba no salió.
+    NOT_SENDING = "not_sending"
     FAILED = "failed"
 
 
@@ -70,6 +72,9 @@ class GoogleAttempt:
 
     redirect_uri: str
     session_id: str
+    # Con las claves de qué proyecto se fue, y a qué pantalla se vuelve.
+    client_id: str
+    return_to: str
     state: str = field(default_factory=new_state)
 
     def authorize_url(self, app: GoogleApp) -> str:

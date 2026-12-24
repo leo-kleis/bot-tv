@@ -11,6 +11,7 @@ import { endSession, mountApp, reloadWhenRestored } from '@/lib/leave';
 import { reloadForUpdate } from '@/lib/update';
 import { notify, openLiveConnection } from '@/live';
 
+import { syncReading } from './reading-sync';
 import { routes } from './routes';
 
 /** La app de quien ya entró. El servidor no entrega estas direcciones sin una sesión. */
@@ -24,6 +25,7 @@ export function start(root: HTMLElement): void {
   }
 
   addExitEntry();
+  void syncReading(queryClient);
   openLiveConnection({
     onSessionEnded: endSession,
     onRejected: () => void checkSession(),

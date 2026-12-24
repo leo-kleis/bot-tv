@@ -21,9 +21,13 @@ from bot_tv.web.api.helpers import (
     _ok,
     _parse_body,
     _parse_int_param,
+    get_actor,
     get_bot,
     get_runtime,
+    get_services,
+    raise_unknown_person,
 )
+from bot_tv.web.gate import get_session
 
 LOGGER = logging.getLogger(__name__)
 
@@ -38,11 +42,10 @@ AVATAR_CACHE = "private, max-age=86400"
 
 async def endpoint_sync_followers(request: Request) -> Response:
     bot = get_bot(request)
-    results = await action_sync_followers(bot)
-    errors = [r.error for r in results if not r.ok and r.error]
-    if errors:
-        return _err(errors[0], status=409)
-    return _ok([{"channel": r.channel, "ok": r.ok, "error": r.error} for r in results])
+    result = await action_sync_followers(bot, get_actor(request))
+    if result.error:
+        return _err(result.error, status=409)
+    return _ok([{"channel": result.channel, "ok": result.ok, "error": None}])
 
 
 async def endpoint_set_nickname(request: Request) -> Response:
@@ -55,9 +58,9 @@ async def endpoint_set_nickname(request: Request) -> Response:
     # string vacío → None (eliminar apodo)
     nickname = _get_str(body, "nickname") or None
 
-    result = await action_set_nickname(bot, username, nickname)
-    if isinstance(result, str):
-        return _err(result)
+    result = await action_set_nickname(bot, get_actor(request), username, nickname)
+    if result is None:
+        await raise_unknown_person(request, bot, username)
 
     return _ok({"username": result.username, "nickname": result.nickname})
 
@@ -73,18 +76,13 @@ async def endpoint_update_user_roles(request: Request) -> Response:
     is_moderator = bool(body.get("is_moderator", False))
     is_vip = bool(body.get("is_vip", False))
 
-    channels = await bot.get_channels()
-    channel_id = _get_str(body, "channel_id") or (
-        channels[0]["user_id"] if channels else None
-    )
-
     result = await action_update_user_roles(
         bot,
+        get_actor(request),
         username,
         is_bot=is_bot,
         is_moderator=is_moderator,
         is_vip=is_vip,
-        channel_id=channel_id,
     )
     if isinstance(result, str):
         return _err(result)
@@ -107,12 +105,7 @@ async def endpoint_sync_user_roles(request: Request) -> Response:
     if not username:
         return _err("Campo 'username' requerido.")
 
-    channels = await bot.get_channels()
-    channel_id = _get_str(body, "channel_id") or (
-        channels[0]["user_id"] if channels else None
-    )
-
-    result = await action_sync_user_roles(bot, username, channel_id=channel_id)
+    result = await action_sync_user_roles(bot, get_actor(request), username)
     if isinstance(result, str):
         return _err(result)
 
@@ -128,17 +121,13 @@ async def endpoint_sync_user_roles(request: Request) -> Response:
 
 
 async def endpoint_search_users(request: Request) -> Response:
-    """Busca usuarios en la caché/DB local para autocompletar campos de usuario."""
+    """Busca entre las personas conocidas, para autocompletar."""
     bot = get_bot(request)
     q = request.query_params.get("q", "").strip()
     if len(q) < 2:
         return _ok([])
 
-    channels = await bot.get_channels()
-    channel_id = channels[0]["user_id"] if channels else None
-    rows = await bot.user_repo.search_users(
-        q, limit=10, channel_id=channel_id, cache=bot.ready_user_cache
-    )
+    rows = await bot.user_repo.search_users(q, limit=10, cache=bot.ready_user_cache)
 
     return _ok(
         [
@@ -159,14 +148,8 @@ async def endpoint_search_users(request: Request) -> Response:
 
 
 async def endpoint_list_users(request: Request) -> Response:
-    """Retorna un listado de todos los usuarios registrados con filtros avanzados."""
+    """Las personas que conoce la cuenta, con filtros avanzados."""
     bot = get_bot(request)
-    channels = await bot.get_channels()
-    if not channels:
-        return _err("No hay canales configurados.")
-
-    channel_id = request.query_params.get("channel_id", channels[0]["user_id"])
-
     name = request.query_params.get("name", "").strip() or None
     role = request.query_params.get("role", "").strip() or None
 
@@ -225,8 +208,6 @@ async def endpoint_list_users(request: Request) -> Response:
 
     try:
         rows, total_count = await bot.user_repo.list_users_with_filters(
-            channel_id=channel_id,
-            broadcaster_id=channel_id,
             role=role,
             has_chat_history=has_chat_history,
             username_search=name,
@@ -257,7 +238,7 @@ async def endpoint_list_users(request: Request) -> Response:
                 "unfollowed_at": r.get("unfollowed_at"),
                 "is_follower": r.get("followed_at") is not None
                 and r.get("unfollowed_at") is None,
-                "is_broadcaster": r.get("user_id") == channel_id,
+                "is_broadcaster": r.get("user_id") == bot.broadcaster.user_id,
                 "message_count": r.get("message_count", 0),
             }
             for r in rows
@@ -283,9 +264,13 @@ async def endpoint_get_avatar(request: Request) -> Response:
         return _err("user_id requerido", 400)
 
     # Sin el bot también: Configuración muestra las cuentas antes de que arranque.
-    runtime = get_runtime(request)
-    cache = runtime.bot.ready_user_cache if runtime.bot else None
-    url = await runtime.user_repo.get_profile_image_url(user_id, cache=cache)
+    bot = get_runtime(request).bot
+    cache = bot.ready_user_cache if bot else None
+    url = cache.get_profile_image_url(user_id) if cache else None
+    if url is None:
+        profiles = get_services(request).twitch_profiles
+        account_id = get_session(request).account.id
+        url = await profiles.find_picture(account_id, user_id)
     if not url:
         return _err("Avatar no encontrado", 404)
 
@@ -329,29 +314,16 @@ async def endpoint_get_user_detail(request: Request) -> Response:
     if not username:
         return _err("username requerido")
 
-    channels = await bot.get_channels()
-    if not channels:
-        return _err("No hay canales configurados.")
-    channel_id = channels[0]["user_id"]
-
     row = await bot.user_repo.get_user_detail_by_name(
-        username, channel_id, cache=bot.ready_user_cache
+        username, cache=bot.ready_user_cache
     )
     if not row:
-        return _err(f"Usuario '{username}' no encontrado.", status=404)
+        await raise_unknown_person(request, bot, username)
 
     is_follower = (
         row.get("followed_at") is not None and row.get("unfollowed_at") is None
     )
-    user_id = str(row.get("user_id") or "")
-    if not user_id:
-        user_id = (
-            await bot.user_repo.get_user_id_by_name(
-                username, cache=bot.ready_user_cache
-            )
-            or ""
-        )
-    is_broadcaster = user_id == str(bot.owner_id) or user_id == channel_id
+    user_id = row["user_id"]
 
     ban_status = await action_get_user_ban_status(bot, username)
 
@@ -368,7 +340,7 @@ async def endpoint_get_user_detail(request: Request) -> Response:
             "followed_at": row.get("followed_at"),
             "unfollowed_at": row.get("unfollowed_at"),
             "is_follower": is_follower,
-            "is_broadcaster": is_broadcaster,
+            "is_broadcaster": user_id == bot.broadcaster.user_id,
             "is_banned": ban_status.is_banned,
             "ban_permanent": ban_status.permanent,
             "ban_expires_at": ban_status.expires_at,
@@ -383,11 +355,6 @@ async def endpoint_user_messages(request: Request) -> Response:
     username = request.path_params.get("username", "").strip()
     if not username:
         return _err("username requerido")
-
-    channels = await bot.get_channels()
-    if not channels:
-        return _err("No hay canales configurados.")
-    channel_id = channels[0]["user_id"]
 
     limit = _parse_int_param(
         request,
@@ -412,15 +379,14 @@ async def endpoint_user_messages(request: Request) -> Response:
     if until and len(until) == 10:
         until = f"{until}T23:59:59Z"
 
+    user_id = await bot.user_repo.get_user_id_by_name(
+        username, cache=bot.ready_user_cache
+    )
+    if user_id is None:
+        await raise_unknown_person(request, bot, username)
+
     try:
-        user_id = (
-            await bot.user_repo.get_user_id_by_name(
-                username, cache=bot.ready_user_cache
-            )
-            or ""
-        )
         messages = await bot.chat_repo.get_messages_with_filters(
-            channel_id=channel_id,
             username=username,
             search_term=search,
             since=since,
@@ -433,7 +399,6 @@ async def endpoint_user_messages(request: Request) -> Response:
             messages = messages[:limit]
 
         total = await bot.chat_repo.get_user_message_count(
-            channel_id,
             user_id,
             search_term=search,
             since=since,

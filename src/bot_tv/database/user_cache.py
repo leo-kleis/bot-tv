@@ -12,6 +12,8 @@ from bot_tv.database.repositories.base import to_iso_str, to_utc_datetime
 if TYPE_CHECKING:
     import asyncpg
 
+    from bot_tv.context import AccountContext
+
 LOGGER = logging.getLogger(__name__)
 
 _EPOCH_UTC = datetime.min.replace(tzinfo=UTC)
@@ -24,7 +26,7 @@ _FOLLOWER_STATES = frozenset({"follower", "not_follower", "unfollower"})
 
 @dataclass(slots=True)
 class _CachedUser:
-    """Representación compacta en memoria de un registro de usuario."""
+    """Una persona que conoce la cuenta."""
 
     user_id: str
     username: str
@@ -46,8 +48,8 @@ class _CachedUser:
 
 
 @dataclass(slots=True)
-class _CachedChannelRole:
-    """Representación compacta en memoria de roles y seguimiento por canal."""
+class _CachedRoles:
+    """Roles y seguimiento de una persona en el canal."""
 
     followed_at: datetime | None = None
     unfollowed_at: datetime | None = None
@@ -58,7 +60,7 @@ class _CachedChannelRole:
     gifter_id: str | None = None
 
 
-def _role_rank(user: _CachedUser, roles: _CachedChannelRole | None) -> int:
+def _role_rank(user: _CachedUser, roles: _CachedRoles | None) -> int:
     """Calcula la prioridad numérica de rol para ordenamiento."""
     if roles is not None:
         if roles.is_moderator:
@@ -73,7 +75,7 @@ def _role_rank(user: _CachedUser, roles: _CachedChannelRole | None) -> int:
 
 
 def _follow_sort_key(
-    roles: _CachedChannelRole | None,
+    roles: _CachedRoles | None,
     username: str,
     *,
     reverse: bool,
@@ -86,46 +88,28 @@ def _follow_sort_key(
 
 
 class UserMemoryCache:
-    """Caché en memoria para identidades de usuarios y sus roles por canal."""
+    """Las personas que conoce una cuenta y sus roles en su canal, en memoria."""
 
-    def __init__(self) -> None:
+    def __init__(self, context: AccountContext) -> None:
+        self._channel_id = context.channel_id
         self._users: dict[str, _CachedUser] = {}
         self._username_map: dict[str, str] = {}
-        # Agrupar por channel_id evita millones/miles de tuplas clave en memoria.
-        self._channel_roles: dict[str, dict[str, _CachedChannelRole]] = {}
+        self._roles: dict[str, _CachedRoles] = {}
 
     @property
     def has_users(self) -> bool:
         """Indica si la caché ya contiene usuarios precargados o insertados."""
         return bool(self._users)
 
-    def _get_channel_map(
-        self, channel_id: str, *, create: bool = False
-    ) -> dict[str, _CachedChannelRole] | None:
-        """Obtiene (o inicializa) el mapa de roles de un canal internando su ID."""
-        channel_map = self._channel_roles.get(channel_id)
-        if channel_map is None and create:
-            interned_cid = sys.intern(channel_id)
-            channel_map = {}
-            self._channel_roles[interned_cid] = channel_map
-        return channel_map
-
-    def _get_role(self, channel_id: str, user_id: str) -> _CachedChannelRole | None:
-        """Busca los roles de un usuario dentro de un canal concreto."""
-        channel_map = self._channel_roles.get(channel_id)
-        if channel_map is None:
-            return None
-        return channel_map.get(user_id)
-
     def preload(
         self,
         users_records: Sequence[Mapping[str, Any] | asyncpg.Record],
-        channel_user_records: Sequence[Mapping[str, Any] | asyncpg.Record],
+        roles_records: Sequence[Mapping[str, Any] | asyncpg.Record],
     ) -> None:
         """Carga masiva de la caché desde la base de datos al iniciar el bot."""
         self._users.clear()
         self._username_map.clear()
-        self._channel_roles.clear()
+        self._roles.clear()
 
         for record in users_records:
             uid = str(record["user_id"])
@@ -141,29 +125,23 @@ class UserMemoryCache:
             if uname:
                 self._username_map[uname.lower()] = uid
 
-        total_roles = 0
-        for record in channel_user_records:
-            cid = str(record["channel_id"])
-            uid = str(record["user_id"])
+        for record in roles_records:
             raw_tier = record.get("sub_tier")
             sub_tier = sys.intern(raw_tier) if isinstance(raw_tier, str) else None
-            channel_map = self._get_channel_map(cid, create=True)
-            if channel_map is not None:
-                channel_map[uid] = _CachedChannelRole(
-                    followed_at=to_utc_datetime(record.get("followed_at")),
-                    unfollowed_at=to_utc_datetime(record.get("unfollowed_at")),
-                    is_moderator=bool(record.get("is_moderator", False)),
-                    is_vip=bool(record.get("is_vip", False)),
-                    is_subscriber=bool(record.get("is_subscriber", False)),
-                    sub_tier=sub_tier,
-                    gifter_id=record.get("gifter_id"),
-                )
-                total_roles += 1
+            self._roles[str(record["user_id"])] = _CachedRoles(
+                followed_at=to_utc_datetime(record.get("followed_at")),
+                unfollowed_at=to_utc_datetime(record.get("unfollowed_at")),
+                is_moderator=bool(record.get("is_moderator", False)),
+                is_vip=bool(record.get("is_vip", False)),
+                is_subscriber=bool(record.get("is_subscriber", False)),
+                sub_tier=sub_tier,
+                gifter_id=record.get("gifter_id"),
+            )
 
         LOGGER.info(
             "Caché en memoria precargada con %d usuarios y %d asignaciones de roles.",
             len(self._users),
-            total_roles,
+            len(self._roles),
         )
 
     def get_user(self, user_id: str) -> dict[str, Any] | None:
@@ -190,11 +168,11 @@ class UserMemoryCache:
         user = self._users.get(user_id)
         return user.profile_image_url if user is not None else None
 
-    def get_user_roles(self, user_id: str, channel_id: str) -> dict[str, Any] | None:
-        """Devuelve los roles del usuario en un canal dado."""
+    def get_user_roles(self, user_id: str) -> dict[str, Any] | None:
+        """Devuelve los roles del usuario en el canal."""
         if user_id not in self._users:
             return None
-        roles = self._get_role(channel_id, user_id)
+        roles = self._roles.get(user_id)
         if roles is None:
             return {
                 "is_moderator": False,
@@ -203,7 +181,6 @@ class UserMemoryCache:
                 "sub_tier": None,
             }
         return {
-            "channel_id": channel_id,
             "user_id": user_id,
             "followed_at": to_iso_str(roles.followed_at),
             "unfollowed_at": to_iso_str(roles.unfollowed_at),
@@ -214,18 +191,12 @@ class UserMemoryCache:
             "gifter_id": roles.gifter_id,
         }
 
-    def get_display_role(
-        self,
-        user_id: str | None,
-        broadcaster_id: str | int,
-        bot_id: str | None = None,
-    ) -> str:
+    def get_display_role(self, user_id: str | None, bot_id: str | None = None) -> str:
         """Determina la etiqueta de rol de un usuario en el canal desde la caché."""
         if not user_id:
             return "Visita"
 
-        bid_str = str(broadcaster_id)
-        if user_id == bid_str:
+        if user_id == self._channel_id:
             return "Broadcaster"
 
         if (bot_id and user_id == bot_id) or self.is_user_bot(user_id):
@@ -234,7 +205,7 @@ class UserMemoryCache:
         if user_id not in self._users:
             return "Visita"
 
-        roles = self._get_role(bid_str, user_id)
+        roles = self._roles.get(user_id)
         if (
             roles is not None
             and roles.followed_at is not None
@@ -244,9 +215,7 @@ class UserMemoryCache:
 
         return "Visita"
 
-    def get_user_detail_by_name(
-        self, username: str, channel_id: str
-    ) -> dict[str, Any] | None:
+    def get_user_detail_by_name(self, username: str) -> dict[str, Any] | None:
         """Obtiene el detalle consolidado de un usuario y su rol desde la caché."""
         uid = self._username_map.get(username.lower())
         if not uid:
@@ -254,7 +223,7 @@ class UserMemoryCache:
         user = self._users.get(uid)
         if user is None:
             return None
-        roles = self._get_role(channel_id, uid)
+        roles = self._roles.get(uid)
         return {
             "user_id": uid,
             "username": user.username or username,
@@ -269,19 +238,13 @@ class UserMemoryCache:
             "unfollowed_at": to_iso_str(roles.unfollowed_at) if roles else None,
         }
 
-    def search_users(
-        self,
-        q: str,
-        limit: int = 10,
-        channel_id: str | None = None,
-    ) -> list[dict[str, Any]]:
+    def search_users(self, q: str, limit: int = 10) -> list[dict[str, Any]]:
         """Busca usuarios en la caché en memoria para autocompletado instantáneo."""
         q_clean = q.strip().lower()
         if not q_clean:
             return []
 
-        channel_map = self._channel_roles.get(channel_id) if channel_id else None
-        matches: list[tuple[_CachedUser, _CachedChannelRole | None]] = []
+        matches: list[tuple[_CachedUser, _CachedRoles | None]] = []
 
         for user in self._users.values():
             u_name = user.username.lower()
@@ -294,16 +257,7 @@ class UserMemoryCache:
             ):
                 continue
 
-            roles: _CachedChannelRole | None = None
-            if channel_id:
-                if channel_map is not None:
-                    roles = channel_map.get(user.user_id)
-            else:
-                for ch_map in self._channel_roles.values():
-                    roles = ch_map.get(user.user_id)
-                    if roles is not None:
-                        break
-            matches.append((user, roles))
+            matches.append((user, self._roles.get(user.user_id)))
 
         matches.sort(
             key=lambda pair: (pair[0].display_name or pair[0].username).lower()
@@ -334,32 +288,40 @@ class UserMemoryCache:
         username: str,
         display_name: str | None = None,
     ) -> bool:
-        """Determina si se requieren escrituras SQL en la tabla users."""
+        """Determina si hay que guardar a la persona: es nueva o cambió de nombre."""
         user = self._users.get(user_id)
         if user is None:
             return True
         return user.username != username or user.display_name != display_name
 
-    def needs_roles_update(
+    def has_roles(
         self,
-        channel_id: str,
         user_id: str,
         is_moderator: bool,
         is_vip: bool,
         is_subscriber: bool,
-        sub_tier: str | None = None,
-        gifter_id: str | None = None,
+        sub_tier: str | None,
+        gifter_id: str | None,
     ) -> bool:
-        """Determina si se requieren escrituras SQL en la tabla channel_users."""
-        roles = self._get_role(channel_id, user_id)
-        if roles is None:
-            return True
-        return (
-            roles.is_moderator != is_moderator
-            or roles.is_vip != is_vip
-            or roles.is_subscriber != is_subscriber
-            or roles.sub_tier != sub_tier
-            or roles.gifter_id != gifter_id
+        """Los roles ya son exactamente estos."""
+        roles = self._roles.get(user_id)
+        return roles is not None and (
+            roles.is_moderator == is_moderator
+            and roles.is_vip == is_vip
+            and roles.is_subscriber == is_subscriber
+            and roles.sub_tier == sub_tier
+            and roles.gifter_id == gifter_id
+        )
+
+    def has_badges(
+        self, user_id: str, is_moderator: bool, is_vip: bool, is_subscriber: bool
+    ) -> bool:
+        """Lo que muestran las insignias de un mensaje es lo que ya se sabía."""
+        roles = self._roles.get(user_id)
+        return roles is not None and (
+            roles.is_moderator == is_moderator
+            and roles.is_vip == is_vip
+            and roles.is_subscriber == is_subscriber
         )
 
     def update_user(
@@ -399,36 +361,38 @@ class UserMemoryCache:
         if username:
             self._username_map[username.lower()] = user_id
 
-    def update_roles(
+    def set_roles(
         self,
-        channel_id: str,
         user_id: str,
         is_moderator: bool,
         is_vip: bool,
         is_subscriber: bool,
-        sub_tier: str | None = None,
-        gifter_id: str | None = None,
+        sub_tier: str | None,
+        gifter_id: str | None,
     ) -> None:
-        """Actualiza los roles de un usuario para un canal en la caché."""
-        tier = sys.intern(sub_tier) if isinstance(sub_tier, str) else None
-        channel_map = self._get_channel_map(channel_id, create=True)
-        if channel_map is None:
-            return
-        roles = channel_map.get(user_id)
-        if roles is None:
-            channel_map[user_id] = _CachedChannelRole(
-                is_moderator=is_moderator,
-                is_vip=is_vip,
-                is_subscriber=is_subscriber,
-                sub_tier=tier,
-                gifter_id=gifter_id,
-            )
-        else:
-            roles.is_moderator = is_moderator
-            roles.is_vip = is_vip
-            roles.is_subscriber = is_subscriber
-            roles.sub_tier = tier
-            roles.gifter_id = gifter_id
+        """Actualiza todos los roles de un usuario en la caché."""
+        roles = self._roles.setdefault(user_id, _CachedRoles())
+        roles.is_moderator = is_moderator
+        roles.is_vip = is_vip
+        roles.is_subscriber = is_subscriber
+        roles.sub_tier = sys.intern(sub_tier) if sub_tier else None
+        roles.gifter_id = gifter_id
+
+    def set_badges(
+        self, user_id: str, is_moderator: bool, is_vip: bool, is_subscriber: bool
+    ) -> None:
+        """Lo que dicen las insignias de un mensaje. No traen el nivel de la sub."""
+        roles = self._roles.setdefault(user_id, _CachedRoles())
+        roles.is_moderator = is_moderator
+        roles.is_vip = is_vip
+        roles.is_subscriber = is_subscriber
+
+    def set_moderator_and_vip(
+        self, user_id: str, is_moderator: bool, is_vip: bool
+    ) -> None:
+        roles = self._roles.setdefault(user_id, _CachedRoles())
+        roles.is_moderator = is_moderator
+        roles.is_vip = is_vip
 
     def set_nickname(self, user_id: str, nickname: str | None) -> None:
         """Establece o elimina el apodo en la caché."""
@@ -448,28 +412,22 @@ class UserMemoryCache:
         if user is not None:
             user.profile_image_url = url
 
-    def get_follower_ids(self, channel_id: str) -> set[str]:
+    def get_follower_ids(self) -> set[str]:
         """Devuelve el conjunto de user_id que siguen al canal en la caché."""
-        channel_map = self._channel_roles.get(channel_id)
-        if channel_map is None:
-            return set()
         return {
             uid
-            for uid, roles in channel_map.items()
+            for uid, roles in self._roles.items()
             if roles.followed_at is not None and roles.unfollowed_at is None
         }
 
     def set_user_follow_status(
-        self, channel_id: str, user_id: str, followed_at: datetime | str | None
+        self, user_id: str, followed_at: datetime | str | None
     ) -> None:
-        """Actualiza el estado de seguimiento de un usuario en un canal en la caché."""
+        """Actualiza el estado de seguimiento de un usuario en la caché."""
         dt_followed = to_utc_datetime(followed_at)
-        channel_map = self._get_channel_map(channel_id, create=True)
-        if channel_map is None:
-            return
-        roles = channel_map.get(user_id)
+        roles = self._roles.get(user_id)
         if roles is None:
-            channel_map[user_id] = _CachedChannelRole(
+            self._roles[user_id] = _CachedRoles(
                 followed_at=dt_followed,
                 unfollowed_at=None,
             )
@@ -479,20 +437,15 @@ class UserMemoryCache:
 
     def sync_followers(
         self,
-        channel_id: str,
         new_followers: list[tuple[str, str, str | None]],
         unfollowed_ids: list[str] | None = None,
         now_iso: str | None = None,
     ) -> None:
         """Sincroniza los cambios de seguidores en la caché."""
-        channel_map = self._get_channel_map(channel_id, create=True)
-        if channel_map is None:
-            return
-
         if unfollowed_ids:
             dt_now = to_utc_datetime(now_iso)
             for uid in unfollowed_ids:
-                roles = channel_map.get(uid)
+                roles = self._roles.get(uid)
                 if roles is not None:
                     roles.unfollowed_at = dt_now
 
@@ -500,9 +453,9 @@ class UserMemoryCache:
             for uid, uname, fat in new_followers:
                 self.update_user(uid, uname)
                 dt_followed = to_utc_datetime(fat)
-                roles = channel_map.get(uid)
+                roles = self._roles.get(uid)
                 if roles is None:
-                    channel_map[uid] = _CachedChannelRole(
+                    self._roles[uid] = _CachedRoles(
                         followed_at=dt_followed,
                         unfollowed_at=None,
                     )
@@ -512,8 +465,7 @@ class UserMemoryCache:
 
     def list_users_with_filters(
         self,
-        channel_id: str,
-        broadcaster_id: str | None = None,
+        *,
         role: str | None = None,
         has_nickname: bool | None = None,
         username_search: str | None = None,
@@ -528,7 +480,6 @@ class UserMemoryCache:
         offset: int = 0,
     ) -> tuple[list[dict[str, Any]], int]:
         """Filtra y pagina usuarios materializando dicts solo para la página."""
-        channel_map = self._channel_roles.get(channel_id)
         role_clean = role.lower() if role else None
         search_clean = username_search.lower() if username_search else None
         follower_filter = is_follower if is_follower in _FOLLOWER_STATES else None
@@ -538,10 +489,10 @@ class UserMemoryCache:
         dt_unfollowed_after = to_utc_datetime(unfollowed_after)
         dt_unfollowed_before = to_utc_datetime(unfollowed_before)
 
-        matches: list[tuple[_CachedUser, _CachedChannelRole | None]] = []
+        matches: list[tuple[_CachedUser, _CachedRoles | None]] = []
 
         for uid, user in self._users.items():
-            roles = channel_map.get(uid) if channel_map is not None else None
+            roles = self._roles.get(uid)
 
             if role_clean:
                 if role_clean in _BOT_ROLES and not user.is_bot:
@@ -588,7 +539,7 @@ class UserMemoryCache:
                 continue
 
             if follower_filter is not None:
-                if broadcaster_id and uid == broadcaster_id:
+                if uid == self._channel_id:
                     continue
                 if follower_filter == "follower":
                     if followed_at is None or unfollowed_at is not None:

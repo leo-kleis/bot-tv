@@ -9,17 +9,18 @@ import { AddPasskeyButton } from '@/components/add-passkey-button';
 import { EntryPage } from '@/components/entry-page';
 import { Field } from '@/components/form-fields';
 import { Notice } from '@/components/notice';
+import { OutsideLink, ReturnAddress } from '@/components/outside-pieces';
 import { TwitchIcon } from '@/components/twitch-icon';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useAddPasskey } from '@/hooks/use-add-passkey';
 import { useOutsideTrip } from '@/hooks/use-outside-trip';
+import { hasSpaces, MAX_KEY_LENGTH, NO_SPACES } from '@/lib/key-text';
 import { leaveTo } from '@/lib/leave';
 import { INLINE_LINK } from '@/lib/link';
 import { describePasskeyError } from '@/lib/passkey-error';
 
-import { OutsideLink, ReturnAddress } from './step-pieces';
-import { hasSpaces, MAX_KEY_LENGTH, NO_SPACES, type StepProps, useFinishStep } from './steps';
+import { type StepProps, useFinishStep } from './steps';
 
 const TWITCH_CONSOLE_URL = 'https://dev.twitch.tv/console/apps';
 

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Awaitable, Callable, Sequence
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import twitchio
@@ -10,7 +12,9 @@ import twitchio
 from bot_tv.actions._helpers import (
     extract_twitch_error_message,
     format_role_http_error,
-    get_broadcaster_partial,
+    get_channel,
+    get_person,
+    refuse,
     resolve_display_name,
 )
 from bot_tv.actions.models import (
@@ -18,6 +22,7 @@ from bot_tv.actions.models import (
     UserResolveResult,
     UserRolesResult,
 )
+from bot_tv.audit import Action, Actor, AuditEvent, Outcome
 from bot_tv.events import (
     UserNicknameUpdatedEvent,
     UserRoleUpdatedEvent,
@@ -27,6 +32,8 @@ if TYPE_CHECKING:
     from bot_tv.bot import Bot
 
 LOGGER = logging.getLogger(__name__)
+
+BROADCASTER_ROLES_MSG = "No se pueden modificar los roles del broadcaster."
 
 
 async def _sync_irc_user(
@@ -65,7 +72,7 @@ async def _sync_irc_user(
 
 
 async def resolve_user(bot: Bot, username: str) -> UserResolveResult:
-    """Busca user_id en caché/DB local; si no está, consulta la API de Twitch."""
+    """Busca entre las personas conocidas; si no está, le pregunta a Twitch."""
     cache = bot.ready_user_cache
     user_id = await bot.user_repo.get_user_id_by_name(username.lower(), cache=cache)
     if user_id:
@@ -104,15 +111,22 @@ async def resolve_user(bot: Bot, username: str) -> UserResolveResult:
 
 
 async def action_set_nickname(
-    bot: Bot, username: str, nickname: str | None
-) -> NicknameResult | str:
-    """Asigna o elimina el apodo de un usuario."""
+    bot: Bot, actor: Actor, username: str, nickname: str | None
+) -> NicknameResult | None:
+    """Asigna o elimina el apodo de una persona. None si la cuenta no la conoce."""
     cache = bot.ready_user_cache
     user_id = await bot.user_repo.get_user_id_by_name(username.lower(), cache=cache)
     if not user_id:
-        return f"El usuario '{username}' no existe en la base de datos."
+        return None
 
-    await bot.user_repo.set_nickname(user_id, nickname, cache=bot.ready_user_cache)
+    before = (await get_person(bot, user_id)).get("nickname")
+    async with bot.audit.action(
+        actor,
+        Action.CHANGE_NICKNAME,
+        target=username,
+        detail={"user_id": user_id, "before": before, "after": nickname},
+    ):
+        await bot.user_repo.set_nickname(user_id, nickname, cache=bot.ready_user_cache)
 
     await _sync_irc_user(
         bot, user_id, username, nickname=nickname, update_nickname=True
@@ -132,95 +146,186 @@ async def action_set_nickname(
     return NicknameResult(username=username, nickname=nickname)
 
 
-async def action_update_user_roles(
-    bot: Bot,
-    username: str,
-    is_bot: bool,
-    is_moderator: bool,
-    is_vip: bool,
-    channel_id: str | None = None,
-) -> UserRolesResult | str:
-    """Actualiza los roles de un usuario en Twitch y en la DB."""
-    res = await resolve_user(bot, username)
-    if not res.user_id:
-        return (
-            res.error
-            or f"El usuario '{username}' no existe en Twitch ni en la base de datos."
-        )
-    user_id = res.user_id
+@dataclass(frozen=True, slots=True)
+class _RoleChange:
+    """Un rol que se da o se quita en Twitch, y cómo quedan los dos después."""
 
-    broadcaster = await get_broadcaster_partial(bot, channel_id=channel_id)
-    if isinstance(broadcaster, str):
-        return broadcaster
-    broadcaster_id = broadcaster.id
+    label: str
+    permission: str
+    apply: Callable[[], Awaitable[object]]
+    after: tuple[bool, bool]
+    conflict_hint: tuple[str, str] | None = None
 
-    if user_id == broadcaster_id:
-        return "No se pueden modificar los roles del broadcaster."
 
-    cache = bot.ready_user_cache
-    current_roles = await bot.user_repo.get_user_roles(
-        user_id, broadcaster_id, cache=cache
-    )
-    current_mod = current_roles.get("is_moderator", False) if current_roles else False
-    current_vip = current_roles.get("is_vip", False) if current_roles else False
-    current_sub = current_roles.get("is_subscriber", False) if current_roles else False
+def _plan_role_changes(
+    bot: Bot, user_id: str, before: tuple[bool, bool], wanted: tuple[bool, bool]
+) -> list[_RoleChange]:
+    """Pasos para llegar a los roles pedidos: moderador y VIP, en ese orden.
 
-    if not is_moderator and current_mod:
-        try:
-            await broadcaster.remove_moderator(user=user_id)
-        except twitchio.HTTPException as e:
-            LOGGER.error("Error al quitar moderador para %s en Twitch: %s", username, e)
-            return format_role_http_error("quitar moderación", "moderación", e)
-
-    if not is_vip and current_vip:
-        try:
-            await broadcaster.remove_vip(user=user_id)
-        except twitchio.HTTPException as e:
-            LOGGER.error("Error al quitar VIP para %s en Twitch: %s", username, e)
-            return format_role_http_error("quitar VIP", "VIP", e)
-
-    if is_moderator and not current_mod:
-        try:
-            await broadcaster.add_moderator(user=user_id)
-        except twitchio.HTTPException as e:
-            LOGGER.error(
-                "Error al agregar moderador para %s en Twitch: %s", username, e
+    Primero se quita y después se da: Twitch no acepta los dos a la vez.
+    """
+    channel = get_channel(bot)
+    (was_mod, was_vip), (is_mod, is_vip) = before, wanted
+    changes: list[_RoleChange] = []
+    mod, vip = was_mod, was_vip
+    if was_mod and not is_mod:
+        mod = False
+        changes.append(
+            _RoleChange(
+                "quitar moderación",
+                "moderación",
+                lambda: channel.remove_moderator(user=user_id),
+                (mod, vip),
             )
-            return format_role_http_error(
+        )
+    if was_vip and not is_vip:
+        vip = False
+        changes.append(
+            _RoleChange(
+                "quitar VIP",
+                "VIP",
+                lambda: channel.remove_vip(user=user_id),
+                (mod, vip),
+            )
+        )
+    if is_mod and not was_mod:
+        mod = True
+        changes.append(
+            _RoleChange(
                 "agregar moderador",
                 "moderación",
-                e,
-                conflict_hint=(
+                lambda: channel.add_moderator(user=user_id),
+                (mod, vip),
+                (
                     "vip of this channel",
                     "El usuario ya es VIP del canal y no puede ser moderador "
                     "al mismo tiempo.",
                 ),
             )
-
-    if is_vip and not current_vip:
-        try:
-            await broadcaster.add_vip(user=user_id)
-        except twitchio.HTTPException as e:
-            LOGGER.error("Error al agregar VIP para %s en Twitch: %s", username, e)
-            return format_role_http_error(
+        )
+    if is_vip and not was_vip:
+        vip = True
+        changes.append(
+            _RoleChange(
                 "agregar VIP",
                 "VIP",
-                e,
-                conflict_hint=(
+                lambda: channel.add_vip(user=user_id),
+                (mod, vip),
+                (
                     "moderator of this channel",
                     "El usuario ya es moderador del canal y no puede ser VIP "
                     "al mismo tiempo.",
                 ),
             )
+        )
+    return changes
 
-    await bot.user_repo.update_user_roles(
-        user_id=user_id,
-        channel_id=broadcaster_id,
-        is_bot=is_bot,
-        is_moderator=is_moderator,
-        is_vip=is_vip,
-        cache=bot.ready_user_cache,
+
+async def _change_twitch_roles(
+    bot: Bot,
+    actor: Actor,
+    username: str,
+    user_id: str,
+    before: tuple[bool, bool],
+    wanted: tuple[bool, bool],
+) -> str | None:
+    """Cambia los roles en Twitch y guarda cómo quedaron. Retorna el error, si hubo.
+
+    Si Twitch rechaza un paso, los anteriores ya se hicieron: se guarda lo que quedó.
+    """
+    changes = _plan_role_changes(bot, user_id, before, wanted)
+    if not changes:
+        return None
+    async with bot.audit.action(
+        actor,
+        Action.CHANGE_ROLES,
+        target=username,
+        detail={
+            "user_id": user_id,
+            "moderator_before": before[0],
+            "vip_before": before[1],
+            "moderator": wanted[0],
+            "vip": wanted[1],
+        },
+    ) as step:
+        error: str | None = None
+        roles = before
+        for change in changes:
+            try:
+                await change.apply()
+            except twitchio.HTTPException as e:
+                LOGGER.error(
+                    "Error al %s para %s en Twitch: %s", change.label, username, e
+                )
+                error = format_role_http_error(
+                    change.label,
+                    change.permission,
+                    e,
+                    conflict_hint=change.conflict_hint,
+                )
+                step.refuse(error)
+            except Exception as e:
+                LOGGER.exception("Error al %s para %s", change.label, username)
+                error = "No se pudo hablar con Twitch. Intenta de nuevo."
+                step.fail(type(e).__name__)
+            if error:
+                step.detail["moderator"], step.detail["vip"] = roles
+                break
+            roles = change.after
+        if roles != before:
+            await bot.user_repo.set_moderator_and_vip(
+                user_id,
+                is_moderator=roles[0],
+                is_vip=roles[1],
+                cache=bot.ready_user_cache,
+            )
+    return error
+
+
+async def action_update_user_roles(
+    bot: Bot,
+    actor: Actor,
+    username: str,
+    *,
+    is_bot: bool,
+    is_moderator: bool,
+    is_vip: bool,
+) -> UserRolesResult | str:
+    """Cambia los roles de una persona en Twitch, y la marca de bot en la app."""
+    res = await resolve_user(bot, username)
+    user_id = res.user_id
+    if not user_id:
+        error = (
+            res.error
+            or f"El usuario '{username}' no existe en Twitch ni en la base de datos."
+        )
+        await refuse(bot, actor, Action.CHANGE_ROLES, username, error)
+        return error
+    if user_id == bot.broadcaster.user_id:
+        await refuse(bot, actor, Action.CHANGE_ROLES, username, BROADCASTER_ROLES_MSG)
+        return BROADCASTER_ROLES_MSG
+
+    cache = bot.ready_user_cache
+    current = await bot.user_repo.get_user_roles(user_id, cache=cache) or {}
+    was_bot = await bot.user_repo.is_user_bot(user_id, cache=cache)
+    is_subscriber = bool(current.get("is_subscriber"))
+    before = bool(current.get("is_moderator")), bool(current.get("is_vip"))
+
+    error = await _change_twitch_roles(
+        bot, actor, username, user_id, before, (is_moderator, is_vip)
     )
+    if error:
+        return error
+    if is_bot != was_bot:
+        async with bot.audit.action(
+            actor,
+            Action.MARK_AS_BOT,
+            target=username,
+            detail={"user_id": user_id, "before": was_bot, "after": is_bot},
+        ):
+            await bot.user_repo.set_user_bot(
+                user_id, is_bot, cache=bot.ready_user_cache
+            )
 
     await _sync_irc_user(
         bot,
@@ -241,7 +346,7 @@ async def action_update_user_roles(
             is_bot=is_bot,
             is_moderator=is_moderator,
             is_vip=is_vip,
-            is_subscriber=current_sub,
+            is_subscriber=is_subscriber,
         )
     )
 
@@ -251,31 +356,54 @@ async def action_update_user_roles(
         is_bot=is_bot,
         is_moderator=is_moderator,
         is_vip=is_vip,
-        is_subscriber=current_sub,
+        is_subscriber=is_subscriber,
+    )
+
+
+def _note_sync(
+    bot: Bot,
+    actor: Actor,
+    username: str,
+    user_id: str,
+    updated: bool,
+    is_moderator: bool,
+    is_vip: bool,
+    is_subscriber: bool,
+    unread: Sequence[str] = (),
+) -> None:
+    has_failed = {"moderator", "vip"} <= {*unread}
+    bot.audit.enqueue(
+        AuditEvent(
+            actor,
+            Action.SYNC_ROLES,
+            Outcome.FAILED if has_failed else Outcome.DONE,
+            target=username,
+            detail={
+                "user_id": user_id,
+                "changed": updated,
+                "moderator": is_moderator,
+                "vip": is_vip,
+                "subscriber": is_subscriber,
+                "unread": ", ".join(unread) or None,
+            },
+        )
     )
 
 
 async def action_sync_user_roles(
-    bot: Bot,
-    username: str,
-    channel_id: str | None = None,
+    bot: Bot, actor: Actor, username: str
 ) -> UserRolesResult | str:
     """Consulta Twitch para sincronizar los roles actuales de un usuario."""
     res = await resolve_user(bot, username)
     if not res.user_id:
         return res.error or f"El usuario '{username}' no existe en Twitch."
     user_id = res.user_id
-
-    broadcaster = await get_broadcaster_partial(bot, channel_id=channel_id)
-    if isinstance(broadcaster, str):
-        return broadcaster
+    broadcaster = get_channel(bot)
     broadcaster_id = broadcaster.id
 
     if user_id == broadcaster_id:
-        await bot.user_repo.update_user_roles(
-            user_id=user_id,
-            channel_id=broadcaster_id,
-            is_bot=False,
+        updated = await bot.user_repo.save_channel_roles(
+            user_id,
             is_moderator=True,
             is_vip=False,
             is_subscriber=False,
@@ -283,6 +411,7 @@ async def action_sync_user_roles(
             gifter_id=None,
             cache=bot.ready_user_cache,
         )
+        _note_sync(bot, actor, username, user_id, updated, True, False, False)
         return UserRolesResult(
             username=username,
             user_id=user_id,
@@ -293,36 +422,32 @@ async def action_sync_user_roles(
         )
 
     cache = bot.ready_user_cache
-    current_roles = await bot.user_repo.get_user_roles(
-        user_id, broadcaster_id, cache=cache
-    )
+    current_roles = await bot.user_repo.get_user_roles(user_id, cache=cache)
     current_mod = current_roles.get("is_moderator", False) if current_roles else False
     current_vip = current_roles.get("is_vip", False) if current_roles else False
 
     is_moderator = current_mod
     is_vip = current_vip
+    # Lo que Twitch no quiso decir queda como estaba.
+    unread: list[str] = []
 
     try:
         moderators = await broadcaster.fetch_moderators()
         is_moderator = any(m.id == user_id for m in moderators)
-    except twitchio.HTTPException as e:
+    except (twitchio.HTTPException, OSError) as e:  # incluye un corte por demora
         LOGGER.warning(
-            "No se pudieron sincronizar moderadores de Twitch para %s (HTTP %s): %s",
-            username,
-            e.status,
-            e,
+            "No se pudieron sincronizar moderadores de Twitch para %s: %s", username, e
         )
+        unread.append("moderator")
 
     try:
         vips = await broadcaster.fetch_vips(user_ids=[user_id])
         is_vip = any(v.id == user_id for v in vips)
-    except twitchio.HTTPException as e:
+    except (twitchio.HTTPException, OSError) as e:  # incluye un corte por demora
         LOGGER.warning(
-            "No se pudieron sincronizar VIPs de Twitch para %s (HTTP %s): %s",
-            username,
-            e.status,
-            e,
+            "No se pudieron sincronizar VIPs de Twitch para %s: %s", username, e
         )
+        unread.append("vip")
 
     is_subscriber = False
     sub_tier = None
@@ -384,16 +509,26 @@ async def action_sync_user_roles(
 
     is_bot = await bot.user_repo.is_user_bot(user_id, cache=bot.ready_user_cache)
 
-    updated = await bot.user_repo.update_user_roles(
-        user_id=user_id,
-        channel_id=broadcaster_id,
-        is_bot=is_bot,
+    updated = await bot.user_repo.save_channel_roles(
+        user_id,
         is_moderator=is_moderator,
         is_vip=is_vip,
         is_subscriber=is_subscriber,
         sub_tier=sub_tier,
         gifter_id=gifter_id,
         cache=bot.ready_user_cache,
+    )
+
+    _note_sync(
+        bot,
+        actor,
+        username,
+        user_id,
+        updated,
+        is_moderator,
+        is_vip,
+        is_subscriber,
+        unread,
     )
 
     if updated:

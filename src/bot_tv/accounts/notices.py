@@ -67,6 +67,18 @@ class Notices:
         """Envía ahora mismo, para saber si sale. Falla con `MailError`."""
         await self._mailer.send(to, self._verification(key))
 
+    def sender_changed(self) -> Mail:
+        """La prueba de otra cuenta que envía: llega recién cuando ya funciona."""
+        return Mail(
+            "Los correos de bot-tv salen desde aquí",
+            (
+                "Cambiaste la cuenta que los envía, y esta es la prueba.",
+                "Si no fuiste tú, recupera la cuenta desde la entrada, con “Olvidé mi "
+                "contraseña”, y revisa la sección Correos de Configuración.",
+            ),
+            ("Abrir bot-tv", self.link(SIGN_IN_PATH, "")),
+        )
+
     def change_email(self, to: str, key: str) -> None:
         self._send(
             to,
@@ -197,6 +209,30 @@ class Notices:
 
     def twitch_unlinked(self, to: str, role: str) -> None:
         self._changed(to, "Desvinculaste una cuenta de Twitch", f"Era la de {role}.")
+
+    def data_exported(self, to: str) -> None:
+        self._changed(
+            to,
+            "Descargaste tus datos",
+            "El archivo tiene tu historial y tu actividad, sin claves. Guárdalo con "
+            "cuidado.",
+        )
+
+    def account_deleted(self, to: str) -> None:
+        """El último: después la app ya no sabe a quién escribirle."""
+        self._send(
+            to,
+            Mail(
+                "Tu cuenta de bot-tv se borró",
+                (
+                    "Se borraron tu historial, tus apodos, tus claves y tus conexiones "
+                    "con Twitch. No se puede deshacer.",
+                    "En la auditoría queda lo que hiciste, con un número en vez de tu "
+                    "cuenta, hasta que venza.",
+                    "Si no fuiste tú, avisa a quien administra el servidor.",
+                ),
+            ),
+        )
 
     def _changed(self, to: str, subject: str, what: str) -> None:
         self._send(

@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 
 from bot_tv.actions.models import AgentTalkResult, ModelInfo
 from bot_tv.agent.models import AVAILABLE_MODELS
+from bot_tv.audit import Action, Actor, AuditEvent
 
 if TYPE_CHECKING:
     from bot_tv.agent import TalkAgent
@@ -35,17 +36,33 @@ def action_get_models() -> list[ModelInfo]:
     ]
 
 
-def action_switch_model(agent: TalkAgent, model: str) -> str:
+async def action_switch_model(agent: TalkAgent, actor: Actor, model: str) -> str:
     """Cambia el modelo activo. Retorna mensaje descriptivo del resultado."""
-    return agent.switch_model(model)
+    before = agent.current_model
+    async with agent.bot.audit.action(
+        actor, Action.CHANGE_MODEL, target=model, detail={"before": before}
+    ) as step:
+        message = await agent.switch_model(model)
+        if agent.current_model != model:
+            step.refuse(message)
+    return message
 
 
-async def action_talk(agent: TalkAgent, message: str) -> AgentTalkResult:
-    """Envía un mensaje al agente y retorna la respuesta y el modelo usado."""
-    raw = await agent.chat(message)
-    return AgentTalkResult(response=raw.strip(), model=agent.current_model)
+async def action_talk(agent: TalkAgent, actor: Actor, message: str) -> AgentTalkResult:
+    """Le pregunta al agente. En el registro no va la pregunta ni la respuesta."""
+    answer = await agent.chat(message, actor)
+    agent.bot.audit.enqueue(
+        AuditEvent(
+            actor,
+            Action.ASK_AGENT,
+            answer.outcome,
+            detail={"model": answer.model, "characters": len(message)},
+        )
+    )
+    return AgentTalkResult(response=answer.text.strip(), model=agent.current_model)
 
 
-def action_clear_agent_chat(agent: TalkAgent) -> None:
+def action_clear_agent_chat(agent: TalkAgent, actor: Actor) -> None:
     """Limpia el historial conversacional del agente."""
     agent.clear_history()
+    agent.bot.audit.enqueue(AuditEvent(actor, Action.CLEAR_CONVERSATION))

@@ -25,14 +25,17 @@ from bot_tv.audit.mirror import AuditMirror
 from bot_tv.config import ServerSettings, Vault, protected_folder
 from bot_tv.database.repositories import (
     AccountRepository,
+    AccountSecretRepository,
+    OwnDataRepository,
     PasskeyRepository,
+    ProfileRepository,
     ServerSettingsRepository,
     SessionRepository,
     ThrottleRepository,
     TokenRepository,
 )
 from bot_tv.database.repositories.audit_repo import AuditRepository
-from bot_tv.mail import Mailer
+from bot_tv.mail import MailChange, Mailer
 
 
 @dataclass(frozen=True, slots=True)
@@ -45,6 +48,10 @@ class Services:
     keys: KeyMaker
     accounts: AccountRepository
     tokens: TokenRepository
+    twitch_profiles: ProfileRepository
+    secrets: AccountSecretRepository
+    own_data: OwnDataRepository
+    mail_change: MailChange
     passwords: Passwords
     sessions: SessionStore
     notices: Notices
@@ -78,7 +85,8 @@ async def create_services(
     accounts, tokens = AccountRepository(pool), TokenRepository(pool)
     sessions = SessionStore(SessionRepository(pool), keys)
     throttle = Throttle(ThrottleRepository(pool), vault)
-    notices = Notices(Mailer(settings), settings)
+    mailer = Mailer(settings)
+    notices = Notices(mailer, settings)
     passwords = Passwords(vault)
     access = Access(
         accounts,
@@ -119,6 +127,10 @@ async def create_services(
         keys=keys,
         accounts=accounts,
         tokens=tokens,
+        twitch_profiles=ProfileRepository(pool),
+        secrets=AccountSecretRepository(pool),
+        own_data=OwnDataRepository(pool),
+        mail_change=MailChange(settings, mailer),
         passwords=passwords,
         sessions=sessions,
         notices=notices,

@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
 import { useEffect, useEffectEvent } from 'react';
 
-interface OutsideTrip<V> {
+export interface OutsideTrip<V> {
   go: (variables: V) => void;
   /** Desde el clic hasta que se abre la otra página. */
   isLeaving: boolean;

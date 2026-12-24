@@ -14,6 +14,7 @@ import {
 import { UserAvatar } from '@/components/user-avatar';
 import { leaveTo } from '@/lib/leave';
 import { ENTRY_PATHS, PATHS, SETTINGS_PATHS, viewOf } from '@/lib/paths';
+import { forgetReading } from '@/lib/storage';
 import { cn } from '@/lib/utils';
 import { changeView } from '@/lib/view-change';
 import { notify, useLive } from '@/live';
@@ -29,7 +30,10 @@ export function AccountMenu() {
   );
   const leave = useMutation({
     mutationFn: signOut,
-    onSuccess: () => leaveTo(ENTRY_PATHS.signIn),
+    onSuccess: () => {
+      forgetReading();
+      leaveTo(ENTRY_PATHS.signIn);
+    },
     onError: error => notify.error(`No se pudo cerrar la sesión: ${error.message}`),
   });
   const name = data?.account?.name ?? '';

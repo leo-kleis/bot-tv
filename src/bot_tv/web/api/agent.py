@@ -20,6 +20,7 @@ from bot_tv.web.api.helpers import (
     _get_str,
     _ok,
     _parse_body,
+    get_actor,
     get_agent,
     get_bot,
 )
@@ -32,7 +33,7 @@ async def endpoint_switch_model(request: Request) -> Response:
     if not model:
         return _err("Campo 'model' requerido.")
 
-    message = action_switch_model(agent, model)
+    message = await action_switch_model(agent, get_actor(request), model)
     return _ok({"message": message, "current_model": agent.current_model})
 
 
@@ -46,7 +47,7 @@ async def endpoint_talk(request: Request) -> Response:
     if not message:
         return _err("Campo 'message' requerido.")
 
-    result = await action_talk(agent, message)
+    result = await action_talk(agent, get_actor(request), message)
 
     await event_bus.emit(
         AgentResponseEvent(
@@ -63,7 +64,7 @@ async def endpoint_talk(request: Request) -> Response:
 async def endpoint_clear_agent_chat(request: Request) -> Response:
     """Limpia la memoria conversacional del agente."""
     agent = get_agent(request)
-    action_clear_agent_chat(agent)
+    action_clear_agent_chat(agent, get_actor(request))
     return _ok({"message": "Historial de conversación limpiado."})
 
 

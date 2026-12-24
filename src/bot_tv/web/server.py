@@ -78,9 +78,11 @@ from bot_tv.web.api import (
 )
 from bot_tv.web.api.helpers import (
     BotUnavailableError,
+    NotFoundError,
     handle_access_error,
     handle_audit_unavailable,
     handle_bot_unavailable,
+    handle_not_found,
 )
 from bot_tv.web.api.install import (
     endpoint_copy_master_key,
@@ -89,9 +91,13 @@ from bot_tv.web.api.install import (
     endpoint_save_twitch_app,
 )
 from bot_tv.web.api.mail import (
+    endpoint_change_mail,
     endpoint_connect_mail,
+    endpoint_discard_mail,
+    endpoint_get_mail,
     endpoint_google_callback,
     endpoint_test_mail,
+    endpoint_try_mail,
 )
 from bot_tv.web.api.me import (
     endpoint_add_passkey,
@@ -104,10 +110,18 @@ from bot_tv.web.api.me import (
     endpoint_remove_passkey,
     endpoint_start_adding_passkey,
 )
+from bot_tv.web.api.own_data import endpoint_delete_account, endpoint_export
+from bot_tv.web.api.preferences import (
+    endpoint_get_preferences,
+    endpoint_remove_gemini_key,
+    endpoint_save_gemini_key,
+    endpoint_save_preferences,
+)
 from bot_tv.web.api.session import (
     endpoint_close_device,
     endpoint_confirm,
     endpoint_get_invitation,
+    endpoint_get_privacy,
     endpoint_get_session,
     endpoint_register,
     endpoint_request_recovery,
@@ -131,14 +145,14 @@ from bot_tv.web.gate import (
     HEALTH_PATH,
     INSTALL_API_PATH,
     INSTALL_PATH,
+    PRIVACY_API_PATH,
     SESSION_PATH,
     Gate,
 )
 from bot_tv.web.ws_handler import WebSocketManager
 
 if TYPE_CHECKING:
-    from bot_tv.event_bus import EventBus
-    from bot_tv.runtime import BotRuntime
+    from bot_tv.runtimes import Runtimes
     from bot_tv.services import Services
 
 LOGGER = logging.getLogger(__name__)
@@ -149,12 +163,9 @@ FRONTEND_DIR = PROJECT_ROOT / "frontend"
 UNKNOWN_API_MSG = "La dirección solicitada no existe en la API."
 
 
-def create_app(
-    runtime: BotRuntime, event_bus: EventBus, services: Services
-) -> Starlette:
+def create_app(runtimes: Runtimes, services: Services) -> Starlette:
     """Crea y configura la aplicación Starlette con todos los endpoints."""
-    ws_manager = WebSocketManager(event_bus, runtime, services.sessions)
-    ws_manager.register()
+    ws_manager = WebSocketManager(runtimes, services.sessions)
     if not (DIST_DIR / "index.html").exists():
         LOGGER.error("%s", FRONTEND_MISSING_MSG)
 
@@ -192,6 +203,7 @@ def create_app(
         WebSocketRoute("/ws", websocket_endpoint),
         # Entrar a la app. Las que se ven sin sesión están en `gate.py`.
         Route(SESSION_PATH, endpoint_get_session, methods=["GET"]),
+        Route(PRIVACY_API_PATH, endpoint_get_privacy, methods=["GET"]),
         *(
             Route(f"{SESSION_PATH}/{name}", endpoint, methods=["POST"])
             for name, endpoint in {
@@ -224,6 +236,21 @@ def create_app(
             "/api/me/passkeys/start", endpoint_start_adding_passkey, methods=["POST"]
         ),
         Route("/api/me/passkeys/remove", endpoint_remove_passkey, methods=["POST"]),
+        Route("/api/me/export", endpoint_export, methods=["POST"]),
+        Route("/api/me/delete", endpoint_delete_account, methods=["POST"]),
+        Route("/api/preferences", endpoint_get_preferences, methods=["GET"]),
+        Route("/api/preferences", endpoint_save_preferences, methods=["POST"]),
+        Route("/api/preferences/gemini", endpoint_save_gemini_key, methods=["POST"]),
+        Route(
+            "/api/preferences/gemini/remove",
+            endpoint_remove_gemini_key,
+            methods=["POST"],
+        ),
+        # Los ajustes del servidor, solo para quien lo administra
+        Route("/api/server/mail", endpoint_get_mail, methods=["GET"]),
+        Route("/api/server/mail", endpoint_change_mail, methods=["POST"]),
+        Route("/api/server/mail/test", endpoint_try_mail, methods=["POST"]),
+        Route("/api/server/mail/discard", endpoint_discard_mail, methods=["POST"]),
         # Los pasos de la instalación que siguen a crear la cuenta
         Route(INSTALL_PATH, install_page),
         Route(INSTALL_API_PATH, endpoint_get_install, methods=["GET"]),
@@ -355,6 +382,7 @@ def create_app(
         lifespan=lifespan,
         exception_handlers={
             BotUnavailableError: handle_bot_unavailable,
+            NotFoundError: handle_not_found,
             AccessError: handle_access_error,
             AuditUnavailableError: handle_audit_unavailable,
         },
@@ -365,9 +393,8 @@ def create_app(
     )
 
     # Inyectar dependencias via app.state
-    app.state.runtime = runtime
+    app.state.runtimes = runtimes
     app.state.services = services
-    app.state.event_bus = event_bus
     app.state.ws_manager = ws_manager
 
     LOGGER.info("Servidor web disponible en http://%s:%d", WEB_HOST, WEB_PORT)

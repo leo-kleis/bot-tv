@@ -1,4 +1,4 @@
-"""Inicia, vigila y detiene el bot sin depender de él: el servidor web sigue en pie."""
+"""Inicia, vigila y detiene el bot de una cuenta. Si falla, la web sigue en pie."""
 
 from __future__ import annotations
 
@@ -8,24 +8,26 @@ import logging
 import time
 from collections.abc import AsyncGenerator
 from typing import TYPE_CHECKING
-from uuid import UUID
 
 import twitchio
 
 from bot_tv.agent import TalkAgent
 from bot_tv.auth import AccountRole, SessionExpiredError
 from bot_tv.bot import Bot
-from bot_tv.database import TokenRepository, UserRepository
+from bot_tv.database import TokenRepository
+from bot_tv.event_bus import EventBus
 from bot_tv.events import BotState, BotStatusEvent
 from bot_tv.utils.env import GEMINI_MODEL
 from bot_tv.utils.network import check_twitch_connection
 
 if TYPE_CHECKING:
+    from uuid import UUID
+
     import asyncpg
 
+    from bot_tv.audit import AuditLog
     from bot_tv.auth import Account, AccountCredentials
     from bot_tv.config import ServerSettings, TwitchApp
-    from bot_tv.event_bus import EventBus
 
 LOGGER = logging.getLogger(__name__)
 
@@ -49,25 +51,33 @@ class CannotStartError(Exception):
 
 
 class BotRuntime:
-    """Ciclo de vida del bot y del agente. La web lo usa a través de `bot` y `agent`."""
+    """El bot de una cuenta, su agente y sus eventos.
+
+    La web lo usa a través de `bot` y `agent`, que solo existen mientras está en marcha.
+    """
 
     def __init__(
-        self, database: asyncpg.Pool, event_bus: EventBus, settings: ServerSettings
+        self,
+        account_id: UUID,
+        database: asyncpg.Pool,
+        settings: ServerSettings,
+        audit: AuditLog,
     ) -> None:
+        self.account_id = account_id
         self.settings = settings
-        # De quién es este bot. Sin cuenta todavía no hay nada que iniciar.
-        self.account_id: UUID | None = None
+        self.audit = audit
         self.database = database
-        self.event_bus = event_bus
+        self.event_bus = EventBus()
         self.token_repo = TokenRepository(database)
-        self.user_repo = UserRepository(database)
         self.status = BotStatusEvent(state=BotState.STOPPED, message=STOPPED_MSG)
         self.bot: Bot | None = None
         self.agent: TalkAgent | None = None
         self.expired_roles: set[AccountRole] = set()
         self._channel_id: str | None = None
+        # None: nadie lo ha iniciado, o se detuvo a propósito.
         self._task: asyncio.Task[None] | None = None
         self._lock = asyncio.Lock()
+        self._is_closed = False
 
     def is_expired(self, account: Account) -> bool:
         """Twitch dejó de aceptar los tokens de esta cuenta."""
@@ -79,6 +89,12 @@ class BotRuntime:
         """Inicia el bot si no está en marcha."""
         async with self._lock:
             self._launch()
+
+    async def wake(self) -> None:
+        """Lo inicia si estaba detenido. Si falló, espera a que la persona decida."""
+        async with self._lock:
+            if self._task is None:
+                self._launch()
 
     async def restart(self) -> None:
         """Detiene el bot si estaba en marcha y lo inicia con las cuentas actuales."""
@@ -103,16 +119,22 @@ class BotRuntime:
             await self._cancel()
             await self._set_status(BotState.STOPPED, STOPPED_MSG)
 
+    async def close(self) -> None:
+        """Lo detiene para siempre: después nadie lo vuelve a iniciar."""
+        self._is_closed = True
+        await self.stop()
+
     def _launch(self) -> None:
+        if self._is_closed:
+            return
         if self._task is None or self._task.done():
             self._task = asyncio.create_task(self._supervise(), name="bot-runtime")
 
     async def _cancel(self) -> None:
-        task = self._task
-        if task is None or task.done():
-            return
-        task.cancel()
-        await asyncio.wait({task})
+        if self._task is not None and not self._task.done():
+            self._task.cancel()
+            await asyncio.wait({self._task})
+        self._task = None
 
     async def _set_status(self, state: BotState, message: str | None = None) -> None:
         if (state, message) == (self.status.state, self.status.message):
@@ -162,8 +184,6 @@ class BotRuntime:
         twitch_app = self.settings.twitch_app
         if twitch_app is None:
             raise CannotStartError(APP_CREDENTIALS_MISSING_MSG)
-        if self.account_id is None:
-            raise CannotStartError(NO_ACCOUNTS_MSG)
         get_credentials = self.token_repo.get_credentials
         broadcaster = await get_credentials(self.account_id, AccountRole.BROADCASTER)
         bot = await get_credentials(self.account_id, AccountRole.BOT)
@@ -184,7 +204,9 @@ class BotRuntime:
         self._channel_id = channel_id
 
         async with Bot(
+            account_id=self.account_id,
             database=self.database,
+            audit=self.audit,
             twitch_app=twitch_app,
             broadcaster=broadcaster.account,
             bot_account=bot_account.account if bot_account else None,

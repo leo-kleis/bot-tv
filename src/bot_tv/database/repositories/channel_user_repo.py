@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
 from bot_tv.database.repositories.base import (
-    BaseRepository,
+    AccountDataRepository,
     escape_like,
     to_iso_str,
     to_utc_datetime,
@@ -19,29 +19,24 @@ if TYPE_CHECKING:
 LOGGER = logging.getLogger(__name__)
 
 
-class ChannelUserRepository(BaseRepository):
-    """Repositorio para gestionar las operaciones sobre la tabla channel_users
-    (seguidores y roles por canal).
-    """
+class ChannelUserRepository(AccountDataRepository):
+    """Seguidores y roles en el canal de la cuenta (tabla channel_users)."""
 
-    async def get_follower_ids(
-        self, channel_id: str, cache: UserMemoryCache | None = None
-    ) -> set[str]:
-        """Devuelve el conjunto de user_id que siguen a un canal."""
+    async def get_follower_ids(self, cache: UserMemoryCache | None = None) -> set[str]:
+        """Devuelve el conjunto de user_id que siguen al canal."""
         if cache is not None and cache.has_users:
-            return cache.get_follower_ids(channel_id)
+            return cache.get_follower_ids()
         rows = await self._fetch(
             "SELECT user_id FROM channel_users "
             "WHERE channel_id = $1 "
             "AND followed_at IS NOT NULL AND unfollowed_at IS NULL",
-            channel_id,
+            self._channel_id,
             context_label="get_follower_ids",
         )
         return {row["user_id"] for row in rows}
 
     async def set_user_follow_status(
         self,
-        channel_id: str,
         user_id: str,
         followed_at: datetime | str | None,
         *,
@@ -62,18 +57,17 @@ class ChannelUserRepository(BaseRepository):
         """
         await self._execute(
             query,
-            channel_id,
+            self._channel_id,
             user_id,
             dt_followed,
             context_label="set_user_follow_status",
         )
 
         if cache is not None:
-            cache.set_user_follow_status(channel_id, user_id, iso_followed)
+            cache.set_user_follow_status(user_id, iso_followed)
 
     async def sync_followers(
         self,
-        channel_id: str,
         new_followers: list[tuple[str, str, str | None]],
         unfollowed_ids: list[str] | None = None,
         cache: UserMemoryCache | None = None,
@@ -97,13 +91,14 @@ class ChannelUserRepository(BaseRepository):
         for uid, uname, fat in new_followers:
             deduped_followers[uid] = (uname, to_utc_datetime(fat))
 
-        new_uids = list(deduped_followers.keys())
-        new_usernames = [uname for uname, _ in deduped_followers.values()]
-        new_followed_ats = [fat for _, fat in deduped_followers.values()]
+        # En orden: dos cuentas con seguidores en común no se bloquean entre sí.
+        new_uids = sorted(deduped_followers)
+        new_usernames = [deduped_followers[uid][0] for uid in new_uids]
+        new_followed_ats = [deduped_followers[uid][1] for uid in new_uids]
 
         LOGGER.info(
             "DB BATCH UPDATE seguidores canal %s: %d nuevos, %d unfollows",
-            channel_id,
+            self._channel_id,
             len(new_uids),
             len(deduped_unfollows),
         )
@@ -118,7 +113,7 @@ class ChannelUserRepository(BaseRepository):
                     WHERE cu.channel_id = $2 AND cu.user_id = batch.user_id
                     """,
                     now_dt,
-                    channel_id,
+                    self._channel_id,
                     deduped_unfollows,
                 )
 
@@ -136,6 +131,15 @@ class ChannelUserRepository(BaseRepository):
                 )
                 await conn.execute(
                     """
+                    INSERT INTO account_people (account_id, user_id)
+                    SELECT $1, UNNEST($2::text[])
+                    ON CONFLICT DO NOTHING
+                    """,
+                    self._account_id,
+                    new_uids,
+                )
+                await conn.execute(
+                    """
                     INSERT INTO channel_users (
                         channel_id, user_id, followed_at, unfollowed_at
                     )
@@ -146,7 +150,7 @@ class ChannelUserRepository(BaseRepository):
                         followed_at   = EXCLUDED.followed_at,
                         unfollowed_at = NULL
                     """,
-                    channel_id,
+                    self._channel_id,
                     new_uids,
                     new_followed_ats,
                 )
@@ -154,11 +158,9 @@ class ChannelUserRepository(BaseRepository):
         await self._with_transaction(_apply_sync, context_label="sync_followers")
 
         if cache is not None:
-            cache.sync_followers(
-                channel_id, new_followers, deduped_unfollows or None, now_iso
-            )
+            cache.sync_followers(new_followers, deduped_unfollows or None, now_iso)
 
-    async def get_follower_stats(self, channel_id: str) -> dict[str, int] | None:
+    async def get_follower_stats(self) -> dict[str, int] | None:
         """Devuelve las estadísticas de seguidores (excluyendo bots)."""
         query = """
             SELECT COUNT(*) as total_records,
@@ -167,11 +169,15 @@ class ChannelUserRepository(BaseRepository):
                    SUM(CASE WHEN cu.unfollowed_at IS NOT NULL
                             THEN 1 ELSE 0 END) as unfollowers
             FROM channel_users cu
-            JOIN users u ON cu.user_id = u.user_id
-            WHERE cu.channel_id = $1 AND u.is_bot = FALSE
+            LEFT JOIN account_people p
+                ON p.user_id = cu.user_id AND p.account_id = $1
+            WHERE cu.channel_id = $2 AND p.is_bot IS NOT TRUE
         """
         row = await self._fetchrow(
-            query, channel_id, context_label="get_follower_stats"
+            query,
+            self._account_id,
+            self._channel_id,
+            context_label="get_follower_stats",
         )
         if not row or row["total_records"] == 0:
             return None
@@ -183,7 +189,6 @@ class ChannelUserRepository(BaseRepository):
 
     async def search_followers(
         self,
-        channel_id: str,
         search_term: str,
         active_only: bool = False,
         limit: int = 10,
@@ -192,23 +197,26 @@ class ChannelUserRepository(BaseRepository):
         limit = max(1, min(limit, 100))
         like_pattern = f"%{escape_like(search_term)}%"
         query = """
-            SELECT u.username, u.display_name, u.nickname,
+            SELECT u.username, u.display_name, p.nickname,
                    cu.followed_at, cu.unfollowed_at
             FROM channel_users cu
             JOIN users u ON cu.user_id = u.user_id
-            WHERE cu.channel_id = $1 AND u.is_bot = FALSE AND (
-                u.username ILIKE $2 ESCAPE '\\' OR
-                u.display_name ILIKE $2 ESCAPE '\\' OR
-                u.nickname ILIKE $2 ESCAPE '\\'
+            LEFT JOIN account_people p
+                ON p.user_id = cu.user_id AND p.account_id = $1
+            WHERE cu.channel_id = $2 AND p.is_bot IS NOT TRUE AND (
+                u.username ILIKE $3 ESCAPE '\\' OR
+                u.display_name ILIKE $3 ESCAPE '\\' OR
+                p.nickname ILIKE $3 ESCAPE '\\'
             )
         """
         if active_only:
             query += " AND cu.unfollowed_at IS NULL"
-        query += " ORDER BY cu.followed_at DESC NULLS LAST LIMIT $3"
+        query += " ORDER BY cu.followed_at DESC NULLS LAST LIMIT $4"
 
         rows = await self._fetch(
             query,
-            channel_id,
+            self._account_id,
+            self._channel_id,
             like_pattern,
             limit,
             context_label="search_followers",
@@ -223,23 +231,29 @@ class ChannelUserRepository(BaseRepository):
         ]
 
     async def get_recent_followers(
-        self, channel_id: str, limit: int = 5, active_only: bool = True
+        self, limit: int = 5, active_only: bool = True
     ) -> list[dict[str, Any]]:
         """Obtiene los seguidores más recientes (activos por defecto)."""
         limit = max(1, min(limit, 100))
         query = """
-            SELECT u.username, u.display_name, u.nickname,
+            SELECT u.username, u.display_name, p.nickname,
                    cu.followed_at, cu.unfollowed_at
             FROM channel_users cu
             JOIN users u ON cu.user_id = u.user_id
-            WHERE cu.channel_id = $1 AND u.is_bot = FALSE
+            LEFT JOIN account_people p
+                ON p.user_id = cu.user_id AND p.account_id = $1
+            WHERE cu.channel_id = $2 AND p.is_bot IS NOT TRUE
         """
         if active_only:
             query += " AND cu.unfollowed_at IS NULL"
-        query += " ORDER BY cu.followed_at DESC NULLS LAST LIMIT $2"
+        query += " ORDER BY cu.followed_at DESC NULLS LAST LIMIT $3"
 
         rows = await self._fetch(
-            query, channel_id, limit, context_label="get_recent_followers"
+            query,
+            self._account_id,
+            self._channel_id,
+            limit,
+            context_label="get_recent_followers",
         )
         return [
             {
@@ -250,21 +264,25 @@ class ChannelUserRepository(BaseRepository):
             for row in rows
         ]
 
-    async def get_recent_unfollowers(
-        self, channel_id: str, limit: int = 5
-    ) -> list[dict[str, Any]]:
+    async def get_recent_unfollowers(self, limit: int = 5) -> list[dict[str, Any]]:
         """Obtiene la lista de los usuarios que han dejado de seguir el canal."""
         limit = max(1, min(limit, 100))
         query = """
-            SELECT u.username, u.display_name, u.nickname,
+            SELECT u.username, u.display_name, p.nickname,
                    cu.followed_at, cu.unfollowed_at
             FROM channel_users cu
             JOIN users u ON cu.user_id = u.user_id
-            WHERE cu.channel_id = $1 AND cu.unfollowed_at IS NOT NULL
-            ORDER BY cu.unfollowed_at DESC LIMIT $2
+            LEFT JOIN account_people p
+                ON p.user_id = cu.user_id AND p.account_id = $1
+            WHERE cu.channel_id = $2 AND cu.unfollowed_at IS NOT NULL
+            ORDER BY cu.unfollowed_at DESC LIMIT $3
         """
         rows = await self._fetch(
-            query, channel_id, limit, context_label="get_recent_unfollowers"
+            query,
+            self._account_id,
+            self._channel_id,
+            limit,
+            context_label="get_recent_unfollowers",
         )
         return [
             {
@@ -277,7 +295,6 @@ class ChannelUserRepository(BaseRepository):
 
     async def upsert_channel_user_roles(
         self,
-        channel_id: str,
         user_id: str,
         is_moderator: bool,
         is_vip: bool,
@@ -285,8 +302,8 @@ class ChannelUserRepository(BaseRepository):
         cache: UserMemoryCache | None = None,
     ) -> None:
         """Registra o actualiza los roles específicos del canal para un usuario."""
-        if cache is not None and not cache.needs_roles_update(
-            channel_id, user_id, is_moderator, is_vip, is_subscriber
+        if cache is not None and cache.has_badges(
+            user_id, is_moderator, is_vip, is_subscriber
         ):
             return
 
@@ -302,7 +319,7 @@ class ChannelUserRepository(BaseRepository):
         """
         await self._execute(
             query,
-            channel_id,
+            self._channel_id,
             user_id,
             is_moderator,
             is_vip,
@@ -311,4 +328,4 @@ class ChannelUserRepository(BaseRepository):
         )
 
         if cache is not None:
-            cache.update_roles(channel_id, user_id, is_moderator, is_vip, is_subscriber)
+            cache.set_badges(user_id, is_moderator, is_vip, is_subscriber)

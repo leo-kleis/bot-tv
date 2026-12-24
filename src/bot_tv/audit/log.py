@@ -72,6 +72,11 @@ class AuditStep:
         self.outcome = Outcome.REFUSED
         self.detail["reason"] = reason
 
+    def fail(self, reason: str) -> None:
+        """No se hizo, o no se sabe: algo falló."""
+        self.outcome = Outcome.FAILED
+        self.detail["reason"] = reason
+
 
 class AuditLog:
     """Único camino para escribir en la auditoría."""
@@ -199,6 +204,14 @@ class AuditLog:
                     proof = compute_checkpoint_proof(self._key, *expired)
                     await self._repo.delete_expired(*expired, proof)
             await asyncio.to_thread(self._mirror.remove_older_than, self.retention)
+
+    async def read_account(self, number: int) -> AsyncGenerator[list[AuditRow]]:
+        """Todo lo de una cuenta, de lo más antiguo a lo más nuevo, por páginas."""
+        await self.flush()
+        last_id = 0
+        while page := await self._repo.get_page_of(number, last_id, _MAX_BATCH):
+            yield page
+            last_id = page[-1].id
 
     def open_origin(self, row: AuditRow, origin_key: bytes | None) -> dict[str, str]:
         """Desde dónde se actuó. Vacío si la cuenta, y con ella su clave, ya no está."""

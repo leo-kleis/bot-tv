@@ -5,9 +5,12 @@ import logging
 import re
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
-from typing import Any, TypeVar
+from typing import TYPE_CHECKING, Any, TypeVar
 
 import asyncpg
+
+if TYPE_CHECKING:
+    from bot_tv.context import AccountContext
 
 LOGGER = logging.getLogger(__name__)
 
@@ -160,3 +163,16 @@ class BaseRepository:
             return await conn.execute(query, *args)
 
         return await self._with_retry(_op, context_label=context_label)
+
+
+class AccountDataRepository(BaseRepository):
+    """Base de los repositorios con datos de una cuenta.
+
+    Sin saber de quién son no se pueden crear, y ningún método recibe un canal: siempre
+    es el de la cuenta.
+    """
+
+    def __init__(self, db: asyncpg.Pool, context: AccountContext) -> None:
+        super().__init__(db)
+        self._account_id = context.account_id
+        self._channel_id = context.channel_id

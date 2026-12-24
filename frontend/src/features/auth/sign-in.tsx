@@ -242,7 +242,15 @@ export function SignInPage() {
   let notice: ReactNode = null;
   if (failure) notice = <Notice tone="error">{failure}</Notice>;
   else if (session.isError) notice = <Notice tone="error">{session.error.message}</Notice>;
-  else if (params.isExpired) {
+  else if (params.deleted) {
+    notice = (
+      <Notice tone="success">
+        Tu cuenta se borró, con todo lo que guardaba.
+        {params.deleted === 'servidor' &&
+          ' Para volver a usar la app, ciérrala y ábrela en el servidor: empieza por la instalación.'}
+      </Notice>
+    );
+  } else if (params.isExpired) {
     notice = (
       <Notice tone="warning">
         Tu sesión terminó. Entra de nuevo

@@ -80,9 +80,14 @@ class Mailer:
             self._sent_at.popleft()
         return len(self._sent_at)
 
-    async def send(self, to: str, mail: Mail) -> None:
-        """Envía un correo; falla con `MailError` si no sale."""
-        account = self._settings.mail_account
+    async def send(
+        self, to: str, mail: Mail, *, sender: MailAccount | None = None
+    ) -> None:
+        """Envía un correo; falla con `MailError` si no sale.
+
+        `sender` es otra cuenta, que se quiere probar antes de dejarla.
+        """
+        account = sender or self._settings.mail_account
         if account is None:
             raise MailError(NOT_CONFIGURED_MSG)
         if self.sent_today >= DAILY_LIMIT:

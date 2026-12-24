@@ -46,11 +46,9 @@ class FollowersComponent(commands.Component):
     @commands.Component.listener()
     async def event_bot_fully_connected(self) -> None:
         """Sincroniza seguidores al iniciar."""
-        channels = await self.bot.get_channels()
-        for channel in channels:
-            await self.check_and_sync(channel["user_id"])
+        await self.check_and_sync()
 
-    async def check_and_sync(self, channel_id: str) -> None:
+    async def check_and_sync(self) -> None:
         """Compara seguidores de la API con la DB y sincroniza diferencias."""
         if self._is_syncing:
             raise RuntimeError("Ya hay una sincronización de seguidores en curso.")
@@ -67,7 +65,7 @@ class FollowersComponent(commands.Component):
             )
 
             # 1. Recolectar seguidores actuales de la API (sin tocar la DB)
-            current = await self._fetch_followers(channel_id)
+            current = await self._fetch_followers()
             current_map: dict[str, tuple[str, str | None]] = {
                 uid: (uname, fat) for uid, uname, fat in current
             }
@@ -76,7 +74,7 @@ class FollowersComponent(commands.Component):
             # 2. Obtener IDs previos de la DB / Caché (si ya terminó precarga)
             cache = self.bot.ready_user_cache
             previous_ids = await self.bot.channel_user_repo.get_follower_ids(
-                channel_id, cache=cache
+                cache=cache
             )
 
             # 3. Comparar localmente
@@ -110,7 +108,7 @@ class FollowersComponent(commands.Component):
 
                 if perdidos_ids:
                     perdidos_data = await self.bot.user_repo.get_unfollowers_data(
-                        channel_id, list(perdidos_ids)
+                        list(perdidos_ids)
                     )
                     perdidos_ordenados = sorted(
                         perdidos_ids,
@@ -147,7 +145,6 @@ class FollowersComponent(commands.Component):
                 for uid in (current_ids if is_first_sync else nuevos_ids)
             ]
             await self.bot.channel_user_repo.sync_followers(
-                channel_id,
                 new_followers,
                 unfollowed_ids=list(perdidos_ids),
                 cache=self.bot.ready_user_cache,
@@ -156,15 +153,14 @@ class FollowersComponent(commands.Component):
         finally:
             self._is_syncing = False
 
-    async def _fetch_followers(
-        self, channel_id: str
-    ) -> list[tuple[str, str, str | None]]:
+    async def _fetch_followers(self) -> list[tuple[str, str, str | None]]:
         """Consulta la API de Twitch y devuelve la lista de seguidores.
 
         Solo recolecta datos, NO toca la base de datos.
         """
         import time
 
+        channel_id = self.bot.broadcaster.user_id
         user = await self.bot.fetch_user(id=int(channel_id))
         if not user:
             LOGGER.warning("No se encontró el usuario con ID %s", channel_id)

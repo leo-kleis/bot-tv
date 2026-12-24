@@ -1,11 +1,18 @@
 from __future__ import annotations
 
 from bot_tv.database.repositories.account_repo import AccountRepository
+from bot_tv.database.repositories.account_secret_repo import (
+    AccountSecretName,
+    AccountSecretRepository,
+)
 from bot_tv.database.repositories.analytics_repo import AnalyticsRepository
-from bot_tv.database.repositories.base import BaseRepository
+from bot_tv.database.repositories.base import AccountDataRepository, BaseRepository
 from bot_tv.database.repositories.channel_user_repo import ChannelUserRepository
 from bot_tv.database.repositories.chat_repo import ChatRepository
+from bot_tv.database.repositories.own_data_repo import OwnDataRepository
+from bot_tv.database.repositories.ownership_repo import OwnershipRepository
 from bot_tv.database.repositories.passkey_repo import PasskeyRepository
+from bot_tv.database.repositories.profile_repo import ProfileRepository
 from bot_tv.database.repositories.server_settings_repo import (
     ServerSettingsRepository,
 )
@@ -19,12 +26,18 @@ from bot_tv.database.repositories.user_repo import UserRepository
 from bot_tv.database.repositories.user_roles import UserRolesMixin
 
 __all__ = [
+    "AccountDataRepository",
     "AccountRepository",
+    "AccountSecretName",
+    "AccountSecretRepository",
     "AnalyticsRepository",
     "BaseRepository",
     "ChannelUserRepository",
     "ChatRepository",
+    "OwnDataRepository",
+    "OwnershipRepository",
     "PasskeyRepository",
+    "ProfileRepository",
     "ServerSettingsRepository",
     "SessionRepository",
     "SettingsRepository",

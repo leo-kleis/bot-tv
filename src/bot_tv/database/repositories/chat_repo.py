@@ -6,32 +6,41 @@ import logging
 import uuid
 from collections import deque
 from datetime import UTC, datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import asyncpg
 
 from bot_tv.database.repositories.base import (
-    BaseRepository,
+    AccountDataRepository,
     escape_like,
     to_iso_str,
     to_utc_datetime,
 )
 
+if TYPE_CHECKING:
+    from bot_tv.context import AccountContext
+
 LOGGER = logging.getLogger(__name__)
 
-BATCH_FLUSH_INTERVAL = 2.0
-MAX_BATCH_SIZE = 20
+# Cada escritura se paga aparte, sin importar cuántos mensajes lleve.
+BATCH_FLUSH_INTERVAL = 10.0
+MAX_BATCH_SIZE = 200
 MAX_QUEUE_SIZE = 2000
 
 
-class ChatRepository(BaseRepository):
-    """Repositorio para gestionar las operaciones sobre la tabla chat_history."""
+# Identificador, persona, texto, hora y directo.
+type _QueuedMessage = tuple[str, str, str, datetime, str | None]
 
-    def __init__(self, db: asyncpg.Pool) -> None:
-        super().__init__(db)
-        self._msg_queue: deque[tuple[str, str, str, str, datetime, str | None]] = deque(
-            maxlen=MAX_QUEUE_SIZE
-        )
+
+class ChatRepository(AccountDataRepository):
+    """Historial del chat del canal de la cuenta (tabla chat_history).
+
+    Quien lo lee recibe también lo que todavía esperaba para guardarse.
+    """
+
+    def __init__(self, db: asyncpg.Pool, context: AccountContext) -> None:
+        super().__init__(db, context)
+        self._msg_queue: deque[_QueuedMessage] = deque(maxlen=MAX_QUEUE_SIZE)
         self._batch_task: asyncio.Task[None] | None = None
         self._flush_task: asyncio.Task[None] | None = None
         self._flush_lock = asyncio.Lock()
@@ -62,10 +71,7 @@ class ChatRepository(BaseRepository):
             if asyncio.current_task() is self._flush_task:
                 self._flush_task = None
 
-    def _requeue_preserving_newest(
-        self,
-        batch: list[tuple[str, str, str, str, datetime, str | None]],
-    ) -> None:
+    def _requeue_preserving_newest(self, batch: list[_QueuedMessage]) -> None:
         """Re-encola mensajes fallidos sin expulsar los mensajes más recientes."""
         available = MAX_QUEUE_SIZE - len(self._msg_queue)
         if available <= 0:
@@ -87,7 +93,6 @@ class ChatRepository(BaseRepository):
 
     async def save_chat_message(
         self,
-        channel_id: str,
         user_id: str,
         message: str,
         msg_id: str | None = None,
@@ -97,13 +102,13 @@ class ChatRepository(BaseRepository):
         if self._closed:
             LOGGER.warning(
                 "Mensaje descartado: ChatRepository ya fue cerrado (channel_id=%s).",
-                channel_id,
+                self._channel_id,
             )
             return
         if not msg_id:
             msg_id = str(uuid.uuid4())
         now = datetime.now(UTC)
-        self._msg_queue.append((msg_id, channel_id, user_id, message, now, stream_id))
+        self._msg_queue.append((msg_id, user_id, message, now, stream_id))
         self.start_batch_worker()
 
         if len(self._msg_queue) >= MAX_BATCH_SIZE and (
@@ -125,15 +130,14 @@ class ChatRepository(BaseRepository):
             self._msg_queue.clear()
 
             ids: list[uuid.UUID] = []
-            channel_ids: list[str] = []
             user_ids: list[str] = []
             messages: list[str] = []
             timestamps: list[datetime] = []
             stream_ids: list[str | None] = []
-            valid_entries: list[tuple[str, str, str, str, datetime, str | None]] = []
+            valid_entries: list[_QueuedMessage] = []
 
             for entry in to_insert:
-                raw_id, channel_id, user_id, message, ts, stream_id = entry
+                raw_id, user_id, message, ts, stream_id = entry
                 try:
                     parsed_id = uuid.UUID(raw_id)
                 except ValueError, TypeError:
@@ -143,7 +147,6 @@ class ChatRepository(BaseRepository):
                     )
                     continue
                 ids.append(parsed_id)
-                channel_ids.append(channel_id)
                 user_ids.append(user_id)
                 messages.append(message)
                 timestamps.append(ts)
@@ -158,20 +161,20 @@ class ChatRepository(BaseRepository):
                     INSERT INTO chat_history (
                         id, channel_id, user_id, message, timestamp, stream_id
                     )
-                    SELECT * FROM UNNEST(
-                        $1::uuid[],
-                        $2::text[],
+                    SELECT m.id, $1, m.user_id, m.message, m.timestamp, m.stream_id
+                    FROM UNNEST(
+                        $2::uuid[],
                         $3::text[],
                         $4::text[],
                         $5::timestamptz[],
                         $6::text[]
-                    )
+                    ) AS m(id, user_id, message, timestamp, stream_id)
                     ON CONFLICT (id) DO NOTHING
                 """
                 await self._execute(
                     query,
+                    self._channel_id,
                     ids,
-                    channel_ids,
                     user_ids,
                     messages,
                     timestamps,
@@ -221,11 +224,10 @@ class ChatRepository(BaseRepository):
 
     async def get_message_count_in_range(
         self,
-        channel_id: str,
         start_time: datetime | str,
         end_time: datetime | str,
     ) -> int:
-        """Devuelve el total de mensajes en un canal para un rango de tiempo dado."""
+        """Devuelve el total de mensajes en el canal para un rango de tiempo dado."""
         dt_start = to_utc_datetime(start_time)
         dt_end = to_utc_datetime(end_time)
         query = """
@@ -235,22 +237,25 @@ class ChatRepository(BaseRepository):
         """
         row = await self._fetchrow(
             query,
-            channel_id,
+            self._channel_id,
             dt_start,
             dt_end,
             context_label="get_message_count_in_range",
         )
         return row["msg_count"] if row else 0
 
-    async def get_chat_stats(self, channel_id: str) -> dict[str, int] | None:
-        """Devuelve estadísticas generales de mensajes y usuarios para un canal."""
+    async def get_chat_stats(self) -> dict[str, int] | None:
+        """Devuelve estadísticas generales de mensajes y usuarios del canal."""
+        await self.flush()
         query = """
             SELECT COUNT(*) as total_messages,
                    COUNT(DISTINCT user_id) as unique_users
             FROM chat_history
             WHERE channel_id = $1
         """
-        row = await self._fetchrow(query, channel_id, context_label="get_chat_stats")
+        row = await self._fetchrow(
+            query, self._channel_id, context_label="get_chat_stats"
+        )
         if not row:
             return None
         return {
@@ -258,9 +263,7 @@ class ChatRepository(BaseRepository):
             "unique_users": row["unique_users"] or 0,
         }
 
-    async def get_top_chatters(
-        self, channel_id: str, limit: int = 5
-    ) -> list[dict[str, Any]]:
+    async def get_top_chatters(self, limit: int = 5) -> list[dict[str, Any]]:
         """Devuelve los usuarios con mayor cantidad de mensajes enviados."""
         query = """
             WITH top_senders AS (
@@ -271,19 +274,24 @@ class ChatRepository(BaseRepository):
                 ORDER BY msg_count DESC
                 LIMIT $2
             )
-            SELECT u.username, u.display_name, u.nickname, ts.msg_count
+            SELECT u.username, u.display_name, p.nickname, ts.msg_count
             FROM top_senders ts
             JOIN users u ON ts.user_id = u.user_id
+            LEFT JOIN account_people p
+                ON p.user_id = ts.user_id AND p.account_id = $3
             ORDER BY ts.msg_count DESC
         """
         rows = await self._fetch(
-            query, channel_id, limit, context_label="get_top_chatters"
+            query,
+            self._channel_id,
+            limit,
+            self._account_id,
+            context_label="get_top_chatters",
         )
         return [dict(row) for row in rows]
 
     async def get_messages_with_filters(
         self,
-        channel_id: str,
         username: str | None = None,
         role: str | None = None,
         search_term: str | None = None,
@@ -293,8 +301,9 @@ class ChatRepository(BaseRepository):
         offset: int = 0,
     ) -> list[dict[str, Any]]:
         """Devuelve los mensajes de chat aplicando diversos filtros dinámicos."""
+        await self.flush()
         where_clauses = ["c.channel_id = $1"]
-        params: list[Any] = [channel_id]
+        params: list[Any] = [self._channel_id, self._account_id]
 
         def _p() -> str:
             return f"${len(params) + 1}"
@@ -320,7 +329,7 @@ class ChatRepository(BaseRepository):
         if role:
             role_clean = role.lower()
             if role_clean in ("bot", "bots"):
-                where_clauses.append("u.is_bot = TRUE")
+                where_clauses.append("p.is_bot = TRUE")
             elif role_clean in ("moderator", "moderador", "mods", "mod"):
                 where_clauses.append("cu.is_moderator = TRUE")
             elif role_clean in ("vip", "vips"):
@@ -335,9 +344,11 @@ class ChatRepository(BaseRepository):
                 where_clauses.append("cu.is_subscriber = TRUE")
 
         query = f"""
-            SELECT u.username, u.display_name, u.nickname, c.message, c.timestamp
+            SELECT u.username, u.display_name, p.nickname, c.message, c.timestamp
             FROM chat_history c
             JOIN users u ON c.user_id = u.user_id
+            LEFT JOIN account_people p
+                   ON p.user_id = c.user_id AND p.account_id = $2
             LEFT JOIN channel_users cu
                    ON c.user_id = cu.user_id AND c.channel_id = cu.channel_id
             WHERE {" AND ".join(where_clauses)}
@@ -359,18 +370,17 @@ class ChatRepository(BaseRepository):
 
     async def get_user_message_count(
         self,
-        channel_id: str,
         user_id: str,
         search_term: str | None = None,
         since: datetime | str | None = None,
         until: datetime | str | None = None,
     ) -> int:
-        """Devuelve el total de mensajes de un usuario en un canal (con filtros)."""
+        """Devuelve el total de mensajes de un usuario en el canal (con filtros)."""
         if not user_id:
             return 0
 
         where_clauses = ["channel_id = $1", "user_id = $2"]
-        params: list[Any] = [channel_id, user_id]
+        params: list[Any] = [self._channel_id, user_id]
 
         def _p() -> str:
             return f"${len(params) + 1}"

@@ -327,31 +327,19 @@ class TwitchIRCClient:
                 user_data.get("display_name") if user_data else None
             ) or usuario
             nickname = user_data.get("nickname") if user_data else None
-            role = cache.get_display_role(
-                user_id, self.bot.owner_id or "", self.bot.separate_bot_id
-            )
+            role = cache.get_display_role(user_id, self.bot.separate_bot_id)
             is_bot = (user_id == self.bot.separate_bot_id) or (
                 cache.is_user_bot(user_id) if user_id else False
             )
             if user_id:
-                roles = cache.get_user_roles(user_id, str(self.bot.owner_id))
+                roles = cache.get_user_roles(user_id)
                 if roles:
                     is_mod = bool(roles.get("is_moderator", False))
                     is_vip = bool(roles.get("is_vip", False))
                     is_sub = bool(roles.get("is_subscriber", False))
                     sub_tier = roles.get("sub_tier")
         else:
-            channel_id = self.bot.owner_id or ""
-            if not channel_id:
-                channels = await self.bot.get_channels()
-                channel_id = channels[0]["user_id"] if channels else ""
-            detail = (
-                await self.bot.user_repo.get_user_detail_by_name(
-                    usuario, channel_id, cache=None
-                )
-                if channel_id
-                else None
-            )
+            detail = await self.bot.user_repo.get_user_detail_by_name(usuario)
             if detail:
                 user_id = detail.get("user_id")
                 display_name = detail.get("display_name") or usuario
@@ -365,7 +353,7 @@ class TwitchIRCClient:
                 sub_tier = detail.get("sub_tier")
                 role = _format_detail_role(
                     user_id=user_id,
-                    broadcaster_id=channel_id,
+                    broadcaster_id=self.bot.broadcaster.user_id,
                     bot_id=self.bot.separate_bot_id,
                     is_bot=is_bot,
                     followed_at=detail.get("followed_at"),

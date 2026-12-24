@@ -97,7 +97,7 @@ Aprobada el 2026-12-23. Construida en `frontend/src/features/install/`. Solo se 
 
 ### Configuración por secciones
 
-Aprobada el 2026-12-23. Construidas Cuenta, Seguridad y Twitch en `frontend/src/features/settings/`; las demás se agregan con lo que muestran.
+Aprobada el 2026-12-23. Construida en `frontend/src/features/settings/`. Quien administra ve además Correos, hasta que exista Administración, Servidor.
 
 - Tarea: cambiar lo propio de la cuenta y revisar quién ha entrado con ella
 - Plantilla: `settings` del plugin. Las secciones van a la izquierda, y en el teléfono arriba, en dos filas. Se ve una a la vez
@@ -164,6 +164,19 @@ Aprobada el 2026-12-23. Todavía no está construida.
 ## Cambios
 
 La entrada más reciente va primero (`GOV-005`).
+
+### 2026-12-24 · Configuración: Agente, Preferencias, Tus datos y Correos
+
+Pedido por: leo-kleis.
+
+| Qué cambió | Reglas | Por qué |
+|---|---|---|
+| Se construyen Agente, Preferencias y Tus datos | `PAT-029`, `LAY-020`, `CNT-026` | Maqueta aprobada |
+| Se suma Correos: cambia la cuenta que envía, con una prueba antes de reemplazar a la anterior | `PAT-034` | Todo se configura desde la app, sin comandos |
+| Exportar descarga el archivo al momento, en vez de avisar cuando esté listo | `FLU-001` | Prepararlo aparte dejaría una copia de los datos en el servidor |
+| Borrar la cuenta pide escribir el correo: el botón espera hasta que calce (`requiredText` de `confirm-dialog`) | `PAT-034`, `FND-025` | No se puede deshacer |
+| El aviso de privacidad sigue la lista de la Ley 21.719, artículo 14 ter | `CNT-026` | Antes era un resumen |
+| El panel izquierdo de la entrada queda fijo al desplazar | `LAY-001` | Con un texto largo, sus elementos quedaban fuera de la pantalla |
 
 ### 2026-12-23 · Entrada
 

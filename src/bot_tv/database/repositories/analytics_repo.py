@@ -6,22 +6,34 @@ import logging
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
-from bot_tv.database.repositories.base import BaseRepository, to_utc_datetime
+from bot_tv.database.repositories.base import AccountDataRepository, to_utc_datetime
 
 if TYPE_CHECKING:
     import asyncpg
+
+    from bot_tv.context import AccountContext
 
 LOGGER = logging.getLogger(__name__)
 
 _MAX_SESSION_MESSAGES_LIMIT = 200
 
 
-class AnalyticsRepository(BaseRepository):
-    """Repositorio para gestionar analíticas, telemetría y ciclo de vida de streams."""
+class AnalyticsRepository(AccountDataRepository):
+    """Analíticas, telemetría y ciclo de vida de los directos del canal de la cuenta."""
+
+    def __init__(self, db: asyncpg.Pool, context: AccountContext) -> None:
+        super().__init__(db, context)
+        # Directos que ya se sabe que son del canal: no se vuelve a preguntar.
+        self._known_streams: set[str] = set()
+
+    async def has_stream(self, stream_id: str) -> bool:
+        """Un directo es de este canal. Uno ajeno y uno que no existe son lo mismo."""
+        if stream_id in self._known_streams:
+            return True
+        return await self.get_stream_session_by_id(stream_id) is not None
 
     async def create_or_get_session(
         self,
-        channel_id: str,
         stream_id: str,
         started_at: datetime | str,
         title: str | None = None,
@@ -48,6 +60,7 @@ class AnalyticsRepository(BaseRepository):
                 ),
                 last_seen_at = NOW(),
                 is_live = TRUE
+            WHERE stream_sessions.channel_id = EXCLUDED.channel_id
             RETURNING 
                 stream_id,
                 channel_id,
@@ -63,13 +76,16 @@ class AnalyticsRepository(BaseRepository):
         row = await self._fetchrow(
             query,
             stream_id,
-            channel_id,
+            self._channel_id,
             dt_started,
             title,
             category_name,
             context_label="create_or_get_session",
         )
-        return dict(row) if row else {}
+        if row is None:
+            return {}
+        self._known_streams.add(stream_id)
+        return dict(row)
 
     async def update_session_viewers(self, stream_id: str, viewers: int) -> bool:
         """Actualiza last_seen_at y el récord de peak_viewers de la sesión."""
@@ -78,10 +94,14 @@ class AnalyticsRepository(BaseRepository):
             SET 
                 last_seen_at = NOW(),
                 peak_viewers = GREATEST(COALESCE(peak_viewers, 0), $2)
-            WHERE stream_id = $1;
+            WHERE stream_id = $1 AND channel_id = $3;
         """
         result = await self._execute(
-            query, stream_id, viewers, context_label="update_session_viewers"
+            query,
+            stream_id,
+            viewers,
+            self._channel_id,
+            context_label="update_session_viewers",
         )
         return result == "UPDATE 1"
 
@@ -100,16 +120,20 @@ class AnalyticsRepository(BaseRepository):
                 ended_at = $1,
                 close_reason = $2,
                 is_live = FALSE
-            WHERE stream_id = $3 AND ended_at IS NULL;
+            WHERE stream_id = $3 AND channel_id = $4 AND ended_at IS NULL;
         """
         result = await self._execute(
-            query, dt_ended, reason, stream_id, context_label="close_session"
+            query,
+            dt_ended,
+            reason,
+            stream_id,
+            self._channel_id,
+            context_label="close_session",
         )
         return result == "UPDATE 1"
 
     async def save_viewer_snapshot(
         self,
-        channel_id: str,
         stream_id: str,
         viewer_count: int,
         recorded_at: datetime | str | None = None,
@@ -126,7 +150,7 @@ class AnalyticsRepository(BaseRepository):
         """
         row = await self._fetchrow(
             query,
-            channel_id,
+            self._channel_id,
             stream_id,
             viewer_count,
             dt_recorded,
@@ -136,7 +160,6 @@ class AnalyticsRepository(BaseRepository):
 
     async def save_stream_event(
         self,
-        channel_id: str,
         stream_id: str | None,
         event_type: str,
         event_data: dict[str, Any],
@@ -155,7 +178,7 @@ class AnalyticsRepository(BaseRepository):
         """
         row = await self._fetchrow(
             query,
-            channel_id,
+            self._channel_id,
             stream_id,
             event_type,
             raw_json,
@@ -164,9 +187,7 @@ class AnalyticsRepository(BaseRepository):
         )
         return int(row["id"]) if row else None
 
-    async def get_orphan_sessions(
-        self, channel_id: str | None = None
-    ) -> list[dict[str, Any]]:
+    async def get_orphan_sessions(self) -> list[dict[str, Any]]:
         """Retorna sesiones abiertas sin ended_at y con is_live=TRUE."""
         query = """
             SELECT 
@@ -181,11 +202,12 @@ class AnalyticsRepository(BaseRepository):
                 peak_viewers,
                 close_reason
             FROM stream_sessions
-            WHERE ended_at IS NULL AND is_live = TRUE
-              AND ($1::text IS NULL OR channel_id = $1)
+            WHERE ended_at IS NULL AND is_live = TRUE AND channel_id = $1
             ORDER BY started_at DESC;
         """
-        rows = await self._fetch(query, channel_id, context_label="get_orphan_sessions")
+        rows = await self._fetch(
+            query, self._channel_id, context_label="get_orphan_sessions"
+        )
         return [dict(row) for row in rows]
 
     async def close_orphan_session_fast(self, stream_id: str) -> dict[str, Any] | None:
@@ -204,7 +226,8 @@ class AnalyticsRepository(BaseRepository):
             FROM (
                 SELECT stream_id, started_at
                 FROM stream_sessions
-                WHERE stream_id = $1 AND ended_at IS NULL AND is_live = TRUE
+                WHERE stream_id = $1 AND channel_id = $2
+                  AND ended_at IS NULL AND is_live = TRUE
             ) orphaned
             LEFT JOIN LATERAL (
                 SELECT recorded_at AS max_ts
@@ -237,13 +260,15 @@ class AnalyticsRepository(BaseRepository):
                 s.is_live;
         """
         row = await self._fetchrow(
-            query, stream_id, context_label="close_orphan_session_fast"
+            query,
+            stream_id,
+            self._channel_id,
+            context_label="close_orphan_session_fast",
         )
         return dict(row) if row else None
 
     async def get_chat_activity(
         self,
-        channel_id: str,
         stream_id: str | None = None,
         interval_minutes: int = 5,
     ) -> list[dict[str, Any]]:
@@ -280,7 +305,7 @@ class AnalyticsRepository(BaseRepository):
                         COUNT(DISTINCT c.user_id) AS unique_chatters
                     FROM chat_history c
                     CROSS JOIN session_meta sm
-                    WHERE c.stream_id = $1
+                    WHERE c.stream_id = $1 AND c.channel_id = $2
                     GROUP BY bucket_start
                 )
                 SELECT 
@@ -299,7 +324,7 @@ class AnalyticsRepository(BaseRepository):
             rows = await self._fetch(
                 query,
                 stream_id,
-                channel_id,
+                self._channel_id,
                 safe_interval,
                 context_label="get_chat_activity",
             )
@@ -348,7 +373,7 @@ class AnalyticsRepository(BaseRepository):
             """
             rows = await self._fetch(
                 query,
-                channel_id,
+                self._channel_id,
                 safe_interval,
                 context_label="get_chat_activity",
             )
@@ -357,7 +382,6 @@ class AnalyticsRepository(BaseRepository):
 
     async def get_top_chatters(
         self,
-        channel_id: str,
         since: datetime | str | None = None,
         limit: int = 10,
         stream_id: str | None = None,
@@ -389,15 +413,22 @@ class AnalyticsRepository(BaseRepository):
                 ts.user_id,
                 COALESCE(u.username, ts.user_id) AS username,
                 u.display_name,
-                u.nickname,
+                p.nickname,
                 u.profile_image_url,
                 ts.msg_count::int
             FROM top_senders ts
             LEFT JOIN users u ON ts.user_id = u.user_id
+            LEFT JOIN account_people p
+                ON p.user_id = ts.user_id AND p.account_id = $4
             ORDER BY ts.msg_count DESC;
         """  # noqa: S608
         rows = await self._fetch(
-            query, channel_id, filter_arg, limit, context_label="get_top_chatters"
+            query,
+            self._channel_id,
+            filter_arg,
+            limit,
+            self._account_id,
+            context_label="get_top_chatters",
         )
         return [dict(row) for row in rows]
 
@@ -409,9 +440,11 @@ class AnalyticsRepository(BaseRepository):
                 MAX(viewer_count)::int AS peak_viewers,
                 COUNT(*)::int AS sample_count
             FROM viewer_snapshots
-            WHERE stream_id = $1;
+            WHERE stream_id = $1 AND channel_id = $2;
         """
-        row = await self._fetchrow(query, stream_id, context_label="get_viewer_stats")
+        row = await self._fetchrow(
+            query, stream_id, self._channel_id, context_label="get_viewer_stats"
+        )
         sample_count = int(row["sample_count"] or 0) if row else 0
         if not row or sample_count == 0:
             return {
@@ -431,8 +464,7 @@ class AnalyticsRepository(BaseRepository):
 
     async def get_followers_balance(
         self,
-        channel_id: str,
-        start_at: datetime | str,
+        start_at: datetime | str | None,
         end_at: datetime | str | None = None,
     ) -> dict[str, int]:
         """Calcula altas, bajas y balance neto de seguidores en un rango temporal."""
@@ -462,7 +494,7 @@ class AnalyticsRepository(BaseRepository):
         """
         row = await self._fetchrow(
             query,
-            channel_id,
+            self._channel_id,
             dt_start,
             dt_end,
             context_label="get_followers_balance",
@@ -477,7 +509,6 @@ class AnalyticsRepository(BaseRepository):
 
     async def get_followers_growth(
         self,
-        channel_id: str,
         period: str = "day",
         since: datetime | str | None = None,
     ) -> list[dict[str, Any]]:
@@ -528,7 +559,7 @@ class AnalyticsRepository(BaseRepository):
         """
         rows = await self._fetch(
             query,
-            channel_id,
+            self._channel_id,
             dt_since,
             safe_period,
             context_label="get_followers_growth",
@@ -552,18 +583,20 @@ class AnalyticsRepository(BaseRepository):
                 )::int AS stream_minute
             FROM viewer_snapshots v
             JOIN stream_sessions s ON v.stream_id = s.stream_id
-            WHERE v.stream_id = $1
+            WHERE v.stream_id = $1 AND v.channel_id = $3
             ORDER BY v.recorded_at ASC
             LIMIT $2;
         """
         rows = await self._fetch(
-            query, stream_id, safe_limit, context_label="get_viewer_timeline"
+            query,
+            stream_id,
+            safe_limit,
+            self._channel_id,
+            context_label="get_viewer_timeline",
         )
         return [dict(row) for row in rows]
 
-    async def get_stream_session_by_id(
-        self, stream_id: str, channel_id: str | None = None
-    ) -> dict[str, Any] | None:
+    async def get_stream_session_by_id(self, stream_id: str) -> dict[str, Any] | None:
         """Obtiene una sesión de transmisión individual por su stream_id."""
         query = """
             SELECT 
@@ -578,29 +611,32 @@ class AnalyticsRepository(BaseRepository):
                 peak_viewers,
                 close_reason
             FROM stream_sessions
-            WHERE stream_id = $1
-              AND ($2::text IS NULL OR channel_id = $2);
+            WHERE stream_id = $1 AND channel_id = $2;
         """
         row = await self._fetchrow(
-            query, stream_id, channel_id, context_label="stream session"
+            query, stream_id, self._channel_id, context_label="stream session"
         )
-        return dict(row) if row else None
+        if row is None:
+            return None
+        self._known_streams.add(stream_id)
+        return dict(row)
 
     async def get_stream_message_count(self, stream_id: str) -> int:
         """Devuelve el conteo total de mensajes registrados en un stream."""
         query = """
             SELECT COUNT(*)::int AS total
             FROM chat_history
-            WHERE stream_id = $1;
+            WHERE stream_id = $1 AND channel_id = $2;
         """
         row = await self._fetchrow(
-            query, stream_id, context_label="get_stream_message_count"
+            query,
+            stream_id,
+            self._channel_id,
+            context_label="get_stream_message_count",
         )
         return int(row["total"]) if row else 0
 
-    async def get_stream_sessions(
-        self, channel_id: str | None = None, limit: int = 10
-    ) -> list[dict[str, Any]]:
+    async def get_stream_sessions(self, limit: int = 10) -> list[dict[str, Any]]:
         """Lista las sesiones de transmisión ordenadas cronológicamente."""
         query = """
             SELECT 
@@ -615,13 +651,14 @@ class AnalyticsRepository(BaseRepository):
                 peak_viewers,
                 close_reason
             FROM stream_sessions
-            WHERE ($1::text IS NULL OR channel_id = $1)
+            WHERE channel_id = $1
             ORDER BY started_at DESC
             LIMIT $2;
         """
         rows = await self._fetch(
-            query, channel_id, limit, context_label="stream sessions"
+            query, self._channel_id, limit, context_label="stream sessions"
         )
+        self._known_streams.update(row["stream_id"] for row in rows)
         return [dict(row) for row in rows]
 
     async def get_stream_event_summary(self, stream_id: str) -> list[dict[str, Any]]:
@@ -640,7 +677,7 @@ class AnalyticsRepository(BaseRepository):
                         ELSE NULL
                     END AS reward_title
                 FROM stream_events
-                WHERE stream_id = $1
+                WHERE stream_id = $1 AND channel_id = $2
             )
             SELECT
                 event_type,
@@ -670,13 +707,15 @@ class AnalyticsRepository(BaseRepository):
             ORDER BY event_count DESC, reward_title ASC NULLS LAST;
         """
         rows = await self._fetch(
-            query, stream_id, context_label="get_stream_event_summary"
+            query,
+            stream_id,
+            self._channel_id,
+            context_label="get_stream_event_summary",
         )
         return [dict(row) for row in rows]
 
     async def get_session_messages(
         self,
-        channel_id: str,
         stream_id: str,
         since: datetime | str | None = None,
         until: datetime | str | None = None,
@@ -692,7 +731,7 @@ class AnalyticsRepository(BaseRepository):
         clean_user_id = user_id.strip() if user_id and user_id.strip() else None
 
         where_clauses = ["c.channel_id = $1", "c.stream_id = $2"]
-        params: list[Any] = [channel_id, stream_id]
+        params: list[Any] = [self._channel_id, stream_id]
 
         def _p() -> str:
             return f"${len(params) + 1}"
@@ -721,12 +760,14 @@ class AnalyticsRepository(BaseRepository):
                 c.user_id,
                 COALESCE(u.username, c.user_id) AS username,
                 u.display_name,
-                u.nickname,
+                p.nickname,
                 u.profile_image_url,
                 c.message,
                 c.timestamp
             FROM chat_history c
             LEFT JOIN users u ON c.user_id = u.user_id
+            LEFT JOIN account_people p
+                ON p.user_id = c.user_id AND p.account_id = ${len(params) + 3}
             WHERE {where_sql}
             ORDER BY c.timestamp ASC, c.id ASC
             LIMIT ${len(params) + 1} OFFSET ${len(params) + 2};
@@ -738,7 +779,7 @@ class AnalyticsRepository(BaseRepository):
             count_row = await conn.fetchrow(count_query, *params)
             total_count = int(count_row["total"] or 0) if count_row else 0
             page_rows = await conn.fetch(
-                data_query, *params, safe_limit + 1, safe_offset
+                data_query, *params, safe_limit + 1, safe_offset, self._account_id
             )
             return total_count, page_rows
 
@@ -765,9 +806,7 @@ class AnalyticsRepository(BaseRepository):
             "has_more": has_more,
         }
 
-    async def get_session_follower_events(
-        self, channel_id: str, stream_id: str
-    ) -> dict[str, Any]:
+    async def get_session_follower_events(self, stream_id: str) -> dict[str, Any]:
         """Obtiene los eventos individuales de follow/unfollow durante una sesión."""
         session_query = """
             SELECT
@@ -781,7 +820,7 @@ class AnalyticsRepository(BaseRepository):
                 evt.user_id,
                 COALESCE(u.username, evt.user_id) AS username,
                 u.display_name,
-                u.nickname,
+                p.nickname,
                 u.profile_image_url,
                 evt.event_kind,
                 evt.event_ts
@@ -809,6 +848,8 @@ class AnalyticsRepository(BaseRepository):
                   AND cu.unfollowed_at <= $3::timestamptz
             ) evt
             LEFT JOIN users u ON evt.user_id = u.user_id
+            LEFT JOIN account_people p
+                ON p.user_id = evt.user_id AND p.account_id = $4
             ORDER BY
                 evt.event_ts DESC,
                 evt.event_kind ASC,
@@ -818,7 +859,9 @@ class AnalyticsRepository(BaseRepository):
         async def _fetch_events(
             conn: asyncpg.Connection,
         ) -> list[asyncpg.Record] | None:
-            session_row = await conn.fetchrow(session_query, stream_id, channel_id)
+            session_row = await conn.fetchrow(
+                session_query, stream_id, self._channel_id
+            )
             if not session_row:
                 return None
             dt_start = to_utc_datetime(session_row["started_at"])
@@ -827,7 +870,9 @@ class AnalyticsRepository(BaseRepository):
             dt_end = to_utc_datetime(session_row["end_bound"]) or dt_start
             if dt_end < dt_start:
                 dt_end = dt_start
-            return await conn.fetch(events_query, channel_id, dt_start, dt_end)
+            return await conn.fetch(
+                events_query, self._channel_id, dt_start, dt_end, self._account_id
+            )
 
         rows = await self._with_retry(
             _fetch_events, context_label="get_session_follower_events"
@@ -879,12 +924,16 @@ class AnalyticsRepository(BaseRepository):
                 )::int AS stream_minute
             FROM stream_events e
             JOIN stream_sessions s ON e.stream_id = s.stream_id
-            WHERE e.stream_id = $1
+            WHERE e.stream_id = $1 AND e.channel_id = $3
             ORDER BY e.timestamp ASC
             LIMIT $2;
         """
         rows = await self._fetch(
-            query, stream_id, safe_limit, context_label="get_stream_event_timeline"
+            query,
+            stream_id,
+            safe_limit,
+            self._channel_id,
+            context_label="get_stream_event_timeline",
         )
 
         results: list[dict[str, Any]] = []

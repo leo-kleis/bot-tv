@@ -33,6 +33,15 @@ class SignInCandidate:
 
 
 @dataclass(frozen=True, slots=True)
+class Preferences:
+    """Cómo ve la app una cuenta, en cualquier navegador."""
+
+    # Vacío si nunca lo cambió.
+    text_size: float | None
+    hide_bots: bool
+
+
+@dataclass(frozen=True, slots=True)
 class Link:
     account_id: UUID | None
     email: str | None
@@ -200,6 +209,35 @@ class AccountRepository(BaseRepository):
             context_label="refuerzo",
         )
 
+    async def get_preferences(self, account_id: UUID) -> Preferences:
+        row = await self._fetchrow(
+            "SELECT text_size, hide_bots FROM accounts WHERE id = $1",
+            account_id,
+            context_label="preferencias",
+        )
+        if row is None:
+            return Preferences(None, False)
+        return Preferences(row["text_size"], row["hide_bots"])
+
+    async def save_preferences(
+        self, account_id: UUID, preferences: Preferences
+    ) -> None:
+        await self._execute(
+            "UPDATE accounts SET text_size = $2, hide_bots = $3 WHERE id = $1",
+            account_id,
+            preferences.text_size,
+            preferences.hide_bots,
+            context_label="preferencias",
+        )
+
+    async def forget_agent_usage(self, account_id: UUID) -> None:
+        """Con otra clave de Gemini, lo consumido con la anterior ya no cuenta."""
+        await self._execute(
+            "DELETE FROM api_consumption_log WHERE account_id = $1",
+            account_id,
+            context_label="consumo del agente",
+        )
+
     async def count_strong_ways(self, account_id: UUID) -> int:
         """Llaves de acceso y cuentas de Twitch con que se puede entrar."""
         row = await self._fetchrow(
@@ -302,6 +340,30 @@ class AccountRepository(BaseRepository):
             context_label="cuenta nueva",
         )
         return to_account(row) if row else None
+
+    async def adopt_legacy_data(self, account_id: UUID) -> None:
+        """Deja en una cuenta lo que se guardó antes de que existieran las cuentas.
+
+        Son las personas con sus apodos y marcas de bot, el modelo del agente y su
+        consumo. Se copia una sola vez: después, quitar un apodo aquí no lo devuelve.
+        """
+        await self._execute(
+            """
+            WITH people AS (
+                INSERT INTO account_people (account_id, user_id, nickname, is_bot)
+                SELECT $1, user_id, nullif(nickname, ''), is_bot FROM users
+                WHERE NOT EXISTS (SELECT 1 FROM account_people)
+                ON CONFLICT DO NOTHING
+            ), consumption AS (
+                UPDATE api_consumption_log SET account_id = $1 WHERE account_id IS NULL
+            )
+            UPDATE accounts SET agent_model = s.value
+            FROM app_settings s
+            WHERE id = $1 AND agent_model IS NULL AND s.key = 'active_model'
+            """,
+            account_id,
+            context_label="datos de antes",
+        )
 
     async def verify_email(self, fingerprint: bytes) -> AppAccount | None:
         """Gasta el enlace y confirma el correo al que se envió."""

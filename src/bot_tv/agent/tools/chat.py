@@ -15,7 +15,6 @@ from bot_tv.agent.tools._helpers import (
     normalize_iso_timestamp,
     normalize_role_filter,
     normalize_username,
-    require_broadcaster_id,
     sanitize_untrusted_text,
 )
 from bot_tv.utils.formatting import format_date
@@ -91,15 +90,12 @@ def build_chat_tools(bot: Bot) -> list[AgentToolFn]:
             clean_search = None
 
         try:
-            channel_id, ch_err = await require_broadcaster_id(bot)
-            if ch_err or channel_id is None:
-                return ch_err or "No hay ningún canal configurado en el bot."
             safe_limit = clamp_limit(limit)
 
             user_details = ""
             if clean_username:
                 user_row = await bot.user_repo.get_user_detail_by_name(
-                    clean_username, channel_id, cache=bot.ready_user_cache
+                    clean_username, cache=bot.ready_user_cache
                 )
                 if not user_row:
                     return (
@@ -109,7 +105,6 @@ def build_chat_tools(bot: Bot) -> list[AgentToolFn]:
                 user_details = format_user_details_row(user_row)
 
             rows = await bot.chat_repo.get_messages_with_filters(
-                channel_id=channel_id,
                 username=clean_username,
                 role=clean_role,
                 search_term=clean_search,
@@ -155,13 +150,9 @@ def build_chat_tools(bot: Bot) -> list[AgentToolFn]:
         usuarios únicos y top chatters.
         """
         try:
-            channel_id, ch_err = await require_broadcaster_id(bot)
-            if ch_err or channel_id is None:
-                return ch_err or "No hay ningún canal configurado en el bot."
-
             stats_row, top_rows = await asyncio.gather(
-                bot.chat_repo.get_chat_stats(channel_id),
-                bot.chat_repo.get_top_chatters(channel_id, limit=5),
+                bot.chat_repo.get_chat_stats(),
+                bot.chat_repo.get_top_chatters(limit=5),
             )
 
             if not stats_row or stats_row["total_messages"] == 0:

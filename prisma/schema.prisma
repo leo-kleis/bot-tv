@@ -34,6 +34,7 @@ model ChatHistory {
   @@index([channel_id, user_id], map: "idx_chat_history_channel_user")
   @@index([channel_id, timestamp(sort: Desc)], map: "idx_chat_history_channel_ts")
   @@index([stream_id, timestamp], map: "idx_chat_history_stream_ts")
+  @@index([user_id], map: "idx_chat_history_user")
   @@map("chat_history")
 }
 
@@ -104,6 +105,7 @@ model ChannelUser {
   @@index([channel_id, followed_at(sort: Desc)], map: "idx_channel_users_followed")
   @@index([channel_id, unfollowed_at(sort: Desc)], map: "idx_channel_users_unfollowed")
   @@index([gifter_id], map: "idx_channel_users_gifter_id")
+  @@index([user_id], map: "idx_channel_users_user")
   @@map("channel_users")
 }
 
@@ -328,6 +330,7 @@ model AccountPerson {
   user    User    @relation(fields: [user_id], references: [user_id], onDelete: Cascade)
 
   @@id([account_id, user_id])
+  @@index([user_id], map: "idx_account_people_user")
   @@map("account_people")
 }
 

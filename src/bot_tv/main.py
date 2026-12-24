@@ -1,7 +1,7 @@
 """Punto de entrada de bot-tv: servidor web y bot en el mismo bucle asyncio.
 
 El servidor web abre siempre, aunque falten las cuentas de Twitch: se conectan desde
-Configuración. El bot se inicia aparte (`BotRuntime`) y, si falla, la web sigue en pie.
+Configuración. El bot de cada cuenta va aparte (`Runtimes`) y, si falla, la web sigue.
 La terminal muestra los registros del backend.
 """
 
@@ -28,12 +28,13 @@ from bot_tv.config import (
     load_server_config,
 )
 from bot_tv.database import DatabaseConnectionError, init_pg_pool
-from bot_tv.event_bus import EventBus
+from bot_tv.database.repositories import AccountSecretName
 from bot_tv.install import OutdatedDatabaseError, Stage, find_stage, run_installer
-from bot_tv.runtime import BotRuntime
+from bot_tv.runtimes import Runtimes
 from bot_tv.services import audit_folder_for, create_services
 from bot_tv.utils.env import (
     APP_ENV,
+    GEMINI_API_KEY,
     IDLE_SHUTDOWN_SECONDS,
     IS_DEV,
     MAX_WS_CLIENTS,
@@ -118,30 +119,32 @@ def _create_server(app: ASGIApp) -> uvicorn.Server:
 
 
 async def _serve(pool: asyncpg.Pool, config: ServerConfig) -> None:
-    event_bus = EventBus()
     folder = audit_folder_for(config.database_url)
     services = await create_services(pool, get_vault(), folder)
     # Va después de leer los ajustes: si faltan tablas, no llega a tocar los tokens.
     await services.tokens.convert_legacy_tokens()
     await services.settings.import_from_environment()
-    runtime = BotRuntime(pool, event_bus, services.settings)
-    owner = await services.accounts.get_owner()
-    runtime.account_id = owner.id if owner else None
-    if owner and services.settings.install_step:
-        # Si la instalación se cortó justo después de crear la cuenta, faltó esto.
-        await services.tokens.adopt_legacy_accounts(owner.id)
-    app = create_app(runtime, event_bus, services)
+    if owner := await services.accounts.get_owner():
+        await services.accounts.adopt_legacy_data(owner.id)
+        if GEMINI_API_KEY:
+            gemini = AccountSecretName.GEMINI_KEY
+            await services.secrets.save_first(owner.id, gemini, GEMINI_API_KEY)
+        if services.settings.install_step:
+            # Si la instalación se cortó justo después de crear la cuenta, faltó esto.
+            await services.tokens.adopt_legacy_accounts(owner.id)
+    runtimes = Runtimes(pool, services)
+    app = create_app(runtimes, services)
     server = _create_server(app)
     app.state.server = server
     app.state.ws_manager.set_shutdown_callback(
         lambda: setattr(server, "should_exit", True)
     )
     await services.start()
-    await runtime.start()
+    await runtimes.start()
     try:
         await server.serve()
     finally:
-        await runtime.stop()
+        await runtimes.stop()
         await services.close()
 
 

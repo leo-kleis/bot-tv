@@ -13,6 +13,11 @@ export const SETTINGS_PATHS = {
   account: PATHS.settings,
   security: `${PATHS.settings}/seguridad`,
   twitch: `${PATHS.settings}/twitch`,
+  agent: `${PATHS.settings}/agente`,
+  preferences: `${PATHS.settings}/preferencias`,
+  data: `${PATHS.settings}/datos`,
+  /** Solo la ve quien administra. Google vuelve aquí (web/api/mail.py). */
+  mail: `${PATHS.settings}/correos`,
 } as const;
 
 /** La vista a la que pertenece una dirección: la de una sección es la de su vista. */

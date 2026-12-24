@@ -41,24 +41,19 @@ class TwitchEventsComponent(commands.Component):
 
     async def _record_analytics_event(
         self,
-        channel_id: str,
         event_type: str,
         event_data: dict[str, Any],
     ) -> None:
         """Registra un evento de stream en analytics_repo con manejo de errores."""
         try:
             await self.bot.analytics_repo.save_stream_event(
-                channel_id=channel_id,
                 stream_id=self.bot.current_stream_id,
                 event_type=event_type,
                 event_data=event_data,
             )
         except Exception as e:
             LOGGER.warning(
-                "Error al guardar evento de analíticas (%s) para canal %s: %s",
-                event_type,
-                channel_id,
-                e,
+                "Error al guardar evento de analíticas (%s): %s", event_type, e
             )
 
     # ── Follow ──────────────────────────────────────────────────────────────
@@ -70,7 +65,6 @@ class TwitchEventsComponent(commands.Component):
         user_id = user.id
         username = user.name or user_id
         display_name = user.display_name or username
-        broadcaster_id = payload.broadcaster.id
 
         followed_at_iso = (
             payload.followed_at.isoformat()
@@ -97,7 +91,6 @@ class TwitchEventsComponent(commands.Component):
 
         # 2. Persistir estado de follow en channel_users y caché
         await self.bot.channel_user_repo.set_user_follow_status(
-            broadcaster_id,
             user_id,
             followed_at_iso,
             cache=self.bot.ready_user_cache,
@@ -137,9 +130,7 @@ class TwitchEventsComponent(commands.Component):
             "viewer_count": payload.viewer_count,
             "from_display_name": from_display_name,
         }
-        await self._record_analytics_event(
-            payload.to_broadcaster.id, "raid", event_data
-        )
+        await self._record_analytics_event("raid", event_data)
 
         await self.bot.event_bus.emit(
             TwitchRaidEvent(
@@ -165,9 +156,7 @@ class TwitchEventsComponent(commands.Component):
             "tier": payload.tier or "1000",
             "gift": payload.gift,
         }
-        await self._record_analytics_event(
-            payload.broadcaster.id, "subscription", event_data
-        )
+        await self._record_analytics_event("subscription", event_data)
 
         await self.bot.event_bus.emit(
             TwitchSubscribeEvent(
@@ -194,9 +183,7 @@ class TwitchEventsComponent(commands.Component):
             "cumulative_total": payload.cumulative_total,
             "anonymous": payload.anonymous,
         }
-        await self._record_analytics_event(
-            payload.broadcaster.id, "subscription_gift", event_data
-        )
+        await self._record_analytics_event("subscription_gift", event_data)
 
         await self.bot.event_bus.emit(
             TwitchSubscriptionGiftEvent(
@@ -227,9 +214,7 @@ class TwitchEventsComponent(commands.Component):
             "streak_months": payload.streak_months,
             "message": msg or "",
         }
-        await self._record_analytics_event(
-            payload.broadcaster.id, "subscription_message", event_data
-        )
+        await self._record_analytics_event("subscription_message", event_data)
 
         await self.bot.event_bus.emit(
             TwitchSubscriptionMessageEvent(
@@ -257,7 +242,7 @@ class TwitchEventsComponent(commands.Component):
             "user_name": user_name,
             "display_name": display_name,
         }
-        await self._record_analytics_event(payload.broadcaster.id, "cheer", event_data)
+        await self._record_analytics_event("cheer", event_data)
 
         await self.bot.event_bus.emit(
             TwitchCheerEvent(
@@ -290,9 +275,7 @@ class TwitchEventsComponent(commands.Component):
             "user_name": username,
             "display_name": display_name,
         }
-        await self._record_analytics_event(
-            payload.broadcaster.id, "channel_points", event_data
-        )
+        await self._record_analytics_event("channel_points", event_data)
 
         await self.bot.event_bus.emit(
             TwitchChannelPointsRedeemEvent(

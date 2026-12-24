@@ -20,7 +20,14 @@ from bot_tv.accounts import (
     is_confirmed,
 )
 from bot_tv.auth import AccountRole
-from bot_tv.web.api.helpers import _err, _get_str, _ok, _parse_body, get_services
+from bot_tv.web.api.helpers import (
+    _err,
+    _get_str,
+    _ok,
+    _parse_body,
+    get_runtimes,
+    get_services,
+)
 from bot_tv.web.gate import (
     find_session,
     forget_session,
@@ -33,7 +40,8 @@ if TYPE_CHECKING:
     from starlette.requests import Request
     from starlette.responses import Response
 
-PRIVACY_VERSION = "2026-12"
+# La fecha que muestra la pantalla del aviso (frontend/src/lib/privacy.ts).
+PRIVACY_VERSION = "2026-12-24"
 NOT_ACCEPTED_MSG = "Para crear la cuenta hay que aceptar el aviso de privacidad."
 
 
@@ -89,6 +97,17 @@ async def endpoint_get_session(request: Request) -> Response:
             "can_use_twitch": services.settings.twitch_app is not None,
             "can_use_passkey": _has_site(request),
             "can_recover": services.notices.can_send,
+        }
+    )
+
+
+async def endpoint_get_privacy(request: Request) -> Response:
+    """Lo que el aviso de privacidad dice de este servidor. Es público."""
+    settings = get_services(request).settings
+    return _ok(
+        {
+            "contact": settings.privacy_contact,
+            "audit_days": settings.audit_retention.days,
         }
     )
 
@@ -189,8 +208,7 @@ async def endpoint_reset_password(request: Request) -> Response:
     )
     response = _ok()
     # Sus cuentas de Twitch se desconectaron: el bot no debe seguir con ellas.
-    runtime = request.app.state.runtime
-    if account.id == runtime.account_id:
+    if runtime := get_runtimes(request).find(account.id):
         response.background = BackgroundTask(runtime.restart)
     return response
 

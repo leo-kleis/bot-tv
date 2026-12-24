@@ -188,7 +188,6 @@ class StreamComponent(commands.Component):
 
         try:
             await self.bot.analytics_repo.create_or_get_session(
-                channel_id=channel_id,
                 stream_id=payload.id,
                 started_at=started_at,
                 title=titulo or None,
@@ -311,14 +310,13 @@ class StreamComponent(commands.Component):
 
                         try:
                             await self.bot.analytics_repo.create_or_get_session(
-                                channel_id=channel_id,
                                 stream_id=stream.id,
                                 started_at=started_at,
                                 title=titulo,
                                 category_name=categoria,
                             )
                             await self.bot.analytics_repo.save_viewer_snapshot(
-                                channel_id, stream.id, viewer_count
+                                stream.id, viewer_count
                             )
                             await self.bot.analytics_repo.update_session_viewers(
                                 stream.id, viewer_count
@@ -428,7 +426,6 @@ class StreamComponent(commands.Component):
 
                                 try:
                                     await self.bot.analytics_repo.create_or_get_session(
-                                        channel_id=channel_id,
                                         stream_id=stream_obj.id,
                                         started_at=started_at,
                                         title=titulo,
@@ -479,7 +476,7 @@ class StreamComponent(commands.Component):
                             # En cada tick con stream online:
                             try:
                                 await self.bot.analytics_repo.save_viewer_snapshot(
-                                    channel_id, stream_obj.id, viewer_count
+                                    stream_obj.id, viewer_count
                                 )
                                 await self.bot.analytics_repo.update_session_viewers(
                                     stream_obj.id, viewer_count

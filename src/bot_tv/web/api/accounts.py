@@ -17,7 +17,7 @@ from bot_tv.accounts import (
     require_confirmed,
 )
 from bot_tv.accounts.notices import SIGN_IN_PATH
-from bot_tv.audit import Action
+from bot_tv.audit import Action, AuditEvent
 from bot_tv.auth import (
     ROLE_LABELS,
     AccountRole,
@@ -29,7 +29,6 @@ from bot_tv.auth.twitch_login import (
     LoginAttempt,
     LoginError,
     LoginResult,
-    LoginTokens,
     LoginUse,
     finish_link,
     identify,
@@ -42,6 +41,7 @@ from bot_tv.web.api.helpers import (
     _get_str,
     _ok,
     _parse_body,
+    get_actor,
     get_runtime,
     get_services,
     save_attempt,
@@ -57,11 +57,13 @@ from bot_tv.web.gate import (
 )
 
 if TYPE_CHECKING:
+    from uuid import UUID
+
     from starlette.requests import Request
     from starlette.responses import Response
 
     from bot_tv.config import TwitchApp
-    from bot_tv.runtime import BotRuntime
+    from bot_tv.services import Services
 
 LOGGER = logging.getLogger(__name__)
 
@@ -282,7 +284,7 @@ async def _link(
     services, runtime = get_services(request), get_runtime(request)
     issued = await finish_link(twitch_app, attempt, code)
     account, role = issued.account, issued.account.role
-    actor = get_visitor(request, services).as_actor(session.account, session.id)
+    actor = get_actor(request)
     async with services.audit.action(
         actor, Action.LINK_TWITCH, target=account.username, detail={"role": role}
     ) as step:
@@ -296,7 +298,13 @@ async def _link(
             step.refuse(result)
             raise LoginError(result) from None
 
-    await _save_profile(runtime, issued)
+    await services.twitch_profiles.save(
+        session.account.id,
+        account.user_id,
+        account.username,
+        issued.display_name,
+        issued.profile_image_url,
+    )
     LOGGER.info("Cuenta %s conectada: %s", ROLE_LABELS[role], account.username)
     services.notices.twitch_linked(
         session.account.email, account.username, ROLE_LABELS[role]
@@ -307,16 +315,24 @@ async def _link(
     return response
 
 
-async def _save_profile(runtime: BotRuntime, issued: LoginTokens) -> None:
-    """Guarda nombre y foto, para mostrarlos aunque el bot no haya arrancado."""
-    account = issued.account
-    users = runtime.user_repo
-    await users.upsert_user(account.user_id, account.username, issued.display_name)
-    if issued.profile_image_url:
-        await users.set_profile_image_url(account.user_id, issued.profile_image_url)
-
-
 # ── Desvincular, y el bot ──────────────────────────────────────────────────
+
+
+async def get_permission(
+    services: Services, account_id: UUID, role: AccountRole
+) -> str | None:
+    """Lo que hay que mostrarle a Twitch para retirar el permiso de una cuenta."""
+    # Si ya no se pueden descifrar los tokens, no hay con qué retirarlo.
+    with contextlib.suppress(SessionExpiredError):
+        credentials = await services.tokens.get_credentials(account_id, role)
+        return credentials.token if credentials else None
+    return None
+
+
+async def withdraw(services: Services, permission: str | None) -> None:
+    """Le dice a Twitch que la app ya no usará una cuenta."""
+    if permission and (twitch_app := services.settings.twitch_app):
+        await revoke(twitch_app, permission)
 
 
 async def endpoint_disconnect_account(request: Request) -> Response:
@@ -328,20 +344,15 @@ async def endpoint_disconnect_account(request: Request) -> Response:
     session = get_session(request)
     require_confirmed(session)
     await services.profile.require_another_way(session.account)
-    twitch_app = services.settings.twitch_app
     account_id = session.account.id
-    actor = get_visitor(request, services).as_actor(session.account, session.id)
+    actor = get_actor(request)
 
     # Al salir, el inicio del bot deja dicho en el estado qué falta conectar.
     async with (
         services.audit.action(actor, Action.UNLINK_TWITCH, detail={"role": role}),
         runtime.stopped(),
     ):
-        # Si ya no se pueden descifrar los tokens, no hay con qué retirar el permiso.
-        with contextlib.suppress(SessionExpiredError):
-            credentials = await services.tokens.get_credentials(account_id, role)
-            if credentials is not None and twitch_app is not None:
-                await revoke(twitch_app, credentials.token)
+        await withdraw(services, await get_permission(services, account_id, role))
         await services.tokens.delete_account(account_id, role)
         runtime.expired_roles.discard(role)
     LOGGER.info("Cuenta %s desconectada.", ROLE_LABELS[role])
@@ -353,5 +364,7 @@ async def endpoint_start_bot(request: Request) -> JSONResponse:
     """Inicia el bot, o lo reintenta ya si esperaba para hacerlo."""
     runtime = get_runtime(request)
     if runtime.status.state not in (BotState.RUNNING, BotState.STARTING):
+        audit = get_services(request).audit
+        audit.enqueue(AuditEvent(get_actor(request), Action.START_BOT))
         await runtime.restart()
     return _ok()

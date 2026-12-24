@@ -54,6 +54,7 @@ INSTALL_PATH = "/instalar"
 INSTALL_API_PATH = "/api/install"
 HEALTH_PATH = "/api/health"
 PRIVACY_PATH = "/privacidad"
+PRIVACY_API_PATH = "/api/privacy"
 RETURN_PARAM = "volver"
 EXPIRED_PARAM = "vencida"
 
@@ -75,6 +76,7 @@ _PUBLIC_API = frozenset(
     {
         ("GET", HEALTH_PATH),
         ("GET", SESSION_PATH),
+        ("GET", PRIVACY_API_PATH),
         # Los retornos comprueban el intento, que va cifrado en una cookie.
         ("GET", CALLBACK_PATH),
         ("GET", GOOGLE_CALLBACK_PATH),
@@ -99,8 +101,8 @@ _SECURE_PREFIX = "__Host-"
 _SESSION_COOKIE = "bot_tv_session"
 _BROWSER_COOKIE = "bot_tv_browser"
 _INSTALL_COOKIE = "bot_tv_install"
-# Lo máximo que guardan los navegadores.
-_BROWSER_COOKIE_SECONDS = 400 * 24 * 60 * 60
+# Twitch pide que ninguna dure más de 13 meses.
+_BROWSER_COOKIE_SECONDS = 390 * 24 * 60 * 60
 _SESSION_KEY = "bot_tv.session"
 WS_CLOSED_SESSION_CODE = 4401
 

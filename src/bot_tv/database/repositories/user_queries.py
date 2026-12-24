@@ -4,7 +4,7 @@ import logging
 from typing import TYPE_CHECKING, Any
 
 from bot_tv.database.repositories.base import (
-    BaseRepository,
+    AccountDataRepository,
     escape_like,
     to_iso_str,
     to_utc_datetime,
@@ -18,22 +18,28 @@ if TYPE_CHECKING:
 LOGGER = logging.getLogger(__name__)
 
 
-class UserQueriesMixin(BaseRepository):
-    """Búsquedas, filtrado avanzado y agrupaciones sobre usuarios."""
+class UserQueriesMixin(AccountDataRepository):
+    """Búsquedas y filtros sobre las personas que conoce la cuenta."""
 
     async def get_unfollowers_data(
-        self, channel_id: str, user_ids: list[str]
+        self, user_ids: list[str]
     ) -> dict[str, dict[str, str | None]]:
         """Devuelve info completa para usuarios que dejaron de seguir."""
         if not user_ids:
             return {}
-        query = (
-            "SELECT u.user_id, u.display_name, u.nickname, cu.followed_at"
-            " FROM users u JOIN channel_users cu ON u.user_id = cu.user_id"
-            " WHERE cu.channel_id = $1 AND cu.user_id = ANY($2::text[])"
-        )
         rows = await self._fetch(
-            query, channel_id, user_ids, context_label="get_unfollowers_data"
+            """
+            SELECT u.user_id, u.display_name, p.nickname, cu.followed_at
+            FROM channel_users cu
+            JOIN users u ON u.user_id = cu.user_id
+            LEFT JOIN account_people p
+                ON p.user_id = cu.user_id AND p.account_id = $1
+            WHERE cu.channel_id = $2 AND cu.user_id = ANY($3::text[])
+            """,
+            self._account_id,
+            self._channel_id,
+            user_ids,
+            context_label="get_unfollowers_data",
         )
         return {
             row["user_id"]: {
@@ -46,8 +52,7 @@ class UserQueriesMixin(BaseRepository):
 
     async def list_users_with_filters(
         self,
-        channel_id: str,
-        broadcaster_id: str | None = None,
+        *,
         role: str | None = None,
         has_nickname: bool | None = None,
         has_chat_history: bool | None = None,
@@ -63,14 +68,12 @@ class UserQueriesMixin(BaseRepository):
         offset: int = 0,
         cache: UserMemoryCache | None = None,
     ) -> tuple[list[dict[str, Any]], int]:
-        """Devuelve usuarios registrados filtrados y el total coincidente."""
+        """Devuelve las personas conocidas que calzan con los filtros, y cuántas son."""
         limit = max(1, min(limit, 200))
         offset = max(0, offset)
 
         if cache is not None and cache.has_users and has_chat_history is None:
             users, total = cache.list_users_with_filters(
-                channel_id=channel_id,
-                broadcaster_id=broadcaster_id,
                 role=role,
                 has_nickname=has_nickname,
                 username_search=username_search,
@@ -88,13 +91,13 @@ class UserQueriesMixin(BaseRepository):
             # con un único query batch sobre los user_ids de la página actual.
             if users:
                 user_ids = [u["user_id"] for u in users if u.get("user_id")]
-                counts = await self._fetch_message_counts_batch(channel_id, user_ids)
+                counts = await self._fetch_message_counts_batch(user_ids)
                 for u in users:
                     u["message_count"] = counts.get(u.get("user_id", ""), 0)
             return users, total
 
-        where_clauses: list[str] = []
-        params: list[Any] = [channel_id]
+        where_clauses: list[str] = ["p.account_id = $2"]
+        params: list[Any] = [self._channel_id, self._account_id]
 
         def _p() -> str:
             """Retorna el próximo placeholder numerado."""
@@ -103,7 +106,7 @@ class UserQueriesMixin(BaseRepository):
         if role:
             role_clean = role.lower()
             if role_clean in ("bot", "bots"):
-                where_clauses.append("u.is_bot = TRUE")
+                where_clauses.append("p.is_bot = TRUE")
             elif role_clean in ("moderator", "moderador", "mods", "mod"):
                 where_clauses.append("cu.is_moderator = TRUE")
             elif role_clean in ("vip", "vips"):
@@ -119,9 +122,9 @@ class UserQueriesMixin(BaseRepository):
 
         if has_nickname is not None:
             if has_nickname:
-                where_clauses.append("u.nickname IS NOT NULL AND u.nickname != ''")
+                where_clauses.append("p.nickname IS NOT NULL AND p.nickname != ''")
             else:
-                where_clauses.append("(u.nickname IS NULL OR u.nickname = '')")
+                where_clauses.append("(p.nickname IS NULL OR p.nickname = '')")
 
         if has_chat_history is not None:
             if has_chat_history:
@@ -141,7 +144,7 @@ class UserQueriesMixin(BaseRepository):
             where_clauses.append(
                 f"(u.username ILIKE {p} ESCAPE '\\'"
                 f" OR u.display_name ILIKE {p} ESCAPE '\\'"
-                f" OR u.nickname ILIKE {p} ESCAPE '\\')"
+                f" OR p.nickname ILIKE {p} ESCAPE '\\')"
             )
             params.append(like_pattern)
 
@@ -166,10 +169,7 @@ class UserQueriesMixin(BaseRepository):
             params.append(dt_unfollowed_before)
 
         if is_follower and is_follower in ("follower", "not_follower", "unfollower"):
-            if broadcaster_id:
-                where_clauses.append(f"u.user_id != {_p()}")
-                params.append(broadcaster_id)
-
+            where_clauses.append("p.user_id != $1")
             if is_follower == "follower":
                 where_clauses.append(
                     "cu.followed_at IS NOT NULL AND cu.unfollowed_at IS NULL"
@@ -179,7 +179,7 @@ class UserQueriesMixin(BaseRepository):
             elif is_follower == "unfollower":
                 where_clauses.append("cu.unfollowed_at IS NOT NULL")
 
-        where_sql = (" WHERE " + " AND ".join(where_clauses)) if where_clauses else ""
+        where_sql = " AND ".join(where_clauses)
 
         sort_by_clean = (sort_by or "username").lower()
         sort_order_sql = "DESC" if (sort_order or "").lower() == "desc" else "ASC"
@@ -188,13 +188,13 @@ class UserQueriesMixin(BaseRepository):
             if sort_order_sql == "DESC":
                 order_by_sql = (
                     "ORDER BY (CASE WHEN cu.is_moderator THEN 1 WHEN cu.is_vip THEN 2 "
-                    "WHEN cu.is_subscriber THEN 3 WHEN u.is_bot THEN 4 ELSE 5 END) "
+                    "WHEN cu.is_subscriber THEN 3 WHEN p.is_bot THEN 4 ELSE 5 END) "
                     "DESC, u.username ASC"
                 )
             else:
                 order_by_sql = (
                     "ORDER BY (CASE WHEN cu.is_moderator THEN 1 WHEN cu.is_vip THEN 2 "
-                    "WHEN cu.is_subscriber THEN 3 WHEN u.is_bot THEN 4 ELSE 5 END) "
+                    "WHEN cu.is_subscriber THEN 3 WHEN p.is_bot THEN 4 ELSE 5 END) "
                     "ASC, u.username ASC"
                 )
         elif sort_by_clean == "follow_date":
@@ -216,19 +216,21 @@ class UserQueriesMixin(BaseRepository):
 
         count_query = f"""
             SELECT COUNT(*) AS total
-            FROM users u
-            LEFT JOIN channel_users cu ON u.user_id = cu.user_id AND cu.channel_id = $1
-            {where_sql}
+            FROM account_people p
+            JOIN users u ON u.user_id = p.user_id
+            LEFT JOIN channel_users cu ON cu.user_id = p.user_id AND cu.channel_id = $1
+            WHERE {where_sql}
         """  # noqa: S608
         data_query = f"""
-            SELECT u.user_id, u.username, u.display_name, u.nickname, u.is_bot,
+            SELECT u.user_id, u.username, u.display_name, p.nickname, p.is_bot,
                    COALESCE(cu.is_moderator, FALSE) as is_moderator,
                    COALESCE(cu.is_vip, FALSE) as is_vip,
                    COALESCE(cu.is_subscriber, FALSE) as is_subscriber,
                    cu.sub_tier, cu.followed_at, cu.unfollowed_at
-            FROM users u
-            LEFT JOIN channel_users cu ON u.user_id = cu.user_id AND cu.channel_id = $1
-            {where_sql}
+            FROM account_people p
+            JOIN users u ON u.user_id = p.user_id
+            LEFT JOIN channel_users cu ON cu.user_id = p.user_id AND cu.channel_id = $1
+            WHERE {where_sql}
             {order_by_sql} LIMIT ${len(params) + 1} OFFSET ${len(params) + 2}
         """  # noqa: S608
 
@@ -253,95 +255,61 @@ class UserQueriesMixin(BaseRepository):
 
         if users_page:
             user_ids = [u["user_id"] for u in users_page if u.get("user_id")]
-            counts = await self._fetch_message_counts_batch(channel_id, user_ids)
+            counts = await self._fetch_message_counts_batch(user_ids)
             for u in users_page:
                 u["message_count"] = counts.get(u.get("user_id", ""), 0)
 
         return users_page, total_count
 
     async def search_users(
-        self,
-        q: str,
-        limit: int = 10,
-        channel_id: str | None = None,
-        cache: UserMemoryCache | None = None,
+        self, q: str, limit: int = 10, cache: UserMemoryCache | None = None
     ) -> list[dict[str, Any]]:
-        """Busca usuarios en la caché en memoria o en la DB local para autocompletar."""
+        """Busca entre las personas conocidas, para autocompletar."""
         if cache is not None and cache.has_users:
-            return cache.search_users(q, limit=limit, channel_id=channel_id)
+            return cache.search_users(q, limit=limit)
 
-        like_pattern = f"%{escape_like(q)}%"
-        if channel_id:
-            query = """
-                SELECT u.user_id, u.username, u.display_name,
-                       COALESCE(u.nickname, '') AS nickname,
-                       u.is_bot,
-                       COALESCE(cu.is_moderator, FALSE) AS is_moderator,
-                       COALESCE(cu.is_vip, FALSE) AS is_vip,
-                       COALESCE(cu.is_subscriber, FALSE) AS is_subscriber,
-                       (cu.user_id IS NOT NULL AND cu.unfollowed_at IS NULL)
-                        AS is_follower
-                FROM users u
-                LEFT JOIN channel_users cu
-                       ON u.user_id = cu.user_id AND cu.channel_id = $3
-                WHERE u.username ILIKE $1 ESCAPE '\\'
-                   OR u.display_name ILIKE $1 ESCAPE '\\'
-                   OR u.nickname ILIKE $1 ESCAPE '\\'
-                GROUP BY u.user_id, cu.user_id, cu.unfollowed_at,
-                         cu.is_moderator, cu.is_vip, cu.is_subscriber
-                ORDER BY u.display_name
-                LIMIT $2
+        rows = await self._fetch(
             """
-            rows = await self._fetch(
-                query,
-                like_pattern,
-                limit,
-                channel_id,
-                context_label="search_users",
+            SELECT u.user_id, u.username, u.display_name,
+                   COALESCE(p.nickname, '') AS nickname,
+                   p.is_bot,
+                   COALESCE(cu.is_moderator, FALSE) AS is_moderator,
+                   COALESCE(cu.is_vip, FALSE) AS is_vip,
+                   COALESCE(cu.is_subscriber, FALSE) AS is_subscriber,
+                   (cu.followed_at IS NOT NULL AND cu.unfollowed_at IS NULL)
+                       AS is_follower
+            FROM account_people p
+            JOIN users u ON u.user_id = p.user_id
+            LEFT JOIN channel_users cu
+                ON cu.user_id = p.user_id AND cu.channel_id = $2
+            WHERE p.account_id = $1 AND (
+                u.username ILIKE $3 ESCAPE '\\'
+                OR u.display_name ILIKE $3 ESCAPE '\\'
+                OR p.nickname ILIKE $3 ESCAPE '\\'
             )
-        else:
-            query = """
-                SELECT u.user_id, u.username, u.display_name,
-                       COALESCE(u.nickname, '') AS nickname,
-                       u.is_bot,
-                       COALESCE(cu.is_moderator, FALSE) AS is_moderator,
-                       COALESCE(cu.is_vip, FALSE) AS is_vip,
-                       COALESCE(cu.is_subscriber, FALSE) AS is_subscriber,
-                       (cu.user_id IS NOT NULL AND cu.unfollowed_at IS NULL)
-                        AS is_follower
-                FROM users u
-                LEFT JOIN channel_users cu ON u.user_id = cu.user_id
-                WHERE u.username ILIKE $1 ESCAPE '\\'
-                   OR u.display_name ILIKE $1 ESCAPE '\\'
-                   OR u.nickname ILIKE $1 ESCAPE '\\'
-                GROUP BY u.user_id, cu.user_id, cu.unfollowed_at,
-                         cu.is_moderator, cu.is_vip, cu.is_subscriber
-                ORDER BY u.display_name
-                LIMIT $2
-            """
-            rows = await self._fetch(
-                query,
-                like_pattern,
-                limit,
-                context_label="search_users",
-            )
+            ORDER BY u.display_name
+            LIMIT $4
+            """,
+            self._account_id,
+            self._channel_id,
+            f"%{escape_like(q)}%",
+            limit,
+            context_label="search_users",
+        )
         return [dict(row) for row in rows]
 
-    async def _fetch_message_counts_batch(
-        self, channel_id: str, user_ids: list[str]
-    ) -> dict[str, int]:
-        """Retorna {user_id: message_count} para un lote de user_ids en un canal."""
+    async def _fetch_message_counts_batch(self, user_ids: list[str]) -> dict[str, int]:
+        """Cuántos mensajes escribió cada persona en el canal de la cuenta."""
         if not user_ids:
             return {}
-        query = """
+        rows = await self._fetch(
+            """
             SELECT user_id, COUNT(*) AS total
             FROM chat_history
             WHERE channel_id = $1 AND user_id = ANY($2::text[])
             GROUP BY user_id
-        """
-        rows = await self._fetch(
-            query,
-            channel_id,
+            """,
+            self._channel_id,
             user_ids,
             context_label="_fetch_message_counts_batch",
         )

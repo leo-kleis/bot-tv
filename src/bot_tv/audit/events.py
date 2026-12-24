@@ -55,6 +55,7 @@ class Action(StrEnum):
     LINK_TWITCH = "twitch.link"
     UNLINK_TWITCH = "twitch.unlink"
     TWITCH_SESSION_ENDED = "twitch.session_ended"
+    START_BOT = "twitch.start_bot"
 
     BAN = "moderation.ban"
     UNBAN = "moderation.unban"
@@ -70,9 +71,11 @@ class Action(StrEnum):
     SEND_MESSAGE = "channel.send_message"
     VISIT_CHANNEL = "channel.visit"
     SYNC_FOLLOWERS = "channel.sync_followers"
+    SYNC_ROLES = "channel.sync_roles"
 
     ASK_AGENT = "agent.ask"
     CHANGE_MODEL = "agent.change_model"
+    CLEAR_CONVERSATION = "agent.clear_conversation"
 
     ACCESS_DENIED = "security.access_denied"
     FOREIGN_DATA = "security.foreign_data"

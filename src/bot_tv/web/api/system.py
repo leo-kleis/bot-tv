@@ -15,11 +15,11 @@ from bot_tv.audit import Action, AuditEvent
 from bot_tv.web.api.helpers import (
     _err,
     _ok,
+    get_actor,
     get_bot,
     get_services,
     owner_only,
 )
-from bot_tv.web.gate import get_session, get_visitor
 
 if TYPE_CHECKING:
     from bot_tv.web.ws_handler import WebSocketManager
@@ -30,10 +30,8 @@ LOGGER = logging.getLogger(__name__)
 @owner_only
 async def endpoint_exit(request: Request) -> Response:
     """Apaga el proceso completo; `main` detiene el bot al cerrar el servidor."""
-    services = get_services(request)
-    session = get_session(request)
-    actor = get_visitor(request, services).as_actor(session.account, session.id)
-    await services.audit.record(AuditEvent(actor, Action.SHUT_DOWN))
+    audit = get_services(request).audit
+    await audit.record(AuditEvent(get_actor(request), Action.SHUT_DOWN))
     LOGGER.info("Apagando bot-tv desde la web...")
     response = _ok({"message": "Apagando bot..."})
     response.headers["Connection"] = "close"
@@ -70,7 +68,7 @@ async def endpoint_exit(request: Request) -> Response:
 
 async def endpoint_create_clip(request: Request) -> Response:
     bot = get_bot(request)
-    result = await action_create_clip(bot)
+    result = await action_create_clip(bot, get_actor(request))
     if isinstance(result, str):
         return _err(result)
     return _ok({"url": result.url, "broadcaster_name": result.broadcaster_name})

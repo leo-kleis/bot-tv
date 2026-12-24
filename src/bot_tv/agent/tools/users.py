@@ -12,7 +12,6 @@ from bot_tv.agent.tools._helpers import (
     handle_tool_error,
     normalize_role_filter,
     normalize_username,
-    require_broadcaster_id,
 )
 
 if TYPE_CHECKING:
@@ -38,12 +37,8 @@ def build_user_tools(bot: Bot) -> list[AgentToolFn]:
             return user_err or "El nombre de usuario no puede estar vacío."
 
         try:
-            channel_id, ch_err = await require_broadcaster_id(bot)
-            if ch_err or channel_id is None:
-                return ch_err or "No hay ningún canal configurado en el bot."
-
             row = await bot.user_repo.get_user_detail_by_name(
-                clean_username, channel_id, cache=bot.ready_user_cache
+                clean_username, cache=bot.ready_user_cache
             )
 
             if not row:
@@ -87,15 +82,10 @@ def build_user_tools(bot: Bot) -> list[AgentToolFn]:
             clean_search = None
 
         try:
-            channel_id, ch_err = await require_broadcaster_id(bot)
-            if ch_err or channel_id is None:
-                return ch_err or "No hay ningún canal configurado en el bot."
             safe_limit = clamp_limit(limit)
             safe_offset = clamp_offset(offset)
 
             rows, _ = await bot.user_repo.list_users_with_filters(
-                channel_id=channel_id,
-                broadcaster_id=channel_id,
                 role=clean_role,
                 username_search=clean_search,
                 limit=safe_limit,

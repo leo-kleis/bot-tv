@@ -22,10 +22,12 @@ from bot_tv.components.clip_component import ClipComponent
 from bot_tv.components.followers_component import FollowersComponent
 from bot_tv.components.stream_component import StreamComponent
 from bot_tv.components.twitch_events_component import TwitchEventsComponent
+from bot_tv.context import AccountContext
 from bot_tv.database import (
     AnalyticsRepository,
     ChannelUserRepository,
     ChatRepository,
+    OwnershipRepository,
     SettingsRepository,
     TokenRepository,
     UserMemoryCache,
@@ -35,9 +37,12 @@ from bot_tv.event_bus import EventBus
 from bot_tv.irc import TwitchIRCClient
 
 if TYPE_CHECKING:
+    from uuid import UUID
+
     from twitchio.eventsub import SubscriptionPayload
 
     from bot_tv.agent.client import TalkAgent
+    from bot_tv.audit import AuditLog
     from bot_tv.config import TwitchApp
 
 LOGGER = logging.getLogger(__name__)
@@ -58,13 +63,16 @@ class Bot(commands.Bot):
     def __init__(
         self,
         *,
+        account_id: UUID,
         database: asyncpg.Pool,
+        audit: AuditLog,
         twitch_app: TwitchApp,
         broadcaster: Account,
         bot_account: Account | None,
         event_bus: EventBus,
     ) -> None:
         self.database = database
+        self.audit = audit
         self.broadcaster = broadcaster
         self.bot_account = bot_account
         # La cuenta con que la app lee, escribe y modera.
@@ -84,14 +92,16 @@ class Bot(commands.Bot):
 
         self.current_stream_id: str | None = None
 
-        # Instanciar repositorios y caché de memoria
-        self.user_cache = UserMemoryCache()
+        # Todo lo que este bot lee o guarda es de esta cuenta y de este canal.
+        self.context = context = AccountContext(account_id, broadcaster.user_id)
+        self.user_cache = UserMemoryCache(context)
         self.token_repo = TokenRepository(database)
-        self.user_repo = UserRepository(database)
-        self.chat_repo = ChatRepository(database)
-        self.channel_user_repo = ChannelUserRepository(database)
-        self.settings_repo = SettingsRepository(database)
-        self.analytics_repo = AnalyticsRepository(database)
+        self.user_repo = UserRepository(database, context)
+        self.chat_repo = ChatRepository(database, context)
+        self.channel_user_repo = ChannelUserRepository(database, context)
+        self.settings_repo = SettingsRepository(database, context)
+        self.analytics_repo = AnalyticsRepository(database, context)
+        self.ownership_repo = OwnershipRepository(database, context)
 
         super().__init__(
             client_id=twitch_app.client_id,
@@ -224,6 +234,7 @@ class Bot(commands.Bot):
         """Guarda cada renovación: Twitch puede cambiar también el de renovar."""
         try:
             await self.token_repo.update_tokens(
+                self.context.account_id,
                 payload.user_id,
                 payload.token,
                 payload.refresh_token,

@@ -1,6 +1,7 @@
 import { queryOptions } from '@tanstack/react-query';
 import { z } from 'zod';
 
+import { saveFile } from '@/lib/download';
 import { withIdentity } from '@/lib/identity';
 
 import { apiGet, apiPost, ignoredSchema } from './client';
@@ -67,17 +68,12 @@ export function createOwner(data: { email: string; password: string }): Promise<
 
 const MASTER_KEY_FILE = 'bot-tv-clave-maestra.txt';
 
-/** Descarga la copia de la clave maestra. No pasa por ningún otro lugar de la página. */
+/** Descarga la copia de la clave maestra. */
 export async function downloadMasterKey(): Promise<void> {
   const { text } = await withIdentity(() =>
     apiPost('/api/install/key-copy', {}, z.object({ text: z.string() }))
   );
-  const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = MASTER_KEY_FILE;
-  link.click();
-  URL.revokeObjectURL(url);
+  saveFile(new Blob([text], { type: 'text/plain' }), MASTER_KEY_FILE);
 }
 
 export function saveTwitchApp(data: {

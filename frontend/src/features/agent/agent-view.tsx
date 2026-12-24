@@ -1,12 +1,17 @@
-import { useIsMutating, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bot, Trash2 } from 'lucide-react';
 import { useRef, useState } from 'react';
 
 import { agentUsageQuery, askAgent, clearAgentChat } from '@/api/agent';
+import { preferencesQuery } from '@/api/preferences';
 import { Composer } from '@/components/composer';
 import { DisplaySettings } from '@/components/display-settings';
+import { Notice } from '@/components/notice';
 import { Tip } from '@/components/tip';
 import { Button } from '@/components/ui/button';
+import { ViewLink } from '@/components/view-link';
+import { INLINE_LINK } from '@/lib/link';
+import { SETTINGS_PATHS } from '@/lib/paths';
 import { dispatch, notify, useLive } from '@/live';
 
 import { Conversation } from './conversation';
@@ -41,6 +46,7 @@ export function AgentView() {
   const feedRef = useRef<HTMLDivElement>(null);
   const hasConversation = useLive(state => state.agentConversations.length > 0);
   const { ask, isAsking } = useAskAgent();
+  const isKeyMissing = useQuery(preferencesQuery()).data?.gemini_key_saved_at === null;
 
   const clear = useMutation({
     mutationFn: clearAgentChat,
@@ -79,6 +85,17 @@ export function AgentView() {
 
       <Conversation ref={feedRef} />
 
+      {isKeyMissing && (
+        <div className="px-4 pb-3 short:px-3 short:pb-2">
+          <Notice tone="warning">
+            Para responder, el agente necesita tu clave de Gemini.{' '}
+            <ViewLink to={SETTINGS_PATHS.agent} className={INLINE_LINK}>
+              Agregarla
+            </ViewLink>
+          </Notice>
+        </div>
+      )}
+
       <Composer
         multiline
         value={text}
@@ -91,7 +108,7 @@ export function AgentView() {
         placeholder="Pregunta algo al agente..."
         sendLabel="Enviar mensaje al agente"
         busy={isAsking}
-        canSend={text.trim() !== ''}
+        canSend={text.trim() !== '' && !isKeyMissing}
         toolbar={<ModelPicker disabled={isAsking} />}
       />
     </div>

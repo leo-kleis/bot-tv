@@ -73,6 +73,8 @@ const textSize = createStoredValue<number>(
   String
 );
 const hideBots = createStoredValue<boolean>('hide-bot-messages', raw => raw === 'true', String);
+/** Lo de este navegador es de una cuenta. Sin esto, es lo que se eligió antes de que hubiera. */
+const isOfAccount = createStoredValue<boolean>('reading-of-account', raw => raw === 'true', String);
 
 function parseList(raw: string | null): readonly string[] {
   try {
@@ -99,9 +101,52 @@ export function startTextSize(): void {
   textSize.subscribe(applyTextSize);
 }
 
+export interface Reading {
+  textSize: number;
+  hideBots: boolean;
+}
+
+export const NOTHING_CHOSEN: Reading = { textSize: TEXT_SIZE.default, hideBots: false };
+
+let onReadingChanged: ((reading: Reading) => void) | null = null;
+
+function getReading(): Reading {
+  return { textSize: textSize.get(), hideBots: hideBots.get() };
+}
+
+function reportReading(): void {
+  isOfAccount.set(true);
+  onReadingChanged?.(getReading());
+}
+
+/** Avisa de lo que la persona cambia aquí. Lo que cambia en otra pestaña lo avisa esa. */
+export function watchReading(listener: (reading: Reading) => void): void {
+  onReadingChanged = listener;
+}
+
+/** Deja lo que la cuenta tiene guardado, que manda sobre lo de este navegador. */
+export function applyReading(reading: Reading): void {
+  textSize.set(clampTextSize(reading.textSize));
+  hideBots.set(reading.hideBots);
+  isOfAccount.set(true);
+}
+
+/** Al salir: la próxima persona de este navegador no recibe lo de esta. */
+export function forgetReading(): void {
+  applyReading(NOTHING_CHOSEN);
+}
+
+/** Lo elegido en este navegador antes de que lo guardara una cuenta. null si nunca cambió nada. */
+export function getEarlierReading(): Reading | null {
+  if (isOfAccount.get()) return null;
+  const reading = getReading();
+  return reading.textSize !== TEXT_SIZE.default || reading.hideBots ? reading : null;
+}
+
 /** Tamaño del texto del chat y del agente, en px. */
 export function useTextSize(): [number, (size: number) => void] {
-  return useStoredValue(textSize);
+  const [size, setSize] = useStoredValue(textSize);
+  return [size, next => (setSize(next), reportReading())];
 }
 
 export function useKeysHere(): [readonly string[], (keys: readonly string[]) => void] {
@@ -118,5 +163,6 @@ export function forgetKeyHere(key: string): void {
 }
 
 export function useHideBots(): [boolean, (hide: boolean) => void] {
-  return useStoredValue(hideBots);
+  const [hide, setHide] = useStoredValue(hideBots);
+  return [hide, next => (setHide(next), reportReading())];
 }

@@ -1,6 +1,8 @@
 import { queryOptions } from '@tanstack/react-query';
 import { z } from 'zod';
 
+import { expectSessionEnd } from '@/lib/leave';
+
 import { apiGet, apiPost, ignoredSchema } from './client';
 import type { PasskeyAnswer } from './passkeys';
 
@@ -30,6 +32,22 @@ export function sessionQuery() {
   return queryOptions({
     queryKey: ['session'],
     queryFn: ({ signal }) => apiGet('/api/session', sessionSchema, signal),
+  });
+}
+
+/** Lo que el aviso de privacidad dice de este servidor. */
+const privacySchema = z.object({
+  /** Dónde se piden los datos propios, si quien administra lo definió. */
+  contact: z.string().nullable(),
+  /** Cuánto se guarda la auditoría. */
+  audit_days: z.number(),
+});
+
+export function privacyQuery() {
+  return queryOptions({
+    queryKey: ['privacy'],
+    queryFn: ({ signal }) => apiGet('/api/privacy', privacySchema, signal),
+    staleTime: Infinity,
   });
 }
 
@@ -63,8 +81,15 @@ export function signInWithPasskey(data: PasskeyAnswer): Promise<SignedIn> {
   return apiPost('/api/session/passkey', { ...data }, signedInSchema);
 }
 
-export function signOut(): Promise<unknown> {
-  return apiPost('/api/session/close', {}, ignoredSchema);
+export async function signOut(): Promise<unknown> {
+  // La conexión en vivo se corta antes de la respuesta, y no es que la sesión haya vencido.
+  expectSessionEnd(true);
+  try {
+    return await apiPost('/api/session/close', {}, ignoredSchema);
+  } catch (error) {
+    expectSessionEnd(false);
+    throw error;
+  }
 }
 
 /** Demuestra de nuevo quién es, para un cambio delicado. */

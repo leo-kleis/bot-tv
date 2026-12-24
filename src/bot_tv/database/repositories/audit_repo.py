@@ -89,6 +89,23 @@ class AuditRepository(BaseRepository):
         )
         return [_to_row(row) for row in rows]
 
+    async def get_page_of(
+        self, account_number: int, after_id: int, limit: int
+    ) -> list[AuditRow]:
+        """Lo mismo, solo con lo de una cuenta."""
+        query = f"""
+            SELECT {_COLUMNS} FROM audit_log
+            WHERE account_number = $1 AND id > $2 ORDER BY id LIMIT $3
+        """  # noqa: S608
+        rows = await self._fetch(
+            query,
+            account_number,
+            after_id,
+            limit,
+            context_label="página de una cuenta en la auditoría",
+        )
+        return [_to_row(row) for row in rows]
+
     async def get_checkpoint(self) -> tuple[int, bytes, bytes] | None:
         """Última fila borrada por vencer: su id, su sello y la prueba del registro."""
         row = await self._fetchrow(

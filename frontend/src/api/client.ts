@@ -46,35 +46,38 @@ async function readBody(response: Response): Promise<unknown> {
   }
 }
 
-async function request<S extends z.ZodType>(
-  path: string,
-  schema: S,
-  init: RequestInit
-): Promise<z.output<S>> {
-  let response: Response;
-  let body: unknown;
+/** Espera una respuesta. Un corte de la red llega como `ApiError`. */
+async function orNetworkError<T>(answer: Promise<T>): Promise<T> {
   try {
-    response = await fetch(path, init);
-    body = await readBody(response);
+    return await answer;
   } catch (error) {
     // Una consulta cancelada no es un fallo: TanStack Query la reconoce por su tipo.
     if (isAbort(error)) throw error;
     throw new ApiError(NETWORK_ERROR, 0);
   }
+}
 
-  const envelope = envelopeSchema.safeParse(body);
-  if (!response.ok || !envelope.success || !envelope.data.ok) {
-    const failure = envelope.success ? envelope.data : undefined;
-    if (failure?.code === NO_SESSION_CODE) endSession();
-    throw new ApiError(
-      failure?.error ?? `Error del servidor (HTTP ${response.status}).`,
-      response.status,
-      failure?.code,
-      failure?.until
-    );
-  }
+/** Los datos del sobre, o el fallo que trae. */
+async function openEnvelope(response: Response): Promise<unknown> {
+  const envelope = envelopeSchema.safeParse(await orNetworkError(readBody(response)));
+  if (response.ok && envelope.success && envelope.data.ok) return envelope.data.data;
+  const failure = envelope.success ? envelope.data : undefined;
+  if (failure?.code === NO_SESSION_CODE) endSession();
+  throw new ApiError(
+    failure?.error ?? `Error del servidor (HTTP ${response.status}).`,
+    response.status,
+    failure?.code,
+    failure?.until
+  );
+}
 
-  const parsed = schema.safeParse(envelope.data.data);
+async function request<S extends z.ZodType>(
+  path: string,
+  schema: S,
+  init: RequestInit
+): Promise<z.output<S>> {
+  const response = await orNetworkError(fetch(path, init));
+  const parsed = schema.safeParse(await openEnvelope(response));
   if (!parsed.success) {
     console.warn(`Respuesta inesperada de ${path}`, z.prettifyError(parsed.error));
     throw new ApiError(UNEXPECTED_DATA, response.status);
@@ -113,6 +116,13 @@ export function apiPost<S extends z.ZodType>(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
+}
+
+/** Pide un archivo. Si algo falla, el servidor responde con el sobre de siempre. */
+export async function apiDownload(path: string): Promise<Blob> {
+  const response = await orNetworkError(fetch(path, { method: 'POST' }));
+  if (!response.ok) await openEnvelope(response);
+  return orNetworkError(response.blob());
 }
 
 /** Lee un servicio externo (emotes). Si falla, la app sigue sin esos datos. */

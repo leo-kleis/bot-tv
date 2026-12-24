@@ -3,39 +3,39 @@ from __future__ import annotations
 import time
 from typing import TYPE_CHECKING
 
-from bot_tv.database.repositories.base import BaseRepository
+from bot_tv.database.repositories.base import AccountDataRepository
 
 if TYPE_CHECKING:
     import asyncpg
+
+    from bot_tv.context import AccountContext
 
 _API_LOG_RETENTION_SECONDS = 86_400.0
 _API_LOG_PURGE_INTERVAL_SECONDS = 3_600.0
 
 
-class SettingsRepository(BaseRepository):
-    """Repositorio para gestionar las tablas app_settings y api_consumption_log."""
+class SettingsRepository(AccountDataRepository):
+    """El agente de una cuenta: el modelo que eligió y lo que ha consumido."""
 
-    def __init__(self, db: asyncpg.Pool) -> None:
-        super().__init__(db)
+    def __init__(self, db: asyncpg.Pool, context: AccountContext) -> None:
+        super().__init__(db, context)
         self._last_log_purge_monotonic: float | None = None
 
-    async def get_setting(self, key: str, default: str) -> str:
-        """Obtiene un valor de configuración de la base de datos."""
+    async def get_agent_model(self) -> str | None:
+        """Modelo que eligió la cuenta. None si no ha elegido uno."""
         row = await self._fetchrow(
-            "SELECT value FROM app_settings WHERE key = $1",
-            key,
-            context_label="get_setting",
+            "SELECT agent_model FROM accounts WHERE id = $1",
+            self._account_id,
+            context_label="get_agent_model",
         )
-        return str(row["value"]) if row else default
+        return row["agent_model"] if row else None
 
-    async def set_setting(self, key: str, value: str) -> None:
-        """Guarda o actualiza un valor de configuración."""
+    async def set_agent_model(self, model: str) -> None:
         await self._execute(
-            "INSERT INTO app_settings (key, value) VALUES ($1, $2) "
-            "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value",
-            key,
-            value,
-            context_label="set_setting",
+            "UPDATE accounts SET agent_model = $2 WHERE id = $1",
+            self._account_id,
+            model,
+            context_label="set_agent_model",
         )
 
     async def log_api_consumption(
@@ -52,13 +52,14 @@ class SettingsRepository(BaseRepository):
             cutoff = time.time() - _API_LOG_RETENTION_SECONDS
             query = """
                 WITH purged AS (
-                    DELETE FROM api_consumption_log WHERE timestamp <= $4
+                    DELETE FROM api_consumption_log WHERE timestamp <= $5
                 )
-                INSERT INTO api_consumption_log (model, timestamp, type)
-                VALUES ($1, $2, $3)
+                INSERT INTO api_consumption_log (account_id, model, timestamp, type)
+                VALUES ($1, $2, $3, $4)
             """
             await self._execute(
                 query,
+                self._account_id,
                 model,
                 timestamp,
                 type_str,
@@ -69,8 +70,9 @@ class SettingsRepository(BaseRepository):
             return
 
         await self._execute(
-            "INSERT INTO api_consumption_log (model, timestamp, type) "
-            "VALUES ($1, $2, $3)",
+            "INSERT INTO api_consumption_log (account_id, model, timestamp, type) "
+            "VALUES ($1, $2, $3, $4)",
+            self._account_id,
             model,
             timestamp,
             type_str,
@@ -78,7 +80,7 @@ class SettingsRepository(BaseRepository):
         )
 
     async def get_api_consumption_history(self) -> list[tuple[str, float, str]]:
-        """Obtiene el historial de consumo de API de las últimas 24 horas."""
+        """Obtiene el consumo de la cuenta en las últimas 24 horas."""
         cutoff = time.time() - _API_LOG_RETENTION_SECONDS
         query = """
             WITH purged AS (
@@ -86,12 +88,13 @@ class SettingsRepository(BaseRepository):
             )
             SELECT model, timestamp, type
             FROM api_consumption_log
-            WHERE timestamp > $1
+            WHERE timestamp > $1 AND account_id = $2
             ORDER BY timestamp ASC
         """
         rows = await self._fetch(
             query,
             cutoff,
+            self._account_id,
             context_label="get_api_consumption_history",
         )
         self._last_log_purge_monotonic = time.monotonic()

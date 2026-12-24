@@ -34,6 +34,8 @@ class SettingName(StrEnum):
     PUBLIC_URL = "public_url"
     AUDIT_RETENTION_DAYS = "audit_retention_days"
     LOG_RETENTION_DAYS = "log_retention_days"
+    # Dónde se piden los datos propios. Es público: lo muestra el aviso de privacidad.
+    PRIVACY_CONTACT = "privacy_contact"
     INSTALL_STEP = "install_step"
 
 
@@ -172,6 +174,10 @@ class ServerSettings:
     def install_step(self) -> str | None:
         """Paso en que quedó la instalación. Sin ninguno, ya terminó."""
         return self._values.get(SettingName.INSTALL_STEP)
+
+    @property
+    def privacy_contact(self) -> str | None:
+        return self._values.get(SettingName.PRIVACY_CONTACT)
 
     @property
     def audit_retention(self) -> timedelta:

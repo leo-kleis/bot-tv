@@ -8,7 +8,7 @@ import twitchio
 from twitchio.ext import commands
 
 from bot_tv.events import ClipCreatedEvent
-from bot_tv.utils.colors import AMARILLO, RESET, ROJO, VERDE
+from bot_tv.utils.colors import AMARILLO, RESET, VERDE
 
 if TYPE_CHECKING:
     from bot_tv.bot import Bot
@@ -23,14 +23,13 @@ class ClipComponent(commands.Component):
         self.bot = bot
         self._clip_en_progreso = False
 
-    async def hacer_clip(self, raise_on_error: bool = False) -> ClipCreatedEvent | None:
-        """Llama a la API de Twitch para crear un clip y emite ClipCreatedEvent."""
+    async def hacer_clip(self) -> ClipCreatedEvent:
+        """Llama a la API de Twitch para crear un clip y emite ClipCreatedEvent.
+
+        Si no se puede, falla con un mensaje que se puede mostrar.
+        """
         if self._clip_en_progreso:
-            msg = "Ya hay un clip creándose en este momento."
-            LOGGER.warning("%s%s%s", AMARILLO, msg, RESET)
-            if raise_on_error:
-                raise RuntimeError(msg)
-            return None
+            raise RuntimeError("Ya hay un clip creándose en este momento.")
 
         self._clip_en_progreso = True
         try:
@@ -44,84 +43,23 @@ class ClipComponent(commands.Component):
                 isinstance(stream_comp, StreamComponent)
                 and not stream_comp._stream_online
             ):
-                LOGGER.error(
-                    "%sEl canal no está en vivo. No se puede crear un clip.%s",
-                    ROJO,
-                    RESET,
-                )
-                if raise_on_error:
-                    raise ValueError("El canal no está en vivo.")
-                return None
+                raise ValueError("El canal no está en vivo.")
 
-            # 1. Buscar a nuestro propio broadcaster (dueño del canal a clipear)
-            channels = await self.bot.get_channels()
-
-            if not channels:
-                LOGGER.error(
-                    "%sNo se encontró la cuenta del CANAL para hacer el clip.%s",
-                    ROJO,
-                    RESET,
-                )
-                if raise_on_error:
-                    raise ValueError(
-                        "No se encontró la cuenta del canal para hacer el clip."
-                    )
-                return None
-
-            broadcaster_id = channels[0]["user_id"]
-            broadcaster_name = channels[0]["username"]
-
-            # 2. Obtener el partial_user para usarlo en el llamado
+            channel = self.bot.broadcaster
             canal_user = twitchio.PartialUser(
-                id=broadcaster_id,
-                name=broadcaster_name,
-                http=self.bot.twitch_http,
+                id=channel.user_id, name=channel.username, http=self.bot.twitch_http
             )
-
-            # 3. Llamar a create_clip
-            # token_for recibe el user_id del broadcaster para que TwitchIO
-            # busque su token almacenado internamente (requiere scope clips:edit).
-            clip = await canal_user.create_clip(token_for=broadcaster_id)
-
-            if not clip:
-                LOGGER.error("%sTwitch no devolvió ningún clip válido.%s", ROJO, RESET)
-                if raise_on_error:
-                    raise ValueError("Twitch no devolvió ningún clip válido.")
-                return None
-
-            # 4. Extraemos la URL (por defecto, Twitch y TwitchIO devuelven edit_url)
-            edit_url = getattr(clip, "edit_url", None)
-            clip_id = getattr(clip, "id", "Desconocido")
-
-            if isinstance(clip, dict) and not edit_url:
-                edit_url = clip.get("edit_url")
-                clip_id = clip.get("id", clip_id)
-
-            url_final = edit_url if edit_url else f"https://clips.twitch.tv/{clip_id}"
-
-            LOGGER.info("%s¡Clip creado con éxito!%s URL: %s", VERDE, RESET, url_final)
+            # El token es el del streamer: es el que tiene el permiso clips:edit.
+            clip = await canal_user.create_clip(token_for=channel.user_id)
+            url = clip.edit_url or f"https://clips.twitch.tv/{clip.id}"
+            LOGGER.info("%s¡Clip creado con éxito!%s URL: %s", VERDE, RESET, url)
 
             event = ClipCreatedEvent(
                 timestamp=datetime.now().isoformat(),
-                url=url_final,
-                broadcaster_name=broadcaster_name,
+                url=url,
+                broadcaster_name=channel.username,
             )
             await self.bot.event_bus.emit(event)
             return event
-
-        except twitchio.HTTPException as e:
-            LOGGER.error(
-                "%sFallo al crear el clip en Twitch. Revisa la consola.%s", ROJO, RESET
-            )
-            if e.status in (401, 403, 400):
-                LOGGER.error("Error de la API (%s)", e.status)
-            if raise_on_error:
-                raise
-            return None
-        except Exception as e:
-            LOGGER.exception("Error inesperado al crear el clip: %s", e)
-            if raise_on_error:
-                raise
-            return None
         finally:
             self._clip_en_progreso = False

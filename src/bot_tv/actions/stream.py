@@ -3,11 +3,15 @@
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 import twitchio
 
+from bot_tv.actions._helpers import get_channel
+from bot_tv.audit import Action, Actor
+
 if TYPE_CHECKING:
+    from bot_tv.audit.events import DetailValue
     from bot_tv.bot import Bot
 
 LOGGER = logging.getLogger(__name__)
@@ -45,45 +49,64 @@ async def action_search_categories(bot: Bot, query: str) -> list[dict[str, str]]
 
 async def action_update_channel_info(
     bot: Bot,
+    actor: Actor,
     title: str | None = None,
     category_id: str | None = None,
-) -> dict[str, Any]:
-    """Actualiza el título y/o la categoría del canal en Twitch."""
-    channels = await bot.get_channels()
-    if not channels:
-        return {"ok": False, "error": "No hay canales configurados para el bot."}
+    *,
+    by_agent: bool = False,
+) -> str | None:
+    """Actualiza el título y/o la categoría del canal en Twitch.
 
-    channel_id = channels[0]["user_id"]
+    Retorna por qué no se pudo, o None si se hizo.
+    """
+    title = title.strip() or None if title else None
+    category_id = category_id.strip() or None if category_id else None
+    if title is None and category_id is None:
+        return "No se especificaron cambios de título o categoría."
 
+    detail: dict[str, DetailValue] = {"by_agent": True} if by_agent else {}
+    if title is not None:
+        detail["title"] = title
+    if category_id is not None:
+        detail["category_id"] = category_id
+    detail |= await _describe_previous(bot, title, category_id)
+
+    async with bot.audit.action(
+        actor, Action.UPDATE_STREAM, target=bot.broadcaster.username, detail=detail
+    ) as step:
+        try:
+            await get_channel(bot).modify_channel(title=title, game_id=category_id)
+        except twitchio.HTTPException as e:
+            LOGGER.error(
+                "Fallo al actualizar canal en Twitch (HTTP %s): %s", e.status, e
+            )
+            error = f"Error de Twitch (HTTP {e.status}): {e}"
+            step.refuse(error)
+            return error
+        except Exception as e:
+            LOGGER.exception("Error inesperado al actualizar canal en Twitch: %s", e)
+            step.fail(type(e).__name__)
+            return f"Error inesperado: {e}"
+    LOGGER.info(
+        "Información del canal actualizada en Twitch: title=%s, game_id=%s",
+        title,
+        category_id,
+    )
+    return None
+
+
+async def _describe_previous(
+    bot: Bot, title: str | None, category_id: str | None
+) -> dict[str, DetailValue]:
+    """Lo que había antes, para el registro. Sin respuesta, el cambio sigue igual."""
     try:
-        clean_title = title.strip() if title is not None and title.strip() else None
-        clean_category_id = (
-            category_id.strip()
-            if category_id is not None and category_id.strip()
-            else None
-        )
-
-        if clean_title is None and clean_category_id is None:
-            return {
-                "ok": False,
-                "error": "No se especificaron cambios de título o categoría.",
-            }
-
-        partial = twitchio.PartialUser(id=channel_id, http=bot.twitch_http)
-        await partial.modify_channel(
-            title=clean_title,
-            game_id=clean_category_id,
-        )
-        LOGGER.info(
-            "Información del canal %s actualizada en Twitch: title=%s, game_id=%s",
-            channel_id,
-            clean_title,
-            clean_category_id,
-        )
-        return {"ok": True}
-    except twitchio.HTTPException as e:
-        LOGGER.error("Fallo al actualizar canal en Twitch (HTTP %s): %s", e.status, e)
-        return {"ok": False, "error": f"Error de Twitch (HTTP {e.status}): {e}"}
+        info = await bot.fetch_channel(broadcaster_id=bot.broadcaster.user_id)
     except Exception as e:
-        LOGGER.exception("Error inesperado al actualizar canal en Twitch: %s", e)
-        return {"ok": False, "error": f"Error inesperado: {e}"}
+        LOGGER.warning("No se supo qué título había antes: %s", type(e).__name__)
+        return {}
+    previous: dict[str, DetailValue] = {}
+    if info and title is not None:
+        previous["title_before"] = info.title
+    if info and category_id is not None:
+        previous["category_before"] = info.game_name
+    return previous

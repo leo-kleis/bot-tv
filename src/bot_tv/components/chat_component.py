@@ -29,7 +29,7 @@ class ChatComponent(commands.Component):
     def __init__(self, bot: Bot) -> None:
         self.bot = bot
         self._verified_avatars: set[str] = set()
-        self._checked_follows: set[tuple[str, str]] = set()
+        self._checked_follows: set[str] = set()
         self._inflight_enrich: set[str] = set()
         self._enrich_sem = asyncio.Semaphore(5)
         self._tasks: set[asyncio.Task[None]] = set()
@@ -53,7 +53,6 @@ class ChatComponent(commands.Component):
     ) -> None:
         """Persiste datos en PostgreSQL y enriquece avatar/follow en segundo plano."""
         chatter = payload.chatter
-        broadcaster_id = payload.broadcaster.id
 
         try:
             await self.bot.user_repo.upsert_user(
@@ -64,7 +63,6 @@ class ChatComponent(commands.Component):
             )
 
             await self.bot.channel_user_repo.upsert_channel_user_roles(
-                broadcaster_id,
                 user_id,
                 is_moderator=chatter.moderator,
                 is_vip=chatter.vip,
@@ -74,7 +72,6 @@ class ChatComponent(commands.Component):
 
             if not es_bot:
                 await self.bot.chat_repo.save_chat_message(
-                    broadcaster_id,
                     user_id,
                     payload.text,
                     msg_id=msg_id,
@@ -124,24 +121,20 @@ class ChatComponent(commands.Component):
                             )
 
                     # Verificar follow_info si no está en caché y no fue consultado aún
-                    follow_key = (broadcaster_id, user_id)
                     cache = self.bot.ready_user_cache
                     cached_roles = (
-                        cache.get_user_roles(user_id, broadcaster_id)
-                        if cache is not None
-                        else None
+                        cache.get_user_roles(user_id) if cache is not None else None
                     )
                     if (
                         not cached_roles or not cached_roles.get("followed_at")
-                    ) and follow_key not in self._checked_follows:
+                    ) and user_id not in self._checked_follows:
                         if len(self._checked_follows) > _MAX_VERIFIED_CACHE:
                             self._checked_follows.clear()
-                        self._checked_follows.add(follow_key)
+                        self._checked_follows.add(user_id)
                         try:
                             follow = await chatter.follow_info()
                             if follow and follow.followed_at:
                                 await self.bot.channel_user_repo.set_user_follow_status(
-                                    broadcaster_id,
                                     user_id,
                                     follow.followed_at.isoformat(),
                                     cache=self.bot.ready_user_cache,
@@ -181,9 +174,7 @@ class ChatComponent(commands.Component):
         r, g, b = get_chatter_rgb(hex_str, username)
 
         if cache is not None:
-            role = cache.get_display_role(
-                user_id, payload.broadcaster.id, self.bot.separate_bot_id
-            )
+            role = cache.get_display_role(user_id, self.bot.separate_bot_id)
         elif user_id == payload.broadcaster.id:
             role = "Broadcaster"
         elif es_bot:

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { EXPIRED_PARAM, leaveTo, RETURN_PARAM, safeReturnPath } from '@/lib/leave';
+import { DELETED_PARAM, EXPIRED_PARAM, leaveTo, RETURN_PARAM, safeReturnPath } from '@/lib/leave';
 import { PATHS, SETTINGS_PATHS } from '@/lib/paths';
 
 const RESULT_PARAM = 'resultado';
@@ -11,9 +11,7 @@ const VIEW_NAMES: Record<string, string> = {
   [PATHS.analytics]: 'Analíticas',
   [PATHS.community]: 'Comunidad',
   [PATHS.agent]: 'Agente',
-  [SETTINGS_PATHS.account]: 'Configuración',
-  [SETTINGS_PATHS.security]: 'Configuración',
-  [SETTINGS_PATHS.twitch]: 'Configuración',
+  ...Object.fromEntries(Object.values(SETTINGS_PATHS).map(path => [path, 'Configuración'])),
 };
 
 interface SignInParams {
@@ -21,6 +19,8 @@ interface SignInParams {
   /** Nombre de la vista a la que se vuelve; null si es el inicio. */
   returnName: string | null;
   isExpired: boolean;
+  /** Se acaba de borrar la cuenta. "servidor" si era la de quien administra. */
+  deleted: string | null;
   /** Cómo terminó la ida a Twitch, si se viene de ahí. */
   result: string | null;
 }
@@ -39,6 +39,7 @@ export function useSignInParams(): SignInParams {
       returnTo,
       returnName: VIEW_NAMES[returnTo] ?? null,
       isExpired: query.has(EXPIRED_PARAM),
+      deleted: query.get(DELETED_PARAM),
       result: query.get(RESULT_PARAM),
     };
   });

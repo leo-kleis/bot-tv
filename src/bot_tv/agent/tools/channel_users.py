@@ -10,7 +10,6 @@ from bot_tv.agent.tools._helpers import (
     handle_tool_error,
     normalize_non_empty,
     normalize_username,
-    require_broadcaster_id,
 )
 
 if TYPE_CHECKING:
@@ -27,10 +26,7 @@ def build_channel_user_tools(bot: Bot) -> list[AgentToolFn]:
     async def get_channel_user_stats() -> str:
         """Obtiene estadísticas generales sobre los seguidores en la base de datos."""
         try:
-            channel_id, ch_err = await require_broadcaster_id(bot)
-            if ch_err or channel_id is None:
-                return ch_err or "No hay ningún canal configurado en el bot."
-            row = await bot.channel_user_repo.get_follower_stats(channel_id)
+            row = await bot.channel_user_repo.get_follower_stats()
             if not row:
                 return "No hay datos de seguidores registrados en la base de datos."
 
@@ -65,12 +61,8 @@ def build_channel_user_tools(bot: Bot) -> list[AgentToolFn]:
             return term_err or "El parámetro 'search_term' no puede estar vacío."
 
         try:
-            channel_id, ch_err = await require_broadcaster_id(bot)
-            if ch_err or channel_id is None:
-                return ch_err or "No hay ningún canal configurado en el bot."
             safe_limit = clamp_limit(limit)
             rows = await bot.channel_user_repo.search_followers(
-                channel_id=channel_id,
                 search_term=clean_term,
                 active_only=active_only,
                 limit=safe_limit,
@@ -102,11 +94,8 @@ def build_channel_user_tools(bot: Bot) -> list[AgentToolFn]:
             return user_err or "El nombre de usuario no puede estar vacío."
 
         try:
-            channel_id, ch_err = await require_broadcaster_id(bot)
-            if ch_err or channel_id is None:
-                return ch_err or "No hay ningún canal configurado en el bot."
             row = await bot.user_repo.get_user_detail_by_name(
-                clean_username, channel_id, cache=bot.ready_user_cache
+                clean_username, cache=bot.ready_user_cache
             )
             if not row:
                 return (
@@ -132,12 +121,9 @@ def build_channel_user_tools(bot: Bot) -> list[AgentToolFn]:
                 (por defecto True).
         """
         try:
-            channel_id, ch_err = await require_broadcaster_id(bot)
-            if ch_err or channel_id is None:
-                return ch_err or "No hay ningún canal configurado en el bot."
             safe_limit = clamp_limit(limit)
             rows = await bot.channel_user_repo.get_recent_followers(
-                channel_id=channel_id, limit=safe_limit, active_only=active_only
+                limit=safe_limit, active_only=active_only
             )
 
             suffix = " activos" if active_only else ""
@@ -161,13 +147,8 @@ def build_channel_user_tools(bot: Bot) -> list[AgentToolFn]:
             limit: Cantidad de usuarios a mostrar.
         """
         try:
-            channel_id, ch_err = await require_broadcaster_id(bot)
-            if ch_err or channel_id is None:
-                return ch_err or "No hay ningún canal configurado en el bot."
             safe_limit = clamp_limit(limit)
-            rows = await bot.channel_user_repo.get_recent_unfollowers(
-                channel_id=channel_id, limit=safe_limit
-            )
+            rows = await bot.channel_user_repo.get_recent_unfollowers(limit=safe_limit)
 
             if not rows:
                 return (

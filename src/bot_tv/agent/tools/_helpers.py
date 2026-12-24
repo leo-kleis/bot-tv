@@ -12,9 +12,11 @@ import twitchio
 from bot_tv.utils.formatting import format_date
 
 if TYPE_CHECKING:
-    from bot_tv.bot import Bot
+    from bot_tv.audit import Actor
 
 type AgentToolFn = Callable[..., Any]
+# A nombre de quién actúa una herramienta: quien hizo la pregunta en curso.
+type AskerFn = Callable[[], Actor]
 
 DEFAULT_TOOL_LIMIT: Final[int] = 10
 MAX_TOOL_LIMIT: Final[int] = 100
@@ -46,19 +48,6 @@ def sanitize_untrusted_text(text: str | None) -> str:
     if not text:
         return ""
     return html.escape(text, quote=False)
-
-
-async def get_broadcaster_id(bot: Bot) -> str:
-    """Obtiene el ID del canal del streamer."""
-    return bot.broadcaster.user_id
-
-
-async def require_broadcaster_id(bot: Bot) -> tuple[str | None, str | None]:
-    """Obtiene el ID del broadcaster o retorna un error legible si falta."""
-    channel_id = await get_broadcaster_id(bot)
-    if not channel_id:
-        return None, "No hay ningún canal configurado en el bot."
-    return channel_id, None
 
 
 def clamp_limit(limit: int, *, minimum: int = 1, maximum: int = MAX_TOOL_LIMIT) -> int:

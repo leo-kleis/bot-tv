@@ -2,8 +2,9 @@ import { queryOptions } from '@tanstack/react-query';
 import { z } from 'zod';
 
 import { withIdentity } from '@/lib/identity';
+import { expectSessionEnd } from '@/lib/leave';
 
-import { apiGet, apiPost, ignoredSchema, listOf } from './client';
+import { apiDownload, apiGet, apiPost, ignoredSchema, listOf } from './client';
 
 const meSchema = z.object({
   email: z.string(),
@@ -36,6 +37,24 @@ export type Protection = 'only_strong_sign_in' | 'code_on_new_device';
 
 export function changeProtection(data: { name: Protection; on: boolean }): Promise<unknown> {
   return withIdentity(() => apiPost('/api/me/protection', data, ignoredSchema));
+}
+
+/** Un ZIP con todo lo de la cuenta, sin claves. */
+export function exportData(): Promise<Blob> {
+  return withIdentity(() => apiDownload('/api/me/export'));
+}
+
+/** Borra la cuenta y todo lo suyo. El servidor pide escribir el correo. */
+export function deleteAccount(email: string): Promise<unknown> {
+  return withIdentity(async () => {
+    expectSessionEnd(true);
+    try {
+      return await apiPost('/api/me/delete', { email }, ignoredSchema);
+    } catch (error) {
+      expectSessionEnd(false);
+      throw error;
+    }
+  });
 }
 
 const deviceSchema = z.object({

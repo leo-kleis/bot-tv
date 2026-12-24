@@ -152,18 +152,24 @@ class TokenRepository(BaseRepository):
             )
 
     async def update_tokens(
-        self, user_id: str, token: str, refresh: str, scopes: Collection[str]
+        self,
+        account_id: UUID,
+        user_id: str,
+        token: str,
+        refresh: str,
+        scopes: Collection[str],
     ) -> None:
         """Guarda la renovación que hizo Twitch de los tokens de una cuenta."""
         await self._execute(
             """
             UPDATE tokens SET token = $2, refresh = $3, scopes = $4
-            WHERE user_id = $1 AND role IS NOT NULL
+            WHERE user_id = $1 AND account_id = $5 AND role IS NOT NULL
             """,
             user_id,
             _seal(user_id, "token", token),
             _seal(user_id, "refresh", refresh),
             sorted(scopes),
+            account_id,
             context_label="guardar tokens renovados",
         )
 

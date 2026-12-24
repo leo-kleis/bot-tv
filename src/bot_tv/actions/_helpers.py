@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import twitchio
+
+from bot_tv.audit import Action, Actor, AuditEvent, Outcome
 
 if TYPE_CHECKING:
     from bot_tv.bot import Bot
@@ -46,39 +48,33 @@ def format_role_http_error(
     return f"Error de Twitch al {action_label}: {msg_twitch}"
 
 
-async def get_broadcaster_partial(
-    bot: Bot,
-    channel_id: str | None = None,
-    *,
-    empty_error: str = "No hay canales configurados.",
-) -> twitchio.PartialUser | str:
-    """Construye un PartialUser del broadcaster o retorna mensaje de error."""
-    channels = await bot.get_channels()
-    if not channels:
-        return empty_error
-
-    target_id = channel_id or channels[0]["user_id"]
-    target_name = next(
-        (c["username"] for c in channels if c["user_id"] == target_id),
-        channels[0]["username"],
-    )
+def get_channel(bot: Bot) -> twitchio.PartialUser:
+    """El canal de la cuenta: el único sobre el que se actúa."""
     return twitchio.PartialUser(
-        id=target_id,
-        name=target_name,
+        id=bot.broadcaster.user_id,
+        name=bot.broadcaster.username,
         http=bot.twitch_http,
     )
 
 
+async def get_person(bot: Bot, user_id: str) -> dict[str, Any]:
+    """Nombre visible y apodo de una persona conocida. Vacío si no se conoce."""
+    cache = bot.ready_user_cache
+    if cache is not None and (person := cache.get_user(user_id)):
+        return person
+    info = await bot.user_repo.get_users_info([user_id])
+    return dict(info.get(user_id, {}))
+
+
 async def resolve_display_name(bot: Bot, user_id: str, fallback_username: str) -> str:
     """Obtiene el display_name desde caché lista o DB, con fallback al username."""
-    cache = bot.ready_user_cache
-    if cache is not None:
-        cached_user = cache.get_user(user_id)
-        if cached_user and cached_user.get("display_name"):
-            return str(cached_user["display_name"])
-    else:
-        info = await bot.user_repo.get_users_info([user_id])
-        db_name = info.get(user_id, {}).get("display_name")
-        if db_name:
-            return db_name
-    return fallback_username
+    person = await get_person(bot, user_id)
+    return person.get("display_name") or fallback_username
+
+
+async def refuse(
+    bot: Bot, actor: Actor, action: Action, target: str, reason: str
+) -> None:
+    """Deja anotado lo que no llegó a intentarse, y por qué."""
+    detail = {"reason": reason}
+    await bot.audit.record(AuditEvent(actor, action, Outcome.REFUSED, target, detail))

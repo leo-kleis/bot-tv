@@ -23,7 +23,10 @@ CLIENT_SECRET: str = os.getenv("TWITCH_CLIENT_SECRET", "")
 # ==========================================
 # Google Gemini AI
 # ==========================================
-GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "")
+# Pasa una vez a la cuenta de quien administra. Después, cada una pone la suya en
+# Configuración.
+GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "").strip()
+# Modelo con que empieza una cuenta.
 GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-3.1-flash-lite")
 
 # ==========================================
@@ -39,9 +42,9 @@ CORS_ORIGINS: frozenset[str] = frozenset(
     if origin.strip()
 )
 
-# Límite máximo de conexiones WebSocket simultáneas:
+# Pantallas que una cuenta puede tener abiertas a la vez (conexiones WebSocket):
 # - En development (local): 20 conexiones para pruebas multidispositivo
-# - En production (nube/único usuario): 3 conexiones por defecto
+# - En production (nube): 3 conexiones por defecto
 _default_max_ws = "3" if IS_PRODUCTION else "20"
 MAX_WS_CLIENTS: int = max(1, int(os.getenv("MAX_WS_CLIENTS", _default_max_ws)))
 
@@ -53,3 +56,6 @@ _default_idle_sec = "300" if IS_PRODUCTION else "0"
 IDLE_SHUTDOWN_SECONDS: int = max(
     0, int(os.getenv("IDLE_SHUTDOWN_SECONDS", _default_idle_sec))
 )
+# Cuánto sigue en marcha el bot de una cuenta cuando nadie de ella tiene la app abierta.
+# Si el servidor se apaga solo, vale el tiempo de arriba.
+BOT_IDLE_SECONDS: int = 300
