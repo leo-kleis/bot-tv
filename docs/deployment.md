@@ -21,6 +21,7 @@ El sistema define dos perfiles configurables mediante la variable `APP_ENV`:
 | **Caché Estática**    | `no-cache` / revalidación en assets dinámicos                                                                        | Caché inmutable (`immutable, max-age=31536000`) para bundles con hash de Vite         |
 | **Límite WebSocket**  | `MAX_WS_CLIENTS = 20` por cuenta (pruebas multidispositivo en LAN)                                                   | `MAX_WS_CLIENTS = 3` por cuenta (PC, móvil y uno más)                                 |
 | **Auto-Apagado Idle** | `IDLE_SHUTDOWN_SECONDS = 0` (desactivado, permanece encendido)                                                       | `IDLE_SHUTDOWN_SECONDS = 300` (se apaga automáticamente tras 5 min sin clientes WS)   |
+| **Instalación**       | Sin código, salvo que se defina `INSTALL_CODE` | Pide un código: `INSTALL_CODE`, o el de `~/.bot-tv/codigo.txt` |
 | **Proxy Forwarding**  | Acepta `127.0.0.1,::1` por defecto                                                                                   | Configurable mediante `FORWARDED_ALLOW_IPS` para el proxy correspondiente             |
 
 ---

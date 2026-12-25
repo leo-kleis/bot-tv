@@ -23,6 +23,8 @@ export type InstallStep = z.infer<typeof stepSchema>;
 
 const installSchema = z.object({
   step: stepSchema,
+  /** En la red local no se pide el código. */
+  asks_code: z.boolean(),
   /** Dónde está el código; null si no se abrió en el mismo equipo del servidor. */
   code_file: z.string().nullish(),
   has_code_file: z.boolean().optional(),

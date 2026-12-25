@@ -72,16 +72,18 @@ export function InstallPage() {
     else void queryClient.invalidateQueries({ queryKey: INSTALL_KEY });
   }
 
+  const asksCode = data?.asks_code ?? false;
+
   if (isSwitching || awaitsEntry || isInstalled) {
     return (
-      <InstallLayout current={POSITION.save_key}>
+      <InstallLayout position={POSITION.save_key} asksCode={asksCode}>
         <LoadingState>Abriendo la app...</LoadingState>
       </InstallLayout>
     );
   }
   if (!data) {
     return (
-      <InstallLayout current={0}>
+      <InstallLayout position={0} asksCode={asksCode}>
         {error ? (
           <ErrorState message={error.message} onRetry={() => void refetch()} />
         ) : (
@@ -92,7 +94,7 @@ export function InstallPage() {
   }
 
   return (
-    <InstallLayout current={POSITION[data.step]}>
+    <InstallLayout position={POSITION[data.step]} asksCode={asksCode}>
       {data.step === 'code' && <CodeStep state={data} onDone={advance} />}
       {data.step === 'database' && <DatabaseStep onDone={advance} />}
       {data.step === 'master_key' && <MasterKeyStep onDone={advance} />}

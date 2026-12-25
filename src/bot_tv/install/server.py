@@ -35,7 +35,7 @@ from bot_tv.config import (
     save_server_config,
 )
 from bot_tv.database import DatabaseConnectionError, init_pg_pool
-from bot_tv.install.code import InstallCode
+from bot_tv.install.code import InstallCode, asks_code
 from bot_tv.install.stage import (
     OutdatedDatabaseError,
     Stage,
@@ -104,11 +104,15 @@ type Handler = Callable[[Request], Awaitable[Response]]
 class _Installation:
     """Lo que se sabe hasta ahora."""
 
-    code: InstallCode
+    # None si no se pide: la red local.
+    code: InstallCode | None
     config: ServerConfig | None
     stage: Stage
     server: uvicorn.Server | None = None
     is_done: bool = False
+
+    def is_unlocked(self, key: str | None) -> bool:
+        return self.code is None or self.code.opens(key)
 
     def require_config(self) -> ServerConfig:
         if self.config is None:
@@ -117,7 +121,7 @@ class _Installation:
 
 
 class _InstallGate:
-    """Solo deja ver la instalación, y hacerla a quien escribió el código."""
+    """Solo deja ver la instalación. Si se pide un código, la hace quien lo escribió."""
 
     def __init__(self, app: ASGIApp, installation: _Installation) -> None:
         self._app = app
@@ -143,7 +147,7 @@ class _InstallGate:
         path = scope["path"]
         is_step = path.startswith(f"{INSTALL_API_PATH}/")
         needs_code = is_step and path != f"{INSTALL_API_PATH}/code"
-        if not needs_code or self._installation.code.opens(_read_key(scope)):
+        if not needs_code or self._installation.is_unlocked(_read_key(scope)):
             return None
         return JSONResponse({"ok": False, "error": NO_CODE_MSG, "code": "no_code"}, 401)
 
@@ -167,8 +171,8 @@ def create_install_app(installation: _Installation) -> Starlette:
         return guarded
 
     async def get_state(request: Request) -> Response:
-        is_unlocked = installation.code.opens(_read_key(request.scope))
-        file = installation.code.file
+        is_unlocked = installation.is_unlocked(_read_key(request.scope))
+        file = installation.code.file if installation.code else None
         return _ok(
             {
                 "step": installation.stage if is_unlocked else "code",
@@ -177,10 +181,13 @@ def create_install_app(installation: _Installation) -> Starlette:
                 if file and is_same_machine(request.scope)
                 else None,
                 "has_code_file": file is not None,
+                "asks_code": installation.code is not None,
             }
         )
 
     async def post_code(request: Request) -> Response:
+        if installation.code is None:
+            return _err(OTHER_STEP_MSG, status=409)
         body = await _parse_body(request)
         key = await installation.code.redeem(_get_str(body, "code"))
         if key is None:
@@ -386,12 +393,16 @@ async def run_installer(
     create_server: Callable[[ASGIApp], uvicorn.Server],
 ) -> ServerConfig | None:
     """Atiende la instalación. Retorna la configuración, o None si se cerró antes."""
-    installation = _Installation(InstallCode(), config, stage)
+    code = InstallCode() if asks_code() else None
+    installation = _Installation(code, config, stage)
     installation.server = create_server(create_install_app(installation))
-    if file := installation.code.file:
-        LOGGER.warning("Falta instalar la app. El código está en %s", file)
+    if code and code.file:
+        LOGGER.warning("Falta instalar la app. El código está en %s", code.file)
+    else:
+        LOGGER.warning("Falta instalar la app: ábrela en el navegador.")
     try:
         await installation.server.serve()
     finally:
-        installation.code.forget()
+        if code:
+            code.forget()
     return installation.config if installation.is_done else None

@@ -10,6 +10,7 @@ import secrets
 from pathlib import Path
 
 from bot_tv.config import protected_folder
+from bot_tv.utils.env import IS_PRODUCTION
 
 CODE_FILE = "codigo.txt"
 _VARIABLE = "INSTALL_CODE"
@@ -17,6 +18,11 @@ _VARIABLE = "INSTALL_CODE"
 _ALPHABET = "23456789ABCDEFGHJKMNPQRSTVWXYZ"
 _GROUPS, _GROUP_LENGTH = 3, 4
 _WRONG_CODE_SECONDS = 1.0
+
+
+def asks_code() -> bool:
+    """En la red local no se pide, salvo que se haya definido uno."""
+    return IS_PRODUCTION or bool(os.getenv(_VARIABLE, "").strip())
 
 
 class InstallCode:

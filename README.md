@@ -72,8 +72,9 @@ pnpm run build
 Necesitas una base de datos PostgreSQL vacía (por ejemplo, una gratuita en [Prisma Console](https://console.prisma.io/)) y su dirección de conexión.
 
 1. Inicia la app con `uv run bot-tv` y abre `http://localhost:8080` en el mismo equipo (`https://` si tienes certificados en `certs/`).
-2. Escribe el código que quedó en `~/.bot-tv/codigo.txt`: demuestra que el equipo es tuyo.
-3. Sigue los pasos: base de datos, tu cuenta, copia de la clave maestra, aplicación de Twitch, correos y tu canal. Cada uno explica de dónde sacar lo que pide.
+2. Sigue los pasos: base de datos, tu cuenta, copia de la clave maestra, aplicación de Twitch, correos y tu canal. Cada uno explica de dónde sacar lo que pide.
+
+Hasta que termines, cualquiera en tu red local puede abrir la instalación. Con `APP_ENV=production` pide antes un código, que queda en `~/.bot-tv/codigo.txt` o se define en `INSTALL_CODE`.
 
 No hay que escribir claves en ningún archivo. Con la cuenta de tu canal la app ya funciona completa; la del bot es opcional, y se conecta en **Configuración, Twitch** si quieres que las respuestas y la moderación salgan con otro nombre.
 

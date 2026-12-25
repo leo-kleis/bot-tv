@@ -89,7 +89,7 @@ Aprobada el 2026-12-23. Construida en `frontend/src/features/install/`. Solo se 
 
 - Tarea: dejar la app lista para usarse, con la cuenta de quien la administra
 - Plantilla: `onboarding` del plugin en su orden, con la distribución de Entrada: los pasos a la izquierda, con su estado, y el paso actual a la derecha. En el teléfono queda "Paso 2 de 7"
-- Pasos: código del servidor, base de datos, tu cuenta, clave maestra, aplicación de Twitch, correo y tu canal. El correo se puede dejar para más tarde
+- Pasos: código del servidor (solo en producción), base de datos, tu cuenta, clave maestra, aplicación de Twitch, correo y tu canal. El correo se puede dejar para más tarde
 - Si la base ya se usaba en otro equipo, después de su dirección se pide la clave maestra de la copia. Si el canal o la aplicación de Twitch venían de la versión anterior, su paso solo los muestra
 - La clave maestra no deja seguir hasta descargar la copia y marcar que se guardó en otro lugar
 - Acciones: continuar, descargar la clave, copiar la dirección de retorno, enviar un correo de prueba, vincular Twitch, agregar una llave, usar solo una cuenta Bot
@@ -177,6 +177,14 @@ Pedidas el 2026-12-24. Construidas en `frontend/src/features/community/` y `feat
 ## Cambios
 
 La entrada más reciente va primero (`GOV-005`).
+
+### 2026-12-25 · Instalación sin código en la red local
+
+Pedido por: leo-kleis.
+
+| Qué cambió | Reglas | Por qué |
+|---|---|---|
+| El paso "Código del servidor" sale solo en producción, o si se define `INSTALL_CODE`; en la red local son seis pasos | `PAT-029` | Lo pidió el usuario: su red es de confianza |
 
 ### 2026-12-24 · Otro canal en Comunidad, Analíticas y Agente
 

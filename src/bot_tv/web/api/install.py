@@ -13,6 +13,7 @@ from bot_tv.audit import Action, AuditEvent
 from bot_tv.auth import AccountRole
 from bot_tv.auth.twitch_login import accepts_app
 from bot_tv.config import SettingName, TwitchApp, format_master_key
+from bot_tv.install import asks_code
 from bot_tv.web.api.helpers import (
     _err,
     _get_str,
@@ -72,6 +73,7 @@ async def endpoint_get_install(request: Request) -> Response:
     return _ok(
         {
             "step": settings.install_step,
+            "asks_code": asks_code(),
             "redirect_uri": request_origin(request) + CALLBACK_PATH,
             "client_id": app.client_id if app else None,
             "email": account.email,

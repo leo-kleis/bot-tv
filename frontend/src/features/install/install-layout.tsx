@@ -5,8 +5,9 @@ import { Brand } from '@/components/brand';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 
+const CODE_STEP = 'Código del servidor';
 const STEPS = [
-  'Código del servidor',
+  CODE_STEP,
   'Base de datos',
   'Tu cuenta',
   'Clave maestra',
@@ -37,8 +38,17 @@ function StepMark({
   );
 }
 
+interface InstallLayoutProps {
+  /** Lugar del paso en la lista completa. */
+  position: number;
+  asksCode: boolean;
+  children: ReactNode;
+}
+
 /** Los pasos a un lado, con su estado, y el actual al otro. En el teléfono, solo en cuál se va. */
-export function InstallLayout({ current, children }: { current: number; children: ReactNode }) {
+export function InstallLayout({ position, asksCode, children }: InstallLayoutProps) {
+  const steps = asksCode ? STEPS : STEPS.filter(name => name !== CODE_STEP);
+  const current = Math.max(position - (STEPS.length - steps.length), 0);
   return (
     <TooltipProvider>
       <div className="h-dvh overflow-y-auto">
@@ -51,10 +61,10 @@ export function InstallLayout({ current, children }: { current: number; children
               <Brand />
             </div>
             <p className="hidden text-body-sm text-muted-foreground phone:block">
-              Paso {current + 1} de {STEPS.length}
+              Paso {current + 1} de {steps.length}
             </p>
             <ol className="grid gap-4 phone:hidden short:gap-1.5">
-              {STEPS.map((name, index) => (
+              {steps.map((name, index) => (
                 <li
                   key={name}
                   aria-current={index === current ? 'step' : undefined}
