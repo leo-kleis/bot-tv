@@ -3,7 +3,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import random
-from datetime import datetime
+from datetime import UTC, datetime
 from http import HTTPStatus
 from typing import TYPE_CHECKING
 
@@ -53,6 +53,7 @@ class ChatComponent(commands.Component):
     ) -> None:
         """Persiste datos en PostgreSQL y enriquece avatar/follow en segundo plano."""
         chatter = payload.chatter
+        written_at = datetime.now(UTC)
 
         try:
             await self.bot.user_repo.upsert_user(
@@ -70,13 +71,15 @@ class ChatComponent(commands.Component):
                 cache=self.bot.ready_user_cache,
             )
 
-            if not es_bot:
+            stream_id = None if es_bot else await self.bot.find_live_stream()
+            if stream_id is not None:
                 await self.bot.chat_repo.save_chat_message(
                     user_id,
                     payload.text,
                     msg_id=msg_id,
                     # pyrefly: ignore [unexpected-keyword]
-                    stream_id=self.bot.current_stream_id,
+                    stream_id=stream_id,
+                    timestamp=written_at,
                 )
 
             if user_id in self._inflight_enrich:

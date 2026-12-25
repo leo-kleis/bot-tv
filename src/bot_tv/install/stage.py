@@ -45,7 +45,8 @@ async def find_stage(pool: asyncpg.Pool, vault: Vault) -> Stage:
 
 async def _has_tables(pool: asyncpg.Pool) -> bool:
     return await pool.fetchval(
-        "SELECT to_regclass('public.audit_checkpoint') IS NOT NULL"
+        # La última que se agregó: con una base más antigua, guardar fallaría.
+        "SELECT to_regclass('public.visited_samples') IS NOT NULL"
     )
 
 

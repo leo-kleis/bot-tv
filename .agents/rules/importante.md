@@ -9,6 +9,8 @@
    - El esquema y las migraciones viven exclusivamente en Prisma (`prisma/schema.prisma` y `prisma/migrations/`), conectándose a la base de datos de **Prisma Console (Prisma Postgres)**.
    - En tiempo de ejecución en Python, todas las consultas deben usar `asyncpg` dentro de repositorios que hereden de `BaseRepository` (`src/bot_tv/database/repositories/base.py`) empleando `self._with_retry(...)` para tolerar cortes o cierres de conexiones inactivas.
    - Lo que es de una cuenta se consulta con un `AccountContext` (`AccountDataRepository`). La cuenta y el canal salen de la sesión, nunca de la petición, y lo de otra cuenta responde 404 y queda en la auditoría.
+   - Otro canal solo se acepta si la cuenta lo tiene abierto. Su comunidad, sus analíticas y el agente piden además que Twitch confirme, con la cuenta del streamer, que lo modera: `bot.moderated.open(...)` es la única puerta. Lo que se guarda de él vive solo en `visited_*`, siempre con la cuenta de la sesión. Nunca se lee de las tablas del canal propio (`chat_history`, `channel_users`, `stream_sessions`...): esas filas pueden ser de otra cuenta de la app.
+   - De los dos canales, el propio y el abierto, el chat, los espectadores y los eventos se guardan solo en vivo, y los del otro nunca con la cuenta del bot.
    - Una tabla o columna nueva con datos de una cuenta se agrega a `own_data_repo.py` (exportar y borrar) y a `docs/database.md`.
 
 3. **Estados de Ejecución (`APP_ENV=development` vs `APP_ENV=production`)**:

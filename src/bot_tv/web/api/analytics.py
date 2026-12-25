@@ -6,13 +6,15 @@ import asyncio
 import functools
 import logging
 from datetime import UTC, datetime, timedelta
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
 from bot_tv.database.repositories.base import to_utc_datetime
+from bot_tv.visited import VisitError
 from bot_tv.web.api.helpers import (
+    STREAM_NOT_FOUND_MSG,
     BotUnavailableError,
     Endpoint,
     NotFoundError,
@@ -22,9 +24,6 @@ from bot_tv.web.api.helpers import (
     get_bot,
     require_own_stream,
 )
-
-if TYPE_CHECKING:
-    from bot_tv.bot import Bot
 
 LOGGER = logging.getLogger(__name__)
 
@@ -95,12 +94,21 @@ def _format_events_detail(event_summary: list[dict[str, Any]]) -> str:
     return " · ".join(parts)
 
 
-async def _read_stream_id(request: Request, bot: Bot) -> str | None:
-    """Directo que se pide, ya comprobado que es del canal. None si no se pide uno."""
+async def _open_source(request: Request) -> tuple[Any, str | None]:
+    """De dónde se lee, y el directo que se pide, ya comprobado que es de ese canal.
+
+    Con un canal en la dirección, lo guardado de ese canal, si la cuenta lo modera.
+    """
+    bot = get_bot(request)
     stream_id = _get_stream_param(request)
+    if channel_id := request.path_params.get("channel"):
+        other = await bot.moderated.open(channel_id)
+        if stream_id is None or not await other.repo.has_stream(stream_id):
+            raise NotFoundError(STREAM_NOT_FOUND_MSG)
+        return other, stream_id
     if stream_id is not None:
         await require_own_stream(request, bot, stream_id)
-    return stream_id
+    return bot.analytics_repo, stream_id
 
 
 def _get_stream_param(request: Request) -> str | None:
@@ -114,7 +122,7 @@ def _guarded(endpoint: Endpoint) -> Endpoint:
     async def guarded(request: Request) -> Response:
         try:
             return await endpoint(request)
-        except BotUnavailableError, NotFoundError:
+        except BotUnavailableError, NotFoundError, VisitError:
             raise
         except Exception:
             LOGGER.exception("Error al consultar %s", request.url.path)
@@ -126,8 +134,7 @@ def _guarded(endpoint: Endpoint) -> Endpoint:
 @_guarded
 async def endpoint_analytics_chat_activity(request: Request) -> Response:
     """Obtiene la actividad del chat agrupada por intervalos temporales."""
-    bot = get_bot(request)
-    stream_id = await _read_stream_id(request, bot)
+    repo, stream_id = await _open_source(request)
 
     interval_minutes = _parse_int_param(
         request,
@@ -140,7 +147,7 @@ async def endpoint_analytics_chat_activity(request: Request) -> Response:
     if isinstance(interval_minutes, JSONResponse):
         return interval_minutes
 
-    activity = await bot.analytics_repo.get_chat_activity(
+    activity = await repo.get_chat_activity(
         stream_id=stream_id,
         interval_minutes=interval_minutes,
     )
@@ -150,10 +157,7 @@ async def endpoint_analytics_chat_activity(request: Request) -> Response:
 @_guarded
 async def endpoint_analytics_top_chatters(request: Request) -> Response:
     """Obtiene los usuarios más activos del chat por sesión o período."""
-    bot = get_bot(request)
-    repo = bot.analytics_repo
-
-    stream_id = await _read_stream_id(request, bot)
+    repo, stream_id = await _open_source(request)
 
     limit = _parse_int_param(
         request,
@@ -221,10 +225,7 @@ async def endpoint_analytics_followers_growth(request: Request) -> Response:
 @_guarded
 async def endpoint_analytics_followers_events(request: Request) -> Response:
     """Obtiene los eventos de alta y baja de seguidores de una sesión."""
-    bot = get_bot(request)
-    repo = bot.analytics_repo
-
-    stream_id = await _read_stream_id(request, bot)
+    repo, stream_id = await _open_source(request)
     if stream_id is None:
         return _json_err(MSG_STREAM_REQUIRED)
 
@@ -237,10 +238,7 @@ async def endpoint_analytics_followers_events(request: Request) -> Response:
 @_guarded
 async def endpoint_analytics_messages(request: Request) -> Response:
     """Obtiene mensajes de chat de una sesión con filtros y paginación."""
-    bot = get_bot(request)
-    repo = bot.analytics_repo
-
-    stream_id = await _read_stream_id(request, bot)
+    repo, stream_id = await _open_source(request)
     if stream_id is None:
         return _json_err(MSG_STREAM_REQUIRED)
 
@@ -298,10 +296,7 @@ async def endpoint_analytics_messages(request: Request) -> Response:
 @_guarded
 async def endpoint_analytics_viewers_timeline(request: Request) -> Response:
     """Obtiene la curva temporal de espectadores para una transmisión."""
-    bot = get_bot(request)
-    repo = bot.analytics_repo
-
-    stream_id = await _read_stream_id(request, bot)
+    repo, stream_id = await _open_source(request)
     if stream_id is None:
         return _json_err(MSG_STREAM_REQUIRED)
 
@@ -312,10 +307,7 @@ async def endpoint_analytics_viewers_timeline(request: Request) -> Response:
 @_guarded
 async def endpoint_analytics_stream_events(request: Request) -> Response:
     """Obtiene el resumen y la línea de tiempo de eventos de una transmisión."""
-    bot = get_bot(request)
-    repo = bot.analytics_repo
-
-    stream_id = await _read_stream_id(request, bot)
+    repo, stream_id = await _open_source(request)
     if stream_id is None:
         return _json_err(MSG_STREAM_REQUIRED)
 
@@ -330,7 +322,9 @@ async def endpoint_analytics_stream_events(request: Request) -> Response:
 async def endpoint_analytics_stream_sessions(request: Request) -> Response:
     """Obtiene el listado cronológico de sesiones de transmisión del canal."""
     bot = get_bot(request)
-    repo = bot.analytics_repo
+    repo: Any = bot.analytics_repo
+    if channel_id := request.path_params.get("channel"):
+        repo = (await bot.moderated.open(channel_id)).repo
 
     limit = _parse_int_param(
         request,
@@ -345,6 +339,19 @@ async def endpoint_analytics_stream_sessions(request: Request) -> Response:
 
     sessions = await repo.get_stream_sessions(limit=limit)
     return _json_ok(sessions)
+
+
+@_guarded
+async def endpoint_other_channel_overview(request: Request) -> Response:
+    """Las cifras de un directo de otro canal, y cuánto de él se escuchó.
+
+    Sin minutos escuchados no hay ritmo: un cero diría que nadie habló.
+    """
+    other, stream_id = await _open_source(request)
+    data = await other.repo.get_overview(stream_id)
+    messages, heard = data.pop("heard_messages"), data["heard_minutes"]
+    data["messages_per_minute"] = round(messages / heard, 1) if heard else None
+    return _json_ok(data)
 
 
 @_guarded
@@ -438,3 +445,15 @@ async def endpoint_analytics_overview(request: Request) -> Response:
         "net_followers": followers_balance["net_followers"],
     }
     return _json_ok(overview_data)
+
+
+# Bajo la dirección del canal abierto. Lo que falta aquí es solo del dueño del canal.
+OTHER_CHANNEL_ANALYTICS = {
+    "overview": endpoint_other_channel_overview,
+    "chat_activity": endpoint_analytics_chat_activity,
+    "top_chatters": endpoint_analytics_top_chatters,
+    "viewers_timeline": endpoint_analytics_viewers_timeline,
+    "stream_sessions": endpoint_analytics_stream_sessions,
+    "messages": endpoint_analytics_messages,
+    "followers_events": endpoint_analytics_followers_events,
+}

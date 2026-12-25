@@ -47,7 +47,12 @@ async def endpoint_talk(request: Request) -> Response:
     if not message:
         return _err("Campo 'message' requerido.")
 
-    result = await action_talk(agent, get_actor(request), message)
+    # Sin canal, el propio. Otro, solo si está abierto y se modera.
+    channel_id = _get_str(body, "channel")
+    is_own = channel_id in ("", bot.broadcaster.user_id)
+    other = None if is_own else await bot.moderated.open(channel_id)
+
+    result = await action_talk(agent, get_actor(request), message, other)
 
     await event_bus.emit(
         AgentResponseEvent(
@@ -55,7 +60,9 @@ async def endpoint_talk(request: Request) -> Response:
             question=message,
             response=result.response,
             model=result.model,
-        )
+            channel=result.channel,
+        ),
+        keep=not result.is_forgotten,
     )
 
     return _ok({"response": result.response, "model": result.model})

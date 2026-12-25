@@ -16,7 +16,15 @@ from bot_tv.auth import AccountRole, SessionExpiredError
 from bot_tv.bot import Bot
 from bot_tv.database import TokenRepository
 from bot_tv.event_bus import EventBus
-from bot_tv.events import BotState, BotStatusEvent, ChatMessageEvent
+from bot_tv.events import (
+    AgentResponseEvent,
+    BotState,
+    BotStatusEvent,
+    ChatMessageEvent,
+    TwitchChannelPointsRedeemEvent,
+    TwitchCheerEvent,
+    TwitchSubscriptionMessageEvent,
+)
 from bot_tv.utils.env import GEMINI_MODEL
 from bot_tv.utils.network import check_twitch_connection
 from bot_tv.visited import VisitedChat
@@ -45,6 +53,18 @@ NO_ACCOUNTS_MSG = "Conecta tu cuenta de Streamer para empezar."
 ONLY_BOT_MSG = (
     "La cuenta Bot sola no tiene un canal que mostrar. Conecta la de Streamer."
 )
+
+
+# Llevan algo que escribió la persona, y solo su usuario.
+_WITH_TEXT = (
+    TwitchChannelPointsRedeemEvent,
+    TwitchCheerEvent,
+    TwitchSubscriptionMessageEvent,
+)
+
+
+def _is_named(username: str | None, wanted: str) -> bool:
+    return username is not None and username.lower() == wanted.lower()
 
 
 class CannotStartError(Exception):
@@ -148,9 +168,18 @@ class BotRuntime:
         if bot is not None:
             # También el apodo que recuerda el bot.
             bot.user_cache.set_nickname(user_id, None)
-            self.event_bus.forget(
-                lambda e: isinstance(e, ChatMessageEvent) and e.user_id == user_id
+            bot.moderated.forget_people()
+        if self.agent is not None:
+            self.agent.clear_history()
+        # Lo que ve una pantalla al volver, también con el bot detenido. Una respuesta
+        # del agente pudo citar lo que escribió.
+        self.event_bus.forget(
+            lambda e: (
+                isinstance(e, AgentResponseEvent)
+                or (isinstance(e, ChatMessageEvent) and e.user_id == user_id)
+                or (isinstance(e, _WITH_TEXT) and _is_named(e.username, username))
             )
+        )
 
     def _launch(self) -> None:
         if self._is_closed:
@@ -247,6 +276,7 @@ class BotRuntime:
             event_bus=self.event_bus,
         ) as bot:
             await bot.load_credentials(*filter(None, (broadcaster, bot_account)))
+            bot.moderated.visited = self.visited
             self.expired_roles.clear()
 
             agent = TalkAgent(bot, model=GEMINI_MODEL)

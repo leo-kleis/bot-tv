@@ -6,8 +6,10 @@ agente del canal propio.
 
 from __future__ import annotations
 
+import contextlib
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 import twitchio
@@ -31,6 +33,9 @@ class VisitHandlers:
     deleted: Callable[[str], Awaitable[None]]
     # Sin persona, se limpió el chat completo.
     cleared: Callable[[str | None], Awaitable[None]]
+    # Empezó un directo, con su número y su hora.
+    online: Callable[[str, datetime], Awaitable[None]]
+    offline: Callable[[], Awaitable[None]]
 
 
 class VisitClient(twitchio.Client):
@@ -78,6 +83,14 @@ class VisitClient(twitchio.Client):
             eventsub.ChatClearUserMessagesSubscription(**reader),
         ):
             await self.events.subscribe(payload, self.account.user_id)
+        live = {"broadcaster_user_id": channel_id}
+        # Si Twitch no los da, el directo igual se nota al preguntar cada minuto.
+        with contextlib.suppress(twitchio.HTTPException):
+            for payload in (
+                eventsub.StreamOnlineSubscription(**live),
+                eventsub.StreamOfflineSubscription(**live),
+            ):
+                await self.events.subscribe(payload, self.account.user_id)
 
     async def event_websocket_welcome(self, payload: twitchio.WebsocketWelcome) -> None:
         self.events.welcome(payload)
@@ -118,6 +131,14 @@ class VisitClient(twitchio.Client):
     ) -> None:
         if self._is_here(payload.broadcaster):
             await self._handlers.cleared(payload.user.id)
+
+    async def event_stream_online(self, payload: twitchio.StreamOnline) -> None:
+        if self._is_here(payload.broadcaster):
+            await self._handlers.online(payload.id, payload.started_at)
+
+    async def event_stream_offline(self, payload: twitchio.StreamOffline) -> None:
+        if self._is_here(payload.broadcaster):
+            await self._handlers.offline()
 
     async def close(self, **options: Any) -> None:
         cancel_reconnections(self)

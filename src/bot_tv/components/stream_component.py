@@ -24,6 +24,7 @@ if TYPE_CHECKING:
 LOGGER = logging.getLogger(__name__)
 
 VIEWER_POLL_INTERVAL = 60
+_RETRY_STREAM_SECONDS = 5.0
 
 
 class StreamComponent(commands.Component):
@@ -62,6 +63,7 @@ class StreamComponent(commands.Component):
                     if stream.id == orphan_stream_id:
                         is_still_live = True
                         self.bot.current_stream_id = orphan_stream_id
+                        self.bot.stream_known.set()
                         self._stream_online = True
                     break
 
@@ -163,6 +165,7 @@ class StreamComponent(commands.Component):
         self._stream_online = True
         self._last_viewer_count = None
         self.bot.current_stream_id = payload.id
+        self.bot.stream_known.set()
         channel_id = payload.broadcaster.id
         self._offline_counts[channel_id] = 0
 
@@ -293,6 +296,8 @@ class StreamComponent(commands.Component):
                 live_streams = {}
                 async for stream in streams_iter:
                     live_streams[stream.user.id] = stream
+                if not live_streams:
+                    self.bot.stream_known.set()
 
                 for channel_id in chunk_ids:
                     stream = live_streams.get(channel_id)
@@ -302,6 +307,7 @@ class StreamComponent(commands.Component):
                         self._last_viewer_count = viewer_count
                         self._offline_counts[channel_id] = 0
                         self.bot.current_stream_id = stream.id
+                        self.bot.stream_known.set()
 
                         nombre = stream.user.display_name or stream.user.name or ""
                         titulo = stream.title or ""
@@ -383,7 +389,11 @@ class StreamComponent(commands.Component):
     async def _viewer_poll_loop(self) -> None:
         """Loop que consulta el estado del stream y viewers periódicamente."""
         while True:
-            await asyncio.sleep(VIEWER_POLL_INTERVAL)
+            # Si al iniciar Twitch no contestó, no se espera el minuto completo.
+            is_known = self.bot.stream_known.is_set()
+            await asyncio.sleep(
+                VIEWER_POLL_INTERVAL if is_known else _RETRY_STREAM_SECONDS
+            )
 
             if not self._channel_ids:
                 continue
@@ -398,6 +408,8 @@ class StreamComponent(commands.Component):
                     live_streams = {}
                     async for stream in streams_iter:
                         live_streams[stream.user.id] = stream
+                    if not live_streams:
+                        self.bot.stream_known.set()
 
                     for channel_id in chunk_ids:
                         stream_obj = live_streams.get(channel_id)
@@ -405,6 +417,9 @@ class StreamComponent(commands.Component):
                         if stream_obj:
                             viewer_count = stream_obj.viewer_count
                             self._offline_counts[channel_id] = 0
+
+                            if self.bot.current_stream_id == stream_obj.id:
+                                self.bot.stream_known.set()
 
                             # Reconexión o stream online no detectado por EventSub
                             if (
@@ -423,6 +438,7 @@ class StreamComponent(commands.Component):
                                 titulo = stream_obj.title or ""
                                 categoria = stream_obj.game_name or ""
                                 started_at = stream_obj.started_at
+                                self.bot.stream_known.set()
 
                                 try:
                                     await self.bot.analytics_repo.create_or_get_session(

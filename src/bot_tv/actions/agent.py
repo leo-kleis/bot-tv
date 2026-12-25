@@ -7,10 +7,13 @@ from typing import TYPE_CHECKING
 from bot_tv.actions.models import AgentTalkResult, ModelInfo
 from bot_tv.agent.models import AVAILABLE_MODELS
 from bot_tv.audit import Action, Actor, AuditEvent
+from bot_tv.audit.events import DetailValue
+from bot_tv.events import AgentResponseEvent
 
 if TYPE_CHECKING:
     from bot_tv.agent import TalkAgent
     from bot_tv.agent.rate_limiter import RateLimitStatus
+    from bot_tv.visited import OtherChannel
 
 
 def action_get_rpm_status(
@@ -48,21 +51,35 @@ async def action_switch_model(agent: TalkAgent, actor: Actor, model: str) -> str
     return message
 
 
-async def action_talk(agent: TalkAgent, actor: Actor, message: str) -> AgentTalkResult:
+async def action_talk(
+    agent: TalkAgent, actor: Actor, message: str, other: OtherChannel | None = None
+) -> AgentTalkResult:
     """Le pregunta al agente. En el registro no va la pregunta ni la respuesta."""
-    answer = await agent.chat(message, actor)
+    answer = await agent.chat(message, actor, other)
+    detail: dict[str, DetailValue] = {
+        "model": answer.model,
+        "characters": len(message),
+    }
+    if answer.channel:
+        detail["channel"] = answer.channel.login
     agent.bot.audit.enqueue(
         AuditEvent(
             actor,
             Action.ASK_AGENT,
             answer.outcome,
-            detail={"model": answer.model, "characters": len(message)},
+            detail=detail,
         )
     )
-    return AgentTalkResult(response=answer.text.strip(), model=agent.current_model)
+    return AgentTalkResult(
+        response=answer.text.strip(),
+        model=agent.current_model,
+        channel=answer.channel.display_name if answer.channel else None,
+        is_forgotten=answer.is_forgotten,
+    )
 
 
 def action_clear_agent_chat(agent: TalkAgent, actor: Actor) -> None:
-    """Limpia el historial conversacional del agente."""
+    """Limpia la conversación: ni el agente ni una pantalla que llega la recuerdan."""
     agent.clear_history()
+    agent.bot.event_bus.forget(lambda event: isinstance(event, AgentResponseEvent))
     agent.bot.audit.enqueue(AuditEvent(actor, Action.CLEAR_CONVERSATION))

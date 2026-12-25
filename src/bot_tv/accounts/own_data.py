@@ -41,7 +41,9 @@ canal/espectadores.json           Cuántos espectadores tenías en cada momento
 canal/eventos.json                Seguimientos, suscripciones, bits y otros eventos
 otros-canales/visitados.json      Los canales que abriste
 otros-canales/favoritos.json      Los canales que marcaste como favoritos
-otros-canales/mensajes.json       Lo que se escribió ahí mientras los tenías abiertos
+otros-canales/mensajes.json       Lo que se escribió en sus directos mientras los veías
+otros-canales/directos.json       Los directos que tuviste abiertos, donde moderas
+otros-canales/espectadores.json   Cuántos espectadores tenían en cada momento
 
 No incluye contraseñas, tokens ni claves. Tiene mensajes de otras personas: guárdalo con
 cuidado y no lo publiques. En la actividad faltan los registros que dirían algo de otras

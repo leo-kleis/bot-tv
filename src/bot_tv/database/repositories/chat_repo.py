@@ -98,6 +98,7 @@ class ChatRepository(AccountDataRepository):
         message: str,
         msg_id: str | None = None,
         stream_id: str | None = None,
+        timestamp: datetime | None = None,
     ) -> None:
         """Encola un mensaje para su guardado en lote en chat_history."""
         if self._closed:
@@ -108,8 +109,8 @@ class ChatRepository(AccountDataRepository):
             return
         if not msg_id:
             msg_id = str(uuid.uuid4())
-        now = datetime.now(UTC)
-        self._msg_queue.append((msg_id, user_id, message, now, stream_id))
+        written_at = timestamp or datetime.now(UTC)
+        self._msg_queue.append((msg_id, user_id, message, written_at, stream_id))
         self.start_batch_worker()
 
         if len(self._msg_queue) >= MAX_BATCH_SIZE and (

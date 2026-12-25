@@ -55,12 +55,15 @@ PRIVATE_TABLES = (
     "alerts",
     "audit_checkpoint",
     "audit_log",
+    "favorite_channels",
     "forgotten_people",
     "one_time_links",
     "server_settings",
     "sign_in_throttle",
     "visited_channels",
     "visited_messages",
+    "visited_samples",
+    "visited_streams",
 )
 MIGRATIONS_TABLE = "_prisma_migrations"
 

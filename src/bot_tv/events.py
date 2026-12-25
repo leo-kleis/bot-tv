@@ -178,6 +178,8 @@ class AgentResponseEvent:
     response: str
     model: str
     timestamp: str = field(default_factory=_now)
+    # El otro canal que se consultó para responder.
+    channel: str | None = None
 
 
 # ── Clips ────────────────────────────────────────────────────────────────────

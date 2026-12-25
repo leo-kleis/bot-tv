@@ -27,6 +27,19 @@ class VisitedMessage:
     display_name: str
     message: str
     timestamp: datetime
+    is_moderator: bool = False
+    is_vip: bool = False
+    is_subscriber: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class VisitedStream:
+    """Un directo en curso, como lo describe Twitch."""
+
+    stream_id: str
+    title: str
+    category_name: str
+    started_at: datetime
 
 
 @dataclass(frozen=True, slots=True)
@@ -203,12 +216,15 @@ class VisitedRepository(BaseRepository):
             )
             INSERT INTO visited_messages (
                 account_id, channel_id, id, user_id, username, display_name, message,
-                timestamp
+                timestamp, is_moderator, is_vip, is_subscriber
             )
             SELECT channel.*, m.* FROM channel, unnest(
                 $3::uuid[], $4::text[], $5::text[], $6::text[], $7::text[],
-                $8::timestamptz[]
-            ) AS m(id, user_id, username, display_name, message, timestamp)
+                $8::timestamptz[], $12::boolean[], $13::boolean[], $14::boolean[]
+            ) AS m(
+                id, user_id, username, display_name, message, timestamp,
+                is_moderator, is_vip, is_subscriber
+            )
             WHERE NOT EXISTS (
                 SELECT 1 FROM forgotten_people f
                 WHERE f.account_id = $1 AND f.user_id = m.user_id
@@ -226,7 +242,53 @@ class VisitedRepository(BaseRepository):
             visit.login,
             visit.display_name,
             visit.role,
+            [m.is_moderator for m in messages],
+            [m.is_vip for m in messages],
+            [m.is_subscriber for m in messages],
             context_label="mensajes de otro canal",
+        )
+
+    async def save_sample(
+        self, account_id: UUID, visit: Visit, stream: VisitedStream, viewers: int
+    ) -> None:
+        """Un minuto del directo. Repetido en el mismo minuto, no cuenta dos veces."""
+        await self._execute(
+            """
+            WITH channel AS (
+                INSERT INTO visited_channels
+                    (account_id, channel_id, username, display_name, role)
+                SELECT id, $2, $3, $4, $5 FROM accounts WHERE id = $1
+                ON CONFLICT (account_id, channel_id)
+                    DO UPDATE SET last_visited_at = now()
+                RETURNING account_id, channel_id
+            ), stream AS (
+                INSERT INTO visited_streams (
+                    account_id, channel_id, stream_id, title, category_name,
+                    started_at, last_seen_at
+                )
+                SELECT channel.*, $6, $7, $8, $9, now() FROM channel
+                ON CONFLICT (account_id, stream_id) DO UPDATE SET
+                    title = EXCLUDED.title,
+                    category_name = EXCLUDED.category_name,
+                    last_seen_at = EXCLUDED.last_seen_at
+                RETURNING account_id, stream_id
+            )
+            INSERT INTO visited_samples (account_id, stream_id, at, viewer_count)
+            SELECT stream.*, date_trunc('minute', now()), $10 FROM stream
+            ON CONFLICT (account_id, stream_id, at)
+                DO UPDATE SET viewer_count = EXCLUDED.viewer_count
+            """,
+            account_id,
+            visit.channel_id,
+            visit.login,
+            visit.display_name,
+            visit.role,
+            stream.stream_id,
+            stream.title,
+            stream.category_name,
+            stream.started_at,
+            viewers,
+            context_label="muestra de otro canal",
         )
 
     async def get_messages(
@@ -266,9 +328,16 @@ class VisitedRepository(BaseRepository):
     async def delete_from_channel(
         self, account_id: UUID, channel_id: str, user_id: str | None
     ) -> None:
-        """Lo de una persona en un canal, o todo lo del canal."""
+        """Lo de una persona en un canal, o todo lo del canal.
+
+        Si es todo, queda la fecha: sin ella, un directo ya escuchado parecería mudo.
+        """
         await self._execute(
             """
+            WITH cleared AS (
+                UPDATE visited_channels SET cleared_at = now()
+                WHERE account_id = $1 AND channel_id = $2 AND $3::text IS NULL
+            )
             DELETE FROM visited_messages WHERE account_id = $1 AND channel_id = $2
                 AND ($3::text IS NULL OR user_id = $3)
             """,
@@ -284,6 +353,7 @@ class VisitedRepository(BaseRepository):
         async def _purge(conn: asyncpg.Connection) -> None:
             for table, column in (
                 ("visited_messages", "timestamp"),
+                ("visited_streams", "started_at"),
                 ("visited_channels", "last_visited_at"),
             ):
                 # Los nombres son los de arriba, no un dato de afuera.

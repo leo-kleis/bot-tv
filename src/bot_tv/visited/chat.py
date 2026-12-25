@@ -6,6 +6,7 @@ import asyncio
 import contextlib
 import logging
 import re
+import time
 from collections import deque
 from collections.abc import AsyncGenerator, Awaitable, Callable, Sequence
 from dataclasses import dataclass, replace
@@ -17,11 +18,12 @@ import twitchio
 
 from bot_tv.audit import Action, Actor, AuditEvent, Outcome
 from bot_tv.auth import AccountRole, SessionExpiredError
-from bot_tv.auth.scopes import CHATTERS_SCOPE
+from bot_tv.auth.scopes import CHATTERS_SCOPE, MODERATED_SCOPE
 from bot_tv.database.repositories.visited_repo import (
     VisitedChannel,
     VisitedMessage,
     VisitedRepository,
+    VisitedStream,
 )
 from bot_tv.events import (
     Visit,
@@ -36,17 +38,17 @@ from bot_tv.utils.colors import get_chatter_rgb
 from bot_tv.visited.client import VisitClient, VisitHandlers
 from bot_tv.visited.errors import (
     CLOSED_CHANNEL_MSG,
-    DROPPED_MSG,
     NO_ACCOUNT_MSG,
     NO_CHATTERS_SCOPE_MSG,
+    NO_MODERATED_SCOPE_MSG,
     NOT_MODERATOR_MSG,
     NOT_OPEN_MSG,
     OWN_CHANNEL_MSG,
     SESSION_EXPIRED_MSG,
     TOO_MANY_FAVORITES_MSG,
     UNKNOWN_CHANNEL_MSG,
-    UNREACHABLE_MSG,
     VisitError,
+    twitch_errors,
 )
 from bot_tv.visited.history import VisitHistory
 from bot_tv.visited.pictures import PictureFinder
@@ -66,7 +68,7 @@ LOGGER = logging.getLogger(__name__)
 _MAX_RECENT = 200
 # Lo que Twitch entrega de una vez.
 _MAX_PER_REQUEST = 100
-# Junto a los últimos visitados, caben en una sola pregunta.
+# Los que se muestran en la lista.
 _MAX_MODERATED = 80
 # Una sola pregunta: en un canal grande no se muestran todos.
 _MAX_CHATTERS = 1000
@@ -74,6 +76,17 @@ _MAX_CHATTERS = 1000
 _LOGIN = re.compile(r"[a-z0-9_]{1,25}")
 _PURGE_SECONDS = 1
 _PURGE_REASON = "Purga rápida de mensajes"
+# Cada minuto se mira si transmite, y con cuánta gente: a los pocos segundos de que
+# empieza, para que ninguno quede sin su muestra.
+_STREAM_CHECK_SECONDS = 60.0
+_SECONDS_INTO_MINUTE = 5.0
+_STREAM_CHECK_TIMEOUT = 20.0
+# Twitch avisa cuándo termina. Que falte en su lista no lo dice: a veces omite uno en
+# curso, y uno que recién empieza tarda en aparecer.
+_MISSES_TO_END = 2
+_MISSES_TO_BEGIN = 5
+# Cada cuánto se mira si modera: puede cambiar con el canal ya abierto.
+_ROLE_CHECK_SECONDS = 5 * 60.0
 _FIRST_RETRY_SECONDS = 5.0
 _MAX_RETRY_SECONDS = 120.0
 
@@ -97,6 +110,8 @@ class ChannelLists:
     favorites: list[ChannelStatus]
     moderated: list[ChannelStatus]
     recent: list[ChannelStatus]
+    # Por qué no se sabe dónde modera. Sin esto, una lista vacía diría que en ninguno.
+    moderated_problem: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -131,6 +146,14 @@ class VisitedChat:
         self._history: VisitHistory | None = None
         self._is_saving = False
         self._watch: asyncio.Task[None] | None = None
+        # El directo en curso del canal abierto. Fuera de directo no se guarda nada.
+        self._stream: VisitedStream | None = None
+        # El que Twitch avisó que terminó: en su lista sigue un par de minutos más.
+        self._ended_stream_id: str | None = None
+        self._misses_left = _MISSES_TO_END
+        self._saving_since: datetime | None = None
+        self._role_checked_at = 0.0
+        self._stream_watch: asyncio.Task[None] | None = None
         self._leaving: asyncio.Task[None] | None = None
         # Abrir, salir y cerrar: de a uno.
         self._lock = asyncio.Lock()
@@ -156,7 +179,11 @@ class VisitedChat:
             if app is None or credentials is None:
                 raise VisitError(NO_ACCOUNT_MSG)
             handlers = VisitHandlers(
-                self._on_message, self._on_deleted, self._on_cleared
+                self._on_message,
+                self._on_deleted,
+                self._on_cleared,
+                self._on_online,
+                self._on_offline,
             )
             client = VisitClient(
                 app, credentials, self._tokens, self._account_id, handlers
@@ -192,7 +219,7 @@ class VisitedChat:
         )
 
     async def _enter(self, login: str) -> Visit:
-        async with _twitch_errors():
+        async with twitch_errors():
             client = await self._get_client()
             me = client.account
             user = await _find_user(client, login)
@@ -203,26 +230,39 @@ class VisitedChat:
             await self._exit()
             # Con otra conexión: los eventos del anterior no pueden seguir llegando.
             client = await self._get_client()
-            token = client.token
             visit = Visit(
                 channel_id=user.id,
                 login=login,
                 display_name=user.display_name or login,
                 picture=user.profile_image.url if user.profile_image else None,
-                role=await read_role(token, me.username, login)
-                if token
-                else VisitRole.NONE,
+                role=await self._find_role(client, user.id, login),
                 as_id=me.user_id,
                 as_login=me.username,
             )
             await self._start_listening(client, visit)
         self._watch = asyncio.create_task(self._keep_open(client))
+        self._stream_watch = asyncio.create_task(self._watch_stream())
         await self._set_state(VisitState.OPEN, with_messages=True)
         return visit
 
+    async def _find_role(
+        self, client: VisitClient, channel_id: str, login: str
+    ) -> VisitRole:
+        role = VisitRole.NONE
+        if client.token:
+            role = await read_role(client.token, client.account.username, login)
+        if role is VisitRole.NONE and MODERATED_SCOPE in client.account.scopes:
+            # Si el chat antiguo no contestó, la lista de donde modera también lo dice.
+            with contextlib.suppress(twitchio.HTTPException):
+                moderated = await self._fetch_moderated(client)
+                if any(channel.id == channel_id for channel in moderated):
+                    return VisitRole.MODERATOR
+        return role
+
     async def _start_listening(self, client: VisitClient, visit: Visit) -> None:
         preferences = await self.repo.get_preferences(self._account_id)
-        self._is_saving = preferences.is_saving
+        self._is_saving, self._saving_since = preferences.is_saving, None
+        self._role_checked_at = time.monotonic()
         # Antes de pedirlos: los mensajes pueden llegar mientras se piden los demás.
         self._history = VisitHistory(self.repo, self._account_id, visit)
         self.visit = visit
@@ -252,10 +292,11 @@ class VisitedChat:
             await self._drop_client()
 
     async def _exit(self) -> None:
-        if self._watch is not None:
-            self._watch.cancel()
-            await asyncio.gather(self._watch, return_exceptions=True)
-            self._watch = None
+        for task in filter(None, (self._watch, self._stream_watch)):
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+        self._watch = self._stream_watch = None
+        self._stream = self._ended_stream_id = None
         if self.visit is None:
             return
         await self._drop_client()
@@ -294,6 +335,8 @@ class VisitedChat:
         delay = _FIRST_RETRY_SECONDS
         while True:
             await client.events.wait_until_lost()
+            # Pudo terminar sin que llegara el aviso: se vuelve a preguntar.
+            self._stream = None
             await self._set_state(VisitState.RECONNECTING)
             while True:
                 visit = self.visit
@@ -323,6 +366,122 @@ class VisitedChat:
             delay = _FIRST_RETRY_SECONDS
             await self._set_state(VisitState.OPEN)
 
+    # ── El directo ─────────────────────────────────────────────────────────
+
+    @property
+    def _can_save(self) -> bool:
+        """Solo lo que lee la cuenta del streamer: la del bot no guarda nada."""
+        return (
+            self._is_saving
+            and self._client is not None
+            and self._client.account.role is AccountRole.BROADCASTER
+        )
+
+    async def _watch_stream(self) -> None:
+        while True:
+            try:
+                await self._check_stream()
+            except Exception as e:
+                LOGGER.warning("Sin el directo de otro canal: %s", type(e).__name__)
+            into_minute = time.time() % _STREAM_CHECK_SECONDS
+            await asyncio.sleep(
+                _STREAM_CHECK_SECONDS + _SECONDS_INTO_MINUTE - into_minute
+            )
+
+    async def _check_stream(self) -> None:
+        """Una muestra por minuto. Si Twitch no contesta, ese minuto queda sin dato."""
+        visit, client = self.visit, self._client
+        if visit is None or client is None or self.state is not VisitState.OPEN:
+            return
+        async with asyncio.timeout(_STREAM_CHECK_TIMEOUT):
+            found = client.fetch_streams(
+                user_ids=[visit.channel_id], token_for=client.account.user_id
+            )
+            live = [stream async for stream in found]
+            with contextlib.suppress(twitchio.HTTPException):
+                await self._look_for_role(client, visit)
+        visit = self.visit if self.visit and self._client is client else None
+        if visit is None:
+            return
+        if not live:
+            self._misses_left -= 1
+            if self._misses_left <= 0:
+                self._stream = None
+            return
+        if live[0].id == self._ended_stream_id:
+            return
+        self._misses_left = _MISSES_TO_END
+        stream = VisitedStream(
+            live[0].id,
+            live[0].title or "",
+            live[0].game_name or "",
+            live[0].started_at,
+        )
+        self._follow_stream(stream)
+        if self._can_save and visit.role is VisitRole.MODERATOR:
+            await self.repo.save_sample(
+                self._account_id, visit, stream, live[0].viewer_count
+            )
+
+    def _follow_stream(self, stream: VisitedStream) -> None:
+        is_new = self._stream is None or self._stream.stream_id != stream.stream_id
+        self._stream = stream
+        if not is_new:
+            return
+        # Twitch avisa tarde: lo escrito desde que empezó también es del directo. Lo
+        # que se escribió con el guardado apagado, no.
+        since = max(stream.started_at, self._saving_since or stream.started_at)
+        for event in self.recent:
+            if datetime.fromisoformat(event.timestamp) >= since:
+                self._save(event)
+
+    async def _on_online(self, stream_id: str, started_at: datetime) -> None:
+        if stream_id == self._ended_stream_id:
+            self._ended_stream_id = None  # fue solo un corte
+        self._misses_left = _MISSES_TO_BEGIN
+        if self.visit is not None:
+            self._follow_stream(VisitedStream(stream_id, "", "", started_at))
+
+    async def _on_offline(self) -> None:
+        if self._stream is not None:
+            self._ended_stream_id = self._stream.stream_id
+            self._stream = None
+
+    async def _look_for_role(self, client: VisitClient, visit: Visit) -> None:
+        """Lo pudieron nombrar moderador, o dejar de serlo, con el canal ya abierto."""
+        is_recent = time.monotonic() - self._role_checked_at < _ROLE_CHECK_SECONDS
+        if is_recent or MODERATED_SCOPE not in client.account.scopes:
+            return
+        self._role_checked_at = time.monotonic()
+        moderated = await self._fetch_moderated(client)
+        is_moderator = any(channel.id == visit.channel_id for channel in moderated)
+        if (
+            is_moderator is (visit.role is VisitRole.MODERATOR)
+            or self.visit is not visit
+        ):
+            return
+        role = VisitRole.MODERATOR if is_moderator else VisitRole.NONE
+        self.visit = replace(visit, role=role)
+        await self._set_state(self.state)
+
+    def _save(self, event: VisitedMessageEvent) -> None:
+        if self._history is None or self._stream is None or not self._can_save:
+            return
+        self._history.add(
+            VisitedMessage(
+                UUID(event.id),
+                event.user_id,
+                event.username,
+                event.display_name,
+                event.text,
+                datetime.fromisoformat(event.timestamp),
+                # Para Twitch, el dueño también es moderador.
+                is_moderator=event.is_moderator and not event.is_broadcaster,
+                is_vip=event.is_vip,
+                is_subscriber=event.is_subscriber,
+            )
+        )
+
     # ── Lo que pasa en el canal ────────────────────────────────────────────
 
     async def _on_message(self, payload: twitchio.ChatMessage) -> None:
@@ -344,7 +503,9 @@ class VisitedChat:
             is_broadcaster=chatter.id == visit.channel_id,
             is_moderator=chatter.moderator,
             is_vip=chatter.vip,
-            is_subscriber=chatter.subscriber,
+            # Quien se suscribió primero lleva otra insignia, y también lo es.
+            is_subscriber=chatter.subscriber
+            or any(badge.set_id == "founder" for badge in payload.badges),
             emotes=[
                 {"id": part.emote.id, "text": part.text}
                 for part in payload.fragments
@@ -354,17 +515,7 @@ class VisitedChat:
         # Primero guardarlo, sin esperar nada entretanto: si se borra enseguida, el
         # aviso de Twitch tiene que encontrarlo.
         self.recent.append(event)
-        if self._history is not None and self._is_saving:
-            self._history.add(
-                VisitedMessage(
-                    UUID(payload.id),
-                    event.user_id,
-                    username,
-                    event.display_name,
-                    event.text,
-                    now,
-                )
-            )
+        self._save(event)
         await self._emit(event)
         # Entretanto se pudo abrir otro canal, donde el rol es otro.
         is_here = self.visit is not None and self.visit.channel_id == visit.channel_id
@@ -417,7 +568,10 @@ class VisitedChat:
             yield
 
     async def reload_preferences(self) -> None:
+        was_saving = self._is_saving
         self._is_saving = (await self.repo.get_preferences(self._account_id)).is_saving
+        if self._is_saving and not was_saving:
+            self._saving_since = datetime.now(UTC)
         if not self._is_saving and self._history is not None:
             self._history.drop(None)
 
@@ -427,22 +581,25 @@ class VisitedChat:
 
     # ── Lo que se hace en el canal ─────────────────────────────────────────
 
-    def _require_open(self, channel_id: str) -> tuple[Visit, VisitClient]:
-        """El que la persona está viendo. En otra pestaña pudo abrir otro."""
-        if (
-            self.visit is None
-            or self._client is None
-            or self.visit.channel_id != channel_id
-        ):
+    def require_open(self, channel_id: str) -> tuple[Visit, VisitClient]:
+        """El abierto, con su conexión: para lo que se hace en Twitch."""
+        visit = self.require_visit(channel_id)
+        if self._client is None:
             raise VisitError(NOT_OPEN_MSG)
-        return self.visit, self._client
+        return visit, self._client
+
+    def require_visit(self, channel_id: str) -> Visit:
+        """El que la persona está viendo. En otra pestaña pudo abrir otro."""
+        if self.visit is None or self.visit.channel_id != channel_id:
+            raise VisitError(NOT_OPEN_MSG)
+        return self.visit
 
     async def send(self, channel_id: str, message: str, actor: Actor) -> None:
         """Escribe. En el registro queda cuánto, no el texto."""
-        visit, client = self._require_open(channel_id)
+        visit, client = self.require_open(channel_id)
         outcome, detail = Outcome.DONE, {}
         try:
-            async with _twitch_errors():
+            async with twitch_errors():
                 channel = client.create_partialuser(visit.channel_id, visit.login)
                 await channel.send_message(
                     message, sender=visit.as_id, token_for=visit.as_id
@@ -464,12 +621,12 @@ class VisitedChat:
 
     async def get_chatters(self, channel_id: str) -> tuple[int, list[Chatter]]:
         """Cuántos hay en el chat, y quiénes. Solo siendo moderador."""
-        visit, client = self._require_open(channel_id)
+        visit, client = self.require_open(channel_id)
         if visit.role is not VisitRole.MODERATOR:
             raise VisitError(NOT_MODERATOR_MSG)
         if CHATTERS_SCOPE not in client.account.scopes:
             raise VisitError(NO_CHATTERS_SCOPE_MSG)
-        async with _twitch_errors():
+        async with twitch_errors():
             channel = client.create_partialuser(visit.channel_id, visit.login)
             found = await channel.fetch_chatters(
                 moderator=visit.as_id, first=_MAX_CHATTERS, max_results=_MAX_CHATTERS
@@ -521,7 +678,7 @@ class VisitedChat:
         actor: Actor,
     ) -> None:
         """Solo siendo moderador. Lo comprueba la app, y también Twitch."""
-        visit, client = self._require_open(channel_id)
+        visit, client = self.require_open(channel_id)
         name = next((e.username for e in self.recent if e.user_id == user_id), user_id)
         async with self._audit.action(
             actor,
@@ -532,7 +689,7 @@ class VisitedChat:
             try:
                 if visit.role is not VisitRole.MODERATOR:
                     raise VisitError(NOT_MODERATOR_MSG)
-                async with _twitch_errors():
+                async with twitch_errors():
                     channel = client.create_partialuser(visit.channel_id, visit.login)
                     await work(channel, visit.as_id)
             except VisitError as e:
@@ -542,7 +699,7 @@ class VisitedChat:
     # ── Las listas ─────────────────────────────────────────────────────────
 
     async def _fetch_pictures(self, user_ids: Sequence[str]) -> dict[str, str]:
-        async with self._lock, _twitch_errors():
+        async with self._lock, twitch_errors():
             client = await self._get_client()
             users = await client.fetch_users(
                 ids=[*user_ids], token_for=client.account.user_id
@@ -551,7 +708,7 @@ class VisitedChat:
 
     async def add_favorite(self, channel_id: str) -> str:
         """Lo busca en Twitch, para guardar su nombre de hoy. Devuelve su usuario."""
-        async with self._lock, _twitch_errors():
+        async with self._lock, twitch_errors():
             client = await self._get_client()
             found = await client.fetch_users(
                 ids=[channel_id], token_for=client.account.user_id
@@ -570,10 +727,15 @@ class VisitedChat:
         favorites = await self.repo.get_favorites(self._account_id)
         moderated: list[twitchio.PartialUser] = []
         viewers: dict[str, int] = {}
+        problem: str | None = None
         try:
-            async with self._lock, _twitch_errors():
+            async with self._lock, twitch_errors():
                 client = await self._get_client()
-                moderated = await self._fetch_moderated(client)
+                if MODERATED_SCOPE in client.account.scopes:
+                    # Con los demás, caben en una sola pregunta.
+                    moderated = (await self._fetch_moderated(client))[:_MAX_MODERATED]
+                else:
+                    problem = NO_MODERATED_SCOPE_MSG
                 ids = [
                     *{channel.channel_id for channel in (*recent, *favorites)}
                     | {user.id for user in moderated}
@@ -588,6 +750,7 @@ class VisitedChat:
         except VisitError as e:
             # Sin Twitch, la lista guardada igual sirve para volver a entrar.
             LOGGER.info("Lista de canales sin su estado: %s", e)
+            problem = str(e)
         known = {channel.channel_id: channel for channel in (*favorites, *recent)}
         mine = [
             ChannelStatus(
@@ -611,19 +774,15 @@ class VisitedChat:
             recent=[
                 _to_status(c, viewers) for c in recent if c.channel_id not in moderating
             ],
+            moderated_problem=problem,
         )
 
     async def _fetch_moderated(self, client: VisitClient) -> list[twitchio.PartialUser]:
         me = client.account.user_id
-        try:
-            pages = client.create_partialuser(me).fetch_moderated_channels(
-                first=_MAX_PER_REQUEST, max_results=_MAX_MODERATED
-            )
-            found = [user async for user in pages]
-        except twitchio.HTTPException as e:
-            # Se conectó antes de que la app pidiera este permiso.
-            LOGGER.info("Twitch no dijo dónde se modera (HTTP %s).", e.status)
-            return []
+        pages = client.create_partialuser(me).fetch_moderated_channels(
+            first=_MAX_PER_REQUEST
+        )
+        found = [user async for user in pages]
         # El propio tiene su lugar aparte.
         return [user for user in found if user.id != me]
 
@@ -631,7 +790,7 @@ class VisitedChat:
 
     async def find_person(self, login: str) -> tuple[str, str] | None:
         """Id y nombre de alguien de Twitch, por su usuario."""
-        async with self._lock, _twitch_errors():
+        async with self._lock, twitch_errors():
             user = await _find_user(await self._get_client(), login)
         return (user.id, user.display_name or login) if user else None
 
@@ -640,7 +799,7 @@ class VisitedChat:
         if not user_ids:
             return {}
         try:
-            async with self._lock, _twitch_errors():
+            async with self._lock, twitch_errors():
                 client = await self._get_client()
                 users = await client.fetch_users(
                     ids=list(user_ids), token_for=client.account.user_id
@@ -666,19 +825,3 @@ def _to_status(channel: VisitedChannel, viewers: dict[str, int]) -> ChannelStatu
         channel.last_visited_at,
         viewers.get(channel.channel_id),
     )
-
-
-@contextlib.asynccontextmanager
-async def _twitch_errors() -> AsyncGenerator[None]:
-    """Lo que Twitch no permitió, o no contestó, en palabras."""
-    try:
-        yield
-    except twitchio.MessageRejectedError as e:
-        LOGGER.info("Twitch retuvo un mensaje: %s", e.code)
-        raise VisitError(DROPPED_MSG) from None
-    except twitchio.HTTPException as e:
-        LOGGER.warning("Twitch rechazó algo en otro canal: %s", e)
-        raise VisitError(f"Twitch no lo permitió (HTTP {e.status}).") from None
-    except OSError as e:  # incluye un corte por demora
-        LOGGER.warning("Sin respuesta de Twitch: %s", type(e).__name__)
-        raise VisitError(UNREACHABLE_MSG, is_refused=False) from None

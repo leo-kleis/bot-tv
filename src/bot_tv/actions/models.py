@@ -63,3 +63,7 @@ class AgentTalkResult:
 
     response: str
     model: str
+    # Nombre del otro canal que se consultó, si hubo uno.
+    channel: str | None = None
+    # Entretanto se limpió la conversación: se muestra, y no se guarda.
+    is_forgotten: bool = False

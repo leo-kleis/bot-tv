@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Mapping, Sequence
+from typing import Any
 from urllib.parse import urlsplit
 
 from starlette.requests import Request
@@ -15,6 +17,7 @@ from bot_tv.actions.users import (
     action_sync_user_roles,
     action_update_user_roles,
 )
+from bot_tv.database.repositories.base import to_utc_datetime
 from bot_tv.web.api.helpers import (
     _err,
     _get_str,
@@ -147,9 +150,26 @@ async def endpoint_search_users(request: Request) -> Response:
     )
 
 
-async def endpoint_list_users(request: Request) -> Response:
-    """Las personas que conoce la cuenta, con filtros avanzados."""
-    bot = get_bot(request)
+_DATE_FILTERS = (
+    "followed_after",
+    "followed_before",
+    "unfollowed_after",
+    "unfollowed_before",
+)
+_DAY_LENGTH = len("2026-12-24")
+
+
+def _read_day(request: Request, name: str) -> str | None:
+    """Una fecha del filtro. Sin hora, el comienzo del día o, si es el fin, el final."""
+    value = request.query_params.get(name, "").strip()
+    if len(value) == _DAY_LENGTH:
+        value += "T23:59:59Z" if name.endswith("_before") else "T00:00:00Z"
+    found = to_utc_datetime(value)
+    return found.isoformat() if found else None
+
+
+def read_people_filters(request: Request) -> dict[str, Any] | JSONResponse:
+    """Filtros, orden y página de una lista de personas. Un error, si no sirven."""
     name = request.query_params.get("name", "").strip() or None
     role = request.query_params.get("role", "").strip() or None
 
@@ -165,22 +185,10 @@ async def endpoint_list_users(request: Request) -> Response:
     if is_follower_param in ("follower", "not_follower", "unfollower"):
         is_follower = is_follower_param
 
-    followed_after = request.query_params.get("followed_after", "").strip() or None
-    followed_before = request.query_params.get("followed_before", "").strip() or None
-    unfollowed_after = request.query_params.get("unfollowed_after", "").strip() or None
-    unfollowed_before = (
-        request.query_params.get("unfollowed_before", "").strip() or None
-    )
-
-    # Formatear fechas YYYY-MM-DD a ISO 8601 completo
-    if followed_after and len(followed_after) == 10:
-        followed_after = f"{followed_after}T00:00:00Z"
-    if followed_before and len(followed_before) == 10:
-        followed_before = f"{followed_before}T23:59:59Z"
-    if unfollowed_after and len(unfollowed_after) == 10:
-        unfollowed_after = f"{unfollowed_after}T00:00:00Z"
-    if unfollowed_before and len(unfollowed_before) == 10:
-        unfollowed_before = f"{unfollowed_before}T23:59:59Z"
+    try:
+        dates = {name: _read_day(request, name) for name in _DATE_FILTERS}
+    except ValueError, OverflowError:
+        return _err("Parámetro de fecha inválido.")
 
     sort_by = request.query_params.get("sort_by", "username").strip().lower()
     if sort_by not in ("username", "role", "follow_date"):
@@ -204,57 +212,66 @@ async def endpoint_list_users(request: Request) -> Response:
     if isinstance(page, JSONResponse):
         return page
 
-    offset = (page - 1) * limit
+    return {
+        "role": role,
+        "has_chat_history": has_chat_history,
+        "username_search": name,
+        **dates,
+        "is_follower": is_follower,
+        "sort_by": sort_by,
+        "sort_order": sort_order,
+        "limit": limit,
+        "offset": (page - 1) * limit,
+    }
+
+
+def describe_people(
+    rows: Sequence[Mapping[str, Any]], channel_id: str
+) -> list[dict[str, Any]]:
+    """Las filas de la lista, como las muestra la pantalla."""
+    return [
+        {
+            "user_id": r.get("user_id"),
+            "username": r["username"],
+            "display_name": r["display_name"],
+            "nickname": r["nickname"] or None,
+            "is_bot": bool(r["is_bot"]),
+            "is_moderator": bool(r["is_moderator"]),
+            "is_vip": bool(r["is_vip"]),
+            "is_subscriber": bool(r["is_subscriber"]),
+            "sub_tier": r.get("sub_tier"),
+            "followed_at": r.get("followed_at"),
+            "unfollowed_at": r.get("unfollowed_at"),
+            "is_follower": r.get("followed_at") is not None
+            and r.get("unfollowed_at") is None,
+            "is_broadcaster": r.get("user_id") == channel_id,
+            "message_count": r.get("message_count", 0),
+        }
+        for r in rows
+    ]
+
+
+def describe_page(filters: Mapping[str, Any], total: int) -> dict[str, int]:
+    limit = filters["limit"]
+    return {"total": total, "page": filters["offset"] // limit + 1, "limit": limit}
+
+
+async def endpoint_list_users(request: Request) -> Response:
+    """Las personas que conoce la cuenta, con filtros avanzados."""
+    bot = get_bot(request)
+    filters = read_people_filters(request)
+    if isinstance(filters, JSONResponse):
+        return filters
 
     try:
-        rows, total_count = await bot.user_repo.list_users_with_filters(
-            role=role,
-            has_chat_history=has_chat_history,
-            username_search=name,
-            followed_after=followed_after,
-            followed_before=followed_before,
-            unfollowed_after=unfollowed_after,
-            unfollowed_before=unfollowed_before,
-            is_follower=is_follower,
-            sort_by=sort_by,
-            sort_order=sort_order,
-            limit=limit,
-            offset=offset,
-            cache=bot.ready_user_cache,
-        )
-
-        users_list = [
-            {
-                "user_id": r.get("user_id"),
-                "username": r["username"],
-                "display_name": r["display_name"],
-                "nickname": r["nickname"] or None,
-                "is_bot": bool(r["is_bot"]),
-                "is_moderator": bool(r["is_moderator"]),
-                "is_vip": bool(r["is_vip"]),
-                "is_subscriber": bool(r["is_subscriber"]),
-                "sub_tier": r.get("sub_tier"),
-                "followed_at": r.get("followed_at"),
-                "unfollowed_at": r.get("unfollowed_at"),
-                "is_follower": r.get("followed_at") is not None
-                and r.get("unfollowed_at") is None,
-                "is_broadcaster": r.get("user_id") == bot.broadcaster.user_id,
-                "message_count": r.get("message_count", 0),
-            }
-            for r in rows
-        ]
-
-        return _ok(
-            {
-                "users": users_list,
-                "total": total_count,
-                "page": page,
-                "limit": limit,
-            }
+        rows, total = await bot.user_repo.list_users_with_filters(
+            **filters, cache=bot.ready_user_cache
         )
     except Exception as e:
         LOGGER.exception("Error inesperado al listar usuarios: %s", e)
         return _err("Error interno del servidor al listar usuarios.", status=500)
+    users = describe_people(rows, bot.broadcaster.user_id)
+    return _ok({"users": users, **describe_page(filters, total)})
 
 
 async def endpoint_get_avatar(request: Request) -> Response:

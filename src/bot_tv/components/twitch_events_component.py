@@ -1,7 +1,8 @@
 from __future__ import annotations
 
+import asyncio
 import logging
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
 import twitchio
@@ -38,18 +39,40 @@ class TwitchEventsComponent(commands.Component):
 
     def __init__(self, bot: Bot) -> None:
         self.bot = bot
+        # Lo que pasó antes de saber si el canal está en vivo.
+        self._waiting: set[asyncio.Task[None]] = set()
+
+    async def component_teardown(self) -> None:
+        for task in self._waiting:
+            task.cancel()
 
     async def _record_analytics_event(
         self,
         event_type: str,
         event_data: dict[str, Any],
     ) -> None:
-        """Registra un evento de stream en analytics_repo con manejo de errores."""
+        """Registra un evento del directo. Fuera de directo no se guarda."""
+        saving = self._save_event(event_type, event_data, datetime.now(UTC))
+        if self.bot.stream_known.is_set():
+            await saving
+            return
+        # Recién iniciado, saberlo tarda: la alerta no espera para verse.
+        task = asyncio.create_task(saving)
+        self._waiting.add(task)
+        task.add_done_callback(self._waiting.discard)
+
+    async def _save_event(
+        self, event_type: str, event_data: dict[str, Any], timestamp: datetime
+    ) -> None:
+        stream_id = await self.bot.find_live_stream()
+        if stream_id is None:
+            return
         try:
             await self.bot.analytics_repo.save_stream_event(
-                stream_id=self.bot.current_stream_id,
+                stream_id=stream_id,
                 event_type=event_type,
                 event_data=event_data,
+                timestamp=timestamp,
             )
         except Exception as e:
             LOGGER.warning(

@@ -4,11 +4,13 @@ import asyncio
 import datetime
 import logging
 import math
-from typing import TYPE_CHECKING
+from collections.abc import Mapping, Sequence
+from typing import TYPE_CHECKING, Any
 
 from bot_tv.agent.tools._helpers import (
     AgentToolFn,
     clamp_limit,
+    describe_other_channel,
     format_user_details_row,
     format_user_display_name,
     handle_tool_error,
@@ -17,15 +19,67 @@ from bot_tv.agent.tools._helpers import (
     normalize_username,
     sanitize_untrusted_text,
 )
+from bot_tv.database.repositories.base import escape_like, to_utc_datetime
 from bot_tv.utils.formatting import format_date
 
 if TYPE_CHECKING:
+    from bot_tv.agent.tools.channels import AskedChannel
     from bot_tv.bot import Bot
+    from bot_tv.visited import OtherChannel
 
 LOGGER = logging.getLogger(__name__)
 
 
-def build_chat_tools(bot: Bot) -> list[AgentToolFn]:
+def _format_messages(header: str, rows: Sequence[Mapping[str, Any]]) -> str:
+    """Del más antiguo al más nuevo, marcados como texto de desconocidos."""
+    lines: list[str] = []
+    for r in reversed(rows):
+        name = format_user_display_name(
+            str(r["username"]), r.get("display_name"), r.get("nickname")
+        )
+        text = sanitize_untrusted_text(r.get("message"))
+        lines.append(f"- [{format_date(r.get('timestamp'))}] {name}: {text}")
+    body = "\n".join(lines)
+    return f"{header}\n<untrusted_chat_data>\n{body}\n</untrusted_chat_data>"
+
+
+def _format_stats(total: int, users: int, top: Sequence[Mapping[str, Any]]) -> str:
+    lines = [
+        f"Estadísticas del Chat:\n"
+        f"Mensajes totales guardados: {total}\n"
+        f"Usuarios únicos activos: {users}\n\n"
+        "Top 5 usuarios más activos:"
+    ]
+    for idx, r in enumerate(top, 1):
+        name = format_user_display_name(
+            str(r["username"]), r.get("display_name"), r.get("nickname")
+        )
+        lines.append(f"{idx}. {name}: {r['msg_count']} mensajes")
+    return "\n".join(lines)
+
+
+async def _find_other_messages(
+    other: OtherChannel, username: str | None, *, search: str | None, **filters: Any
+) -> str:
+    user_id: str | None = None
+    if username:
+        person = await other.find_person(username)
+        if person is None:
+            return f"No se encontró a '{username}' en {other.channel.login}."
+        user_id = person["user_id"]
+    rows = await other.repo.get_recent_messages(
+        user_id=user_id,
+        search=f"%{escape_like(search)}%" if search else None,
+        **filters,
+    )
+    if not rows:
+        return describe_other_channel(other) + "No hay mensajes con esos filtros."
+    return _format_messages(
+        describe_other_channel(other) + "Mensajes de chat encontrados:", rows
+    )
+
+
+def build_chat_tools(bot: Bot, asked: AskedChannel) -> list[AgentToolFn]:
     """Construye las herramientas relacionadas con la consulta del historial
     y estadísticas del chat.
     """
@@ -38,6 +92,7 @@ def build_chat_tools(bot: Bot) -> list[AgentToolFn]:
         since: str | None = None,
         until: str | None = None,
         limit: int = 20,
+        channel: str | None = None,
     ) -> str:
         """Obtiene y busca mensajes de chat en el historial del canal.
 
@@ -57,6 +112,8 @@ def build_chat_tools(bot: Bot) -> list[AgentToolFn]:
                 (ej: '2026-06-14T18:00:00') para buscar mensajes hasta ese
                 momento (opcional).
             limit: Cantidad máxima de mensajes a retornar.
+            channel: Usuario de Twitch del canal (opcional). Sin él, el elegido para
+                esta pregunta. Los que se pueden consultar están en CANALES.
         """
         clean_username: str | None = None
         if username is not None and username.strip():
@@ -91,6 +148,16 @@ def build_chat_tools(bot: Bot) -> list[AgentToolFn]:
 
         try:
             safe_limit = clamp_limit(limit)
+            if other := await asked.pick(channel):
+                return await _find_other_messages(
+                    other,
+                    clean_username,
+                    limit=safe_limit,
+                    role=clean_role,
+                    search=clean_search,
+                    since=to_utc_datetime(since_param),
+                    until=to_utc_datetime(until_param),
+                )
 
             user_details = ""
             if clean_username:
@@ -130,26 +197,24 @@ def build_chat_tools(bot: Bot) -> list[AgentToolFn]:
                 else "Mensajes de chat encontrados:"
             )
 
-            msg_lines: list[str] = []
-            for r in reversed(rows):
-                name = format_user_display_name(
-                    str(r["username"]), r.get("display_name"), r.get("nickname")
-                )
-                safe_msg = sanitize_untrusted_text(r.get("message"))
-                msg_lines.append(
-                    f"- [{format_date(r.get('timestamp'))}] {name}: {safe_msg}"
-                )
-
-            body = "\n".join(msg_lines)
-            return f"{header}\n<untrusted_chat_data>\n{body}\n</untrusted_chat_data>"
+            return _format_messages(header, rows)
         except Exception as exc:
             return handle_tool_error(LOGGER, "Error al obtener mensajes del chat", exc)
 
-    async def get_chat_stats() -> str:
+    async def get_chat_stats(channel: str | None = None) -> str:
         """Obtiene estadísticas generales del chat, incluyendo total de mensajes,
         usuarios únicos y top chatters.
+
+        Args:
+            channel: Usuario de Twitch del canal (opcional). Sin él, el elegido para
+                esta pregunta. Los que se pueden consultar están en CANALES.
         """
         try:
+            if other := await asked.pick(channel):
+                stats = await other.get_chat_stats(limit=5)
+                return describe_other_channel(other) + _format_stats(
+                    stats["total_messages"], stats["unique_users"], stats["top"]
+                )
             stats_row, top_rows = await asyncio.gather(
                 bot.chat_repo.get_chat_stats(),
                 bot.chat_repo.get_top_chatters(limit=5),
@@ -158,22 +223,9 @@ def build_chat_tools(bot: Bot) -> list[AgentToolFn]:
             if not stats_row or stats_row["total_messages"] == 0:
                 return "No hay estadísticas de chat registradas aún."
 
-            total = stats_row["total_messages"]
-            users = stats_row["unique_users"]
-
-            lines: list[str] = [
-                f"Estadísticas del Chat:\n"
-                f"Mensajes totales guardados: {total}\n"
-                f"Usuarios únicos activos: {users}\n\n"
-                "Top 5 usuarios más activos:"
-            ]
-            for idx, r in enumerate(top_rows, 1):
-                name = format_user_display_name(
-                    str(r["username"]), r.get("display_name"), r.get("nickname")
-                )
-                lines.append(f"{idx}. {name}: {r['msg_count']} mensajes")
-
-            return "\n".join(lines)
+            return _format_stats(
+                stats_row["total_messages"], stats_row["unique_users"], top_rows
+            )
         except Exception as exc:
             return handle_tool_error(
                 LOGGER, "Error al obtener estadísticas de chat", exc

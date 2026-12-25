@@ -36,6 +36,7 @@ from bot_tv.database import (
 from bot_tv.event_bus import EventBus
 from bot_tv.irc import TwitchIRCClient
 from bot_tv.listening import EventWatch, cancel_reconnections
+from bot_tv.visited.moderated import ModeratedChannels
 
 if TYPE_CHECKING:
     from uuid import UUID
@@ -47,6 +48,9 @@ if TYPE_CHECKING:
     from bot_tv.config import TwitchApp
 
 LOGGER = logging.getLogger(__name__)
+
+# Lo que tarda en conectarse y preguntar si el canal está en vivo.
+_STREAM_KNOWN_SECONDS = 5 * 60.0
 
 
 class Bot(commands.Bot):
@@ -84,6 +88,8 @@ class Bot(commands.Bot):
         self.agent: TalkAgent | None = None
 
         self.current_stream_id: str | None = None
+        # Ya se sabe si el canal está en vivo.
+        self.stream_known = asyncio.Event()
 
         # Todo lo que este bot lee o guarda es de esta cuenta y de este canal.
         self.context = context = AccountContext(account_id, broadcaster.user_id)
@@ -95,6 +101,8 @@ class Bot(commands.Bot):
         self.settings_repo = SettingsRepository(database, context)
         self.analytics_repo = AnalyticsRepository(database, context)
         self.ownership_repo = OwnershipRepository(database, context)
+        # Otros canales, solo donde modera el streamer.
+        self.moderated = ModeratedChannels(self)
 
         super().__init__(
             client_id=twitch_app.client_id,
@@ -108,6 +116,16 @@ class Bot(commands.Bot):
     def separate_bot_id(self) -> str | None:
         """Cuenta del bot, solo si es distinta del streamer."""
         return self.bot_account.user_id if self.bot_account else None
+
+    async def find_live_stream(self) -> str | None:
+        """El directo en curso: fuera de directo no se guarda lo que pasa en el canal.
+
+        Recién iniciado, espera a saber si hay uno.
+        """
+        with contextlib.suppress(TimeoutError):
+            async with asyncio.timeout(_STREAM_KNOWN_SECONDS):
+                await self.stream_known.wait()
+        return self.current_stream_id
 
     @property
     def twitch_http(self) -> ManagedHTTPClient:

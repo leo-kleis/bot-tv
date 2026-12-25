@@ -1,20 +1,16 @@
 from __future__ import annotations
 
-import logging
 import sys
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Protocol
 
 from bot_tv.database.repositories.base import to_iso_str, to_utc_datetime
 
 if TYPE_CHECKING:
     import asyncpg
 
-    from bot_tv.context import AccountContext
-
-LOGGER = logging.getLogger(__name__)
 
 _EPOCH_UTC = datetime.min.replace(tzinfo=UTC)
 _BOT_ROLES = frozenset({"bot", "bots"})
@@ -87,11 +83,16 @@ def _follow_sort_key(
     return (null_bucket, dt or _EPOCH_UTC, username.lower())
 
 
-class UserMemoryCache:
-    """Las personas que conoce una cuenta y sus roles en su canal, en memoria."""
+class HasChannel(Protocol):
+    @property
+    def channel_id(self) -> str: ...
 
-    def __init__(self, context: AccountContext) -> None:
-        self._channel_id = context.channel_id
+
+class UserMemoryCache:
+    """Las personas de un canal que conoce una cuenta y sus roles ahí, en memoria."""
+
+    def __init__(self, channel: HasChannel) -> None:
+        self._channel_id = channel.channel_id
         self._users: dict[str, _CachedUser] = {}
         self._username_map: dict[str, str] = {}
         self._roles: dict[str, _CachedRoles] = {}
@@ -137,12 +138,6 @@ class UserMemoryCache:
                 sub_tier=sub_tier,
                 gifter_id=record.get("gifter_id"),
             )
-
-        LOGGER.info(
-            "Caché en memoria precargada con %d usuarios y %d asignaciones de roles.",
-            len(self._users),
-            len(self._roles),
-        )
 
     def get_user(self, user_id: str) -> dict[str, Any] | None:
         """Devuelve la info de un usuario si existe en la caché."""
@@ -474,12 +469,16 @@ class UserMemoryCache:
         unfollowed_after: str | None = None,
         unfollowed_before: str | None = None,
         is_follower: str | None = None,
+        is_wanted: Callable[[str], bool] | None = None,
         sort_by: str = "username",
         sort_order: str = "asc",
         limit: int = 50,
         offset: int = 0,
     ) -> tuple[list[dict[str, Any]], int]:
-        """Filtra y pagina usuarios materializando dicts solo para la página."""
+        """Filtra y pagina usuarios materializando dicts solo para la página.
+
+        `is_wanted`: un filtro más, por el id de la persona.
+        """
         role_clean = role.lower() if role else None
         search_clean = username_search.lower() if username_search else None
         follower_filter = is_follower if is_follower in _FOLLOWER_STATES else None
@@ -492,6 +491,8 @@ class UserMemoryCache:
         matches: list[tuple[_CachedUser, _CachedRoles | None]] = []
 
         for uid, user in self._users.items():
+            if is_wanted is not None and not is_wanted(uid):
+                continue
             roles = self._roles.get(uid)
 
             if role_clean:

@@ -347,9 +347,12 @@ model VisitedChannel {
   // Con el que se entró la última vez: "moderator" | "vip" | "subscriber" | "none"
   role            String   @default("none") @map("role")
   last_visited_at DateTime @default(now()) @map("last_visited_at") @db.Timestamptz
+  // Un moderador limpió el chat: lo escrito antes ya no está.
+  cleared_at      DateTime? @map("cleared_at") @db.Timestamptz
 
   account  Account          @relation(fields: [account_id], references: [id], onDelete: Cascade)
   messages VisitedMessage[]
+  streams  VisitedStream[]
 
   @@id([account_id, channel_id])
   @@map("visited_channels")
@@ -379,14 +382,50 @@ model VisitedMessage {
   display_name String   @map("display_name")
   message      String   @map("message")
   timestamp    DateTime @default(now()) @map("timestamp") @db.Timestamptz
+  // Los roles que tenía al escribir.
+  is_moderator  Boolean @default(false) @map("is_moderator")
+  is_vip        Boolean @default(false) @map("is_vip")
+  is_subscriber Boolean @default(false) @map("is_subscriber")
 
   channel VisitedChannel @relation(fields: [account_id, channel_id], references: [account_id, channel_id], onDelete: Cascade)
 
   @@id([account_id, id])
   @@index([account_id, channel_id, timestamp(sort: Desc)], map: "idx_visited_messages_channel_ts")
+  @@index([account_id, channel_id, user_id, timestamp(sort: Desc)], map: "idx_visited_messages_channel_user_ts")
   @@index([account_id, user_id, timestamp(sort: Desc)], map: "idx_visited_messages_user_ts")
   @@index([timestamp], map: "idx_visited_messages_ts")
   @@map("visited_messages")
+}
+
+// Un directo de ese canal, mientras la cuenta lo tuvo abierto y lo moderaba.
+model VisitedStream {
+  account_id    String   @map("account_id") @db.Uuid
+  stream_id     String   @map("stream_id")
+  channel_id    String   @map("channel_id")
+  title         String?  @map("title")
+  category_name String?  @map("category_name")
+  started_at    DateTime @map("started_at") @db.Timestamptz
+  last_seen_at  DateTime @map("last_seen_at") @db.Timestamptz
+
+  channel VisitedChannel  @relation(fields: [account_id, channel_id], references: [account_id, channel_id], onDelete: Cascade)
+  samples VisitedSample[]
+
+  @@id([account_id, stream_id])
+  @@index([account_id, channel_id, started_at(sort: Desc)], map: "idx_visited_streams_channel")
+  @@map("visited_streams")
+}
+
+// Cada fila es un minuto en que la app escuchaba el directo.
+model VisitedSample {
+  account_id   String   @map("account_id") @db.Uuid
+  stream_id    String   @map("stream_id")
+  at           DateTime @map("at") @db.Timestamptz
+  viewer_count Int      @map("viewer_count")
+
+  stream VisitedStream @relation(fields: [account_id, stream_id], references: [account_id, stream_id], onDelete: Cascade)
+
+  @@id([account_id, stream_id, at])
+  @@map("visited_samples")
 }
 
 // Persona que pidió no quedar en el historial de una cuenta.

@@ -110,7 +110,7 @@ _LISTINGS = (
     _Listing(
         "otros-canales/visitados",
         _Scope.ACCOUNT,
-        "channel_id, username, display_name, role, last_visited_at",
+        "channel_id, username, display_name, role, last_visited_at, cleared_at",
         "visited_channels WHERE account_id = $1",
         ("channel_id",),
     ),
@@ -124,9 +124,24 @@ _LISTINGS = (
     _Listing(
         "otros-canales/mensajes",
         _Scope.ACCOUNT,
-        "timestamp, id, channel_id, user_id, username, display_name, message",
+        "timestamp, id, channel_id, user_id, username, display_name, message, "
+        "is_moderator, is_vip, is_subscriber",
         "visited_messages WHERE account_id = $1",
         ("timestamp", "id"),
+    ),
+    _Listing(
+        "otros-canales/directos",
+        _Scope.ACCOUNT,
+        "started_at, stream_id, channel_id, title, category_name, last_seen_at",
+        "visited_streams WHERE account_id = $1",
+        ("started_at", "stream_id"),
+    ),
+    _Listing(
+        "otros-canales/espectadores",
+        _Scope.ACCOUNT,
+        "at, stream_id, viewer_count",
+        "visited_samples WHERE account_id = $1",
+        ("at", "stream_id"),
     ),
     _Listing(
         "canal/chat",

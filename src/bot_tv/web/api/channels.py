@@ -14,6 +14,8 @@ from bot_tv.audit import Action, AuditEvent
 from bot_tv.auth import AccountRole
 from bot_tv.database.repositories.visited_repo import VisitPreferences
 from bot_tv.visited import VisitError
+from bot_tv.visited.chat import ChannelLists
+from bot_tv.web.api.analytics import OTHER_CHANNEL_ANALYTICS
 from bot_tv.web.api.helpers import (
     NotFoundError,
     _err,
@@ -22,10 +24,16 @@ from bot_tv.web.api.helpers import (
     _parse_body,
     _parse_int_param,
     get_actor,
+    get_bot,
     get_runtime,
     get_services,
 )
-from bot_tv.web.api.users import redirect_to_picture
+from bot_tv.web.api.users import (
+    describe_page,
+    describe_people,
+    read_people_filters,
+    redirect_to_picture,
+)
 from bot_tv.web.gate import get_session
 
 if TYPE_CHECKING:
@@ -61,7 +69,7 @@ async def endpoint_list_channels(request: Request) -> Response:
     linked = await get_services(request).tokens.get_accounts(account.id)
     used = linked.get(AccountRole.BROADCASTER) or linked.get(AccountRole.BOT)
     if used is None:
-        return _ok({"used": None, "favorites": [], "moderated": [], "recent": []})
+        return _ok({"used": None, **asdict(ChannelLists([], [], []))})
     lists = await _get_chat(request).get_channels()
     return _ok(
         {
@@ -166,6 +174,38 @@ async def endpoint_moderate_channel(request: Request) -> Response:
     return _ok()
 
 
+async def endpoint_list_channel_people(request: Request) -> Response:
+    """La comunidad del canal abierto: quienes lo siguen y quienes escribieron."""
+    filters = read_people_filters(request)
+    if isinstance(filters, JSONResponse):
+        return filters
+    channel_id = request.path_params["channel"]
+    other = await get_bot(request).moderated.open(channel_id)
+    found = await other.list_people(**filters)
+    rows = found["users"]
+    users = [
+        {**person, "is_follow_known": row["is_follow_known"]}
+        for person, row in zip(describe_people(rows, channel_id), rows, strict=True)
+    ]
+    return _ok({**found, "users": users, **describe_page(filters, found["total"])})
+
+
+async def endpoint_get_channel_person(request: Request) -> Response:
+    """Alguien de esa comunidad: su rol, su apodo, y desde cuándo sigue el canal."""
+    channel_id = request.path_params["channel"]
+    other = await get_bot(request).moderated.open(channel_id)
+    person = await other.get_person(request.path_params["user"])
+    if person is None:
+        raise NotFoundError("Esa persona no está en esta comunidad.")
+    return _ok(
+        {
+            **person,
+            "is_follower": person["followed_at"] is not None,
+            "is_broadcaster": person["user_id"] == channel_id,
+        }
+    )
+
+
 async def endpoint_get_channel_history(request: Request) -> Response:
     """Lo que una persona escribió en ese canal mientras se tuvo abierto."""
     limit = _parse_int_param(
@@ -175,10 +215,12 @@ async def endpoint_get_channel_history(request: Request) -> Response:
         return limit
     before = _read_moment(request.query_params.get("before", ""))
     chat, session = _get_chat(request), get_session(request)
+    channel_id = request.path_params["channel"]
+    chat.require_visit(channel_id)
     await chat.flush()
     messages = await chat.repo.get_messages(
         session.account.id,
-        request.path_params["channel"],
+        channel_id,
         request.path_params["user"],
         before,
         limit,
@@ -289,6 +331,14 @@ def channel_routes() -> list[Route]:
         Route("/api/channels/recent/clear", endpoint_clear_recent, methods=["POST"]),
         Route(f"{channel}/favorite", endpoint_set_favorite, methods=["POST"]),
         Route(f"{channel}/send", endpoint_send_to_channel, methods=["POST"]),
+        Route(f"{channel}/people", endpoint_list_channel_people, methods=["GET"]),
+        Route(
+            f"{channel}/people/{{user}}", endpoint_get_channel_person, methods=["GET"]
+        ),
+        *(
+            Route(f"{channel}/analytics/{name}", endpoint, methods=["GET"])
+            for name, endpoint in OTHER_CHANNEL_ANALYTICS.items()
+        ),
         Route(f"{channel}/chatters", endpoint_get_chatters, methods=["GET"]),
         Route(
             f"{channel}/moderation/{{action}}",

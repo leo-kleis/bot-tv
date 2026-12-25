@@ -22,7 +22,7 @@ from google.antigravity.types import (
 from bot_tv.agent.models import AVAILABLE_MODELS, DEFAULT_MODEL
 from bot_tv.agent.prompts import SYSTEM_INSTRUCTIONS
 from bot_tv.agent.rate_limiter import RateLimiter, RateLimitStatus
-from bot_tv.agent.tools import build_agent_tools
+from bot_tv.agent.tools import AskedChannel, build_agent_tools
 from bot_tv.agent.tools._helpers import sanitize_untrusted_text
 from bot_tv.audit import Actor, Outcome
 from bot_tv.database.repositories.account_secret_repo import (
@@ -32,6 +32,7 @@ from bot_tv.database.repositories.account_secret_repo import (
 
 if TYPE_CHECKING:
     from bot_tv.bot import Bot
+    from bot_tv.visited import ModeratedChannel, OtherChannel
 
 LOGGER = logging.getLogger(__name__)
 
@@ -112,6 +113,19 @@ class AgentAnswer:
     text: str
     model: str
     outcome: Outcome = Outcome.DONE
+    # El otro canal que se consultó para responder.
+    channel: ModeratedChannel | None = None
+    # Entretanto se limpió la conversación: no queda en ninguna parte.
+    is_forgotten: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class _Turn:
+    """Una pregunta y su respuesta, que las siguientes reciben como contexto."""
+
+    question: str
+    response: str
+    read_other: bool
 
 
 @dataclass(frozen=True, slots=True)
@@ -154,13 +168,14 @@ class TalkAgent:
         self.bot = bot
         self.current_model = model
         self.context_limit: int = min(max(0, AGENT_CONTEXT_LIMIT), _MAX_HISTORY_TURNS)
-        self._history: list[dict[str, str]] = []
+        self._history: list[_Turn] = []
         self._chat_lock = asyncio.Lock()
         self.rate_limiter = RateLimiter()
         self._secrets = AccountSecretRepository(bot.database)
         # Quién hizo la pregunta en curso. Cambia solo dentro de `_chat_lock`.
         self._asker: Actor | None = None
-        self.tools = build_agent_tools(bot, self._get_asker)
+        self._asked = AskedChannel(bot)
+        self.tools = build_agent_tools(bot, self._get_asker, self._asked)
 
         # Abrirlo toma un par de segundos: el de la próxima pregunta espera listo.
         self._next: tuple[_Setup, asyncio.Task[_Program]] | None = None
@@ -192,11 +207,15 @@ class TalkAgent:
             await self._discard_next()
 
     @contextlib.asynccontextmanager
-    async def _asked_by(self, actor: Actor) -> AsyncGenerator[None]:
+    async def _asked_by(
+        self, actor: Actor, other: OtherChannel | None
+    ) -> AsyncGenerator[None]:
         """Las herramientas solo funcionan mientras dura una pregunta."""
         self._asker = actor
+        remembers_other = any(turn.read_other for turn in self._history)
         try:
-            yield
+            with self._asked.asking(other, remembers_other=remembers_other):
+                yield
         finally:
             self._asker = None
 
@@ -237,7 +256,7 @@ class TalkAgent:
         channel = self.bot.broadcaster
         return (
             f"{SYSTEM_INSTRUCTIONS}\n\nCONTEXTO DEL CANAL:\n"
-            f"- Canal(es) Broadcaster: @{channel.username} (ID: {channel.user_id})"
+            f"- Canal propio: @{channel.username} (ID: {channel.user_id})"
         )
 
     def _format_history_text(self) -> str:
@@ -252,8 +271,8 @@ class TalkAgent:
         )
         turns: list[str] = []
         for turn in history_to_use:
-            safe_q = sanitize_untrusted_text(turn["question"])
-            safe_r = sanitize_untrusted_text(turn["response"])
+            safe_q = sanitize_untrusted_text(turn.question)
+            safe_r = sanitize_untrusted_text(turn.response)
             turns.append(f"Usuario: {safe_q}")
             turns.append(f"Agente: {safe_r}")
 
@@ -263,14 +282,15 @@ class TalkAgent:
             "<conversation_history>\n" + "\n".join(turns) + "\n</conversation_history>"
         )
 
-    def _build_turn_prompt(self, message: str) -> str:
-        """La pregunta con la hora, que en las instrucciones quedaría vieja."""
+    async def _build_turn_prompt(self, message: str) -> str:
+        """La pregunta con la hora y los canales, que en las instrucciones envejecen."""
         now_local = datetime.datetime.now()
         now_utc = datetime.datetime.now(datetime.UTC)
         return (
             "CONTEXTO TEMPORAL ACTUAL:\n"
             f"- Local del sistema: {now_local.strftime('%d %b %Y, %H:%M:%S')}\n"
             f"- UTC (Base de datos): {now_utc.strftime('%d %b %Y, %H:%M:%S')}\n\n"
+            f"{await self._asked.describe()}\n\n"
             f"{message}"
         )
 
@@ -338,7 +358,7 @@ class TalkAgent:
 
     async def _send(self, setup: _Setup, message: str) -> tuple[_Program, ChatResponse]:
         """Entrega la pregunta, y dice a qué programa, que hay que cerrar después."""
-        prompt = self._build_turn_prompt(message)
+        prompt = await self._build_turn_prompt(message)
         if program := await self._take_next(setup):
             with contextlib.suppress(Exception):
                 return program, await self._send_to(program, prompt)
@@ -365,7 +385,7 @@ class TalkAgent:
         self.rate_limiter.record_request(model)
         # Si entretanto se limpió la conversación, esta respuesta ya no es de ella.
         if self._history is history:
-            history.append({"question": message, "response": text})
+            history.append(_Turn(message, text, self._asked.is_tainted))
             del history[:-_MAX_HISTORY_TURNS]
         if not self._is_closed:
             setup = self._describe_setup(model, key)
@@ -389,8 +409,13 @@ class TalkAgent:
                     exc,
                 )
 
-    async def chat(self, message: str, actor: Actor) -> AgentAnswer:
-        """Envía un mensaje al agente resolviendo rate limits e historial."""
+    async def chat(
+        self, message: str, actor: Actor, other: OtherChannel | None = None
+    ) -> AgentAnswer:
+        """Envía un mensaje al agente resolviendo rate limits e historial.
+
+        `other`: el canal ajeno por el que se pregunta. Sin él, el propio.
+        """
         # Se lee cada vez: pudo cambiar en Configuración.
         key = await self._secrets.get(
             self.bot.context.account_id, AccountSecretName.GEMINI_KEY
@@ -405,7 +430,9 @@ class TalkAgent:
         rate_limit_msg: str | None = None
         unexpected_error_msg: str | None = None
 
-        async with self._chat_lock, self._asked_by(actor):
+        read: OtherChannel | None = None
+        async with self._chat_lock, self._asked_by(actor, other):
+            history = self._history
             model_to_use = self.current_model
 
             if not self.rate_limiter.can_request(model_to_use):
@@ -485,14 +512,20 @@ class TalkAgent:
                         f"con el agente de IA: {e}"
                     )
 
+            read = self._asked.was_read
+
         if pending_logs:
             await self._persist_consumption_logs(pending_logs)
+        channel = read.channel if read else None
+        is_forgotten = self._history is not history
 
         if response_text is not None:
             if fallback_used:
                 fallback_display = AVAILABLE_MODELS[used_model].display_name
                 response_text = f"[Fallback: {fallback_display}] {response_text}"
-            return AgentAnswer(response_text, used_model)
-        if rate_limit_msg is not None:
-            return AgentAnswer(rate_limit_msg, used_model, Outcome.REFUSED)
-        return AgentAnswer(unexpected_error_msg or "", used_model, Outcome.FAILED)
+            outcome = Outcome.DONE
+        elif rate_limit_msg is not None:
+            response_text, outcome = rate_limit_msg, Outcome.REFUSED
+        else:
+            response_text, outcome = unexpected_error_msg or "", Outcome.FAILED
+        return AgentAnswer(response_text, used_model, outcome, channel, is_forgotten)

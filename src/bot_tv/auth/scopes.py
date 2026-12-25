@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+# Lista de otros canales donde se modera
+MODERATED_SCOPE = "user:read:moderated_channels"
 # Quién está en el chat de otro canal: Twitch solo lo dice a sus moderadores
 CHATTERS_SCOPE = "moderator:read:chatters"
 
@@ -15,8 +17,7 @@ _CHAT_SCOPES: frozenset[str] = frozenset(
         # Banear, desbanear y purgar
         "moderator:manage:banned_users",
         "moderator:manage:chat_messages",
-        # Lista de otros canales donde se modera
-        "user:read:moderated_channels",
+        MODERATED_SCOPE,
         CHATTERS_SCOPE,
     }
 )

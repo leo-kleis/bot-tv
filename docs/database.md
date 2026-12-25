@@ -160,7 +160,8 @@ Todo lo de una cuenta se borra con ella (`ON DELETE CASCADE`), y las relaciones 
 | `account_people` | Apodo y marca de bot que cada cuenta puso a una persona. Reemplaza a `users.nickname` y `users.is_bot` |
 | `one_time_links` | Invitaciones, confirmaciones y recuperación. Sirven una vez; solo se guarda la huella |
 | `sign_in_throttle` | Fallos seguidos al entrar, por cuenta y por dirección, sin que se pueda leer cuál |
-| `visited_channels`, `visited_messages` | Chat de otros canales mientras la cuenta los tuvo abiertos. Se borra al vencer |
+| `visited_channels`, `visited_messages` | Chat de otros canales mientras la cuenta los tuvo abiertos y transmitían, con el rol de quien escribía. Se borra al vencer |
+| `visited_streams`, `visited_samples` | Los directos de esos canales donde la cuenta modera. Cada muestra es un minuto escuchado, con sus espectadores |
 | `favorite_channels` | Canales ajenos que la cuenta marcó como favoritos. No vencen |
 | `forgotten_people` | Personas que pidieron no quedar guardadas. Se saltan al escribir en `chat_history`, `visited_messages` y `stream_events` |
 

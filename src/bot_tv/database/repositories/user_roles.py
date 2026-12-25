@@ -45,6 +45,11 @@ class UserRolesMixin(AccountDataRepository):
             _fetch_all, context_label="preload_cache"
         )
         cache.preload(users_rows, roles_rows)
+        LOGGER.info(
+            "Caché en memoria precargada con %d usuarios y %d asignaciones de roles.",
+            len(users_rows),
+            len(roles_rows),
+        )
 
     async def get_user_roles(
         self, user_id: str, cache: UserMemoryCache | None = None

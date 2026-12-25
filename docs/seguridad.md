@@ -50,7 +50,10 @@ Esto **detecta** cambios. No los impide a quien controle el servidor y tenga la 
 - **Antes de invitar a alguien**, escribe en Administración, Servidor, un contacto para datos personales: sale en ese aviso.
 - Cada persona exporta y borra sus datos en Configuración, Tus datos.
 - Si alguien que escribe en el chat pide no quedar guardado, usa Configuración, Preferencias, **Personas olvidadas**: borra lo que escribió en tu canal y en otros, y deja de guardarlo. Vale para tu cuenta: si te lo piden como quien administra, avisa también a las demás cuentas, porque cada una guarda lo suyo.
+- El chat y los eventos se guardan solo mientras el canal está en vivo: los de tu canal, y los del otro que tengas abierto.
+- De otro canal, la Comunidad, las Analíticas y el agente muestran solo el que tienes abierto, y solo si Twitch confirma que lo moderas. La cuenta del bot no guarda nada de él.
 - Lo de otros canales se borra solo a los 30 días, y antes si se borra en Twitch.
+- El agente envía a Google los mensajes y nombres que necesita para responder, de tu canal o de ese otro, y los nombres de los canales donde moderas. Con una clave gratis, Google puede revisarlos.
 
 Twitch y la ley de tu país pueden pedir más que esto. Lee el [acuerdo para desarrolladores de Twitch](https://legal.twitch.com/legal/developer-agreement/) antes de abrir tu servidor a otras personas.
 
