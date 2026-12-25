@@ -19,6 +19,7 @@ export type OtherChannel = z.infer<typeof channelSchema>;
 const channelsSchema = z.object({
   /** Con qué cuenta de Twitch se entraría; null sin ninguna conectada. */
   used: z.object({ role: z.enum(['bot', 'broadcaster']), username: z.string() }).nullable(),
+  favorites: listOf(channelSchema, 'los canales favoritos'),
   moderated: listOf(channelSchema, 'los canales donde moderas'),
   recent: listOf(channelSchema, 'los últimos canales'),
 });
@@ -46,8 +47,39 @@ function channelPath(channelId: string): string {
   return `/api/channels/${encodeURIComponent(channelId)}`;
 }
 
+export function setFavorite(data: { channelId: string; isFavorite: boolean }): Promise<unknown> {
+  return apiPost(
+    `${channelPath(data.channelId)}/favorite`,
+    { is_favorite: data.isFavorite },
+    ignoredSchema
+  );
+}
+
+/** Vacía la lista. No borra los mensajes guardados de esos canales. */
+export function clearRecentChannels(): Promise<unknown> {
+  return apiPost('/api/channels/recent/clear', {}, ignoredSchema);
+}
+
 export function sendToChannel(data: { channelId: string; message: string }): Promise<unknown> {
   return apiPost(`${channelPath(data.channelId)}/send`, { message: data.message }, ignoredSchema);
+}
+
+const chattersSchema = z.object({
+  /** Puede ser mayor que la lista: en un canal grande no llegan todos. */
+  total: z.number(),
+  people: listOf(
+    z.object({ user_id: z.string(), username: z.string(), display_name: z.string() }),
+    'quién está en el canal'
+  ),
+});
+export type Chatter = z.infer<typeof chattersSchema>['people'][number];
+
+/** Twitch la actualiza con demora, y solo la entrega a los moderadores del canal. */
+export function chattersQuery(channelId: string) {
+  return queryOptions({
+    queryKey: ['chatters', channelId],
+    queryFn: ({ signal }) => apiGet(`${channelPath(channelId)}/chatters`, chattersSchema, signal),
+  });
 }
 
 export type VisitAction =
@@ -118,6 +150,11 @@ export function visitPreferencesQuery() {
 
 export function saveVisitPreferences(data: { is_saving: boolean; days: number }): Promise<unknown> {
   return withIdentity(() => apiPost('/api/preferences/channels', data, ignoredSchema));
+}
+
+/** La foto de una persona o un canal ajeno, que la app no guarda. */
+export function visitedPicture(userId: string): string {
+  return `/api/channels/pictures/${encodeURIComponent(userId)}`;
 }
 
 /** Borra lo que escribió, en el canal propio y en otros, y no lo guarda más. */

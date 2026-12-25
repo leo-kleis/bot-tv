@@ -25,6 +25,7 @@ from bot_tv.web.api.helpers import (
     get_runtime,
     get_services,
 )
+from bot_tv.web.api.users import redirect_to_picture
 from bot_tv.web.gate import get_session
 
 if TYPE_CHECKING:
@@ -60,15 +61,31 @@ async def endpoint_list_channels(request: Request) -> Response:
     linked = await get_services(request).tokens.get_accounts(account.id)
     used = linked.get(AccountRole.BROADCASTER) or linked.get(AccountRole.BOT)
     if used is None:
-        return _ok({"used": None, "moderated": [], "recent": []})
-    moderated, recent = await _get_chat(request).get_channels()
+        return _ok({"used": None, "favorites": [], "moderated": [], "recent": []})
+    lists = await _get_chat(request).get_channels()
     return _ok(
         {
             "used": {"role": used.role, "username": used.username},
-            "moderated": [asdict(channel) for channel in moderated],
-            "recent": [asdict(channel) for channel in recent],
+            **asdict(lists),
         }
     )
+
+
+async def endpoint_get_picture(request: Request) -> Response:
+    """La foto de alguien de otro canal: la app no la tiene, y la pide a Twitch."""
+    user_id = request.path_params["user"]
+    # Se pregunta junto a otras: una que no es un número haría fallar a todas.
+    if not (user_id.isascii() and user_id.isdigit()):
+        raise NotFoundError
+    url = await _get_chat(request).pictures.find(user_id)
+    return redirect_to_picture(url, user_id)
+
+
+async def endpoint_get_chatters(request: Request) -> Response:
+    """Quién está en el chat del canal abierto, si se modera ahí."""
+    chat = _get_chat(request)
+    total, people = await chat.get_chatters(request.path_params["channel"])
+    return _ok({"total": total, "people": [asdict(person) for person in people]})
 
 
 async def endpoint_open_channel(request: Request) -> Response:
@@ -77,6 +94,42 @@ async def endpoint_open_channel(request: Request) -> Response:
     if not name:
         return _err(NO_NAME_MSG)
     await _get_chat(request).open(name, get_actor(request))
+    return _ok()
+
+
+async def endpoint_set_favorite(request: Request) -> Response:
+    """Agrega un canal a los favoritos, o lo quita."""
+    is_favorite = (await _parse_body(request)).get("is_favorite")
+    channel_id = request.path_params["channel"]
+    if not isinstance(is_favorite, bool):
+        return _err(UNKNOWN_ACTION_MSG)
+    chat = _get_chat(request)
+    if is_favorite:
+        login = await chat.add_favorite(channel_id)
+    else:
+        account = get_session(request).account
+        login = await chat.repo.remove_favorite(account.id, channel_id)
+        if login is None:
+            return _ok()
+    get_services(request).audit.enqueue(
+        AuditEvent(
+            get_actor(request),
+            Action.CHANGE_PREFERENCE,
+            target="favorite_channels",
+            detail={"channel": login, "on": is_favorite},
+        )
+    )
+    return _ok()
+
+
+async def endpoint_clear_recent(request: Request) -> Response:
+    """Vacía la lista de los últimos canales, sin borrar lo que se guardó de ellos."""
+    await _get_chat(request).repo.clear_recent(get_session(request).account.id)
+    get_services(request).audit.enqueue(
+        AuditEvent(
+            get_actor(request), Action.CHANGE_PREFERENCE, target="recent_channels"
+        )
+    )
     return _ok()
 
 
@@ -230,9 +283,13 @@ def channel_routes() -> list[Route]:
     preferences = "/api/preferences/channels"
     return [
         Route("/api/channels", endpoint_list_channels, methods=["GET"]),
+        Route("/api/channels/pictures/{user}", endpoint_get_picture, methods=["GET"]),
         Route("/api/channels/open", endpoint_open_channel, methods=["POST"]),
         Route("/api/channels/leave", endpoint_leave_channel, methods=["POST"]),
+        Route("/api/channels/recent/clear", endpoint_clear_recent, methods=["POST"]),
+        Route(f"{channel}/favorite", endpoint_set_favorite, methods=["POST"]),
         Route(f"{channel}/send", endpoint_send_to_channel, methods=["POST"]),
+        Route(f"{channel}/chatters", endpoint_get_chatters, methods=["GET"]),
         Route(
             f"{channel}/moderation/{{action}}",
             endpoint_moderate_channel,

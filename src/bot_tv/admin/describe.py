@@ -109,12 +109,14 @@ _VALUES: Mapping[str, Mapping[str, str]] = {
 
 _TARGETS = {
     "code_on_new_device": "Código al correo en un equipo nuevo",
+    "favorite_channels": "Canales favoritos",
     "gemini": "Gemini",
     "google_app": "Claves de Google",
     "mail": "Cuenta que envía los correos",
     "only_strong_sign_in": "Entrar solo con llave o Twitch",
     "privacy_contact": "Contacto para datos personales",
     "public_url": "Dirección pública",
+    "recent_channels": "Limpiar los últimos canales visitados",
     "retention": "Cuánto se guarda",
     "twitch_app": "Aplicación de Twitch",
     "visited_chats": "Guardar el chat de otros canales",

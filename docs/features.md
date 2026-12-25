@@ -154,7 +154,10 @@ Los endpoints que necesitan el bot responden `503` cuando no está en marcha. Su
 
 ### 3.10 Chat de otros canales (`channels.py`)
 
-- `GET /api/channels`: donde se modera, los últimos visitados y con qué cuenta se entraría.
+- `GET /api/channels`: los favoritos, donde se modera, los últimos visitados y con qué cuenta se entraría.
+- `POST /api/channels/{channel}/favorite`, `POST /api/channels/recent/clear`: marcar un favorito y vaciar los últimos visitados, sin borrar lo que se guardó de ellos.
+- `GET /api/channels/{channel}/chatters`: quién está en el chat, solo donde se es moderador.
+- `GET /api/channels/pictures/{user}`: la foto de una persona o un canal que la app no guarda.
 - `POST /api/channels/open`, `POST /api/channels/leave`: entrar y salir. Hay uno abierto a la vez por cuenta.
 - `POST /api/channels/{channel}/send`, `POST /api/channels/{channel}/moderation/{ban|purge|delete}`: escribir y moderar.
 - `GET /api/channels/{channel}/people/{user}/messages`: lo que alguien escribió ahí.

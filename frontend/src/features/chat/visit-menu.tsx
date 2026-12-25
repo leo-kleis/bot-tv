@@ -1,5 +1,6 @@
 import { Ban, BrushCleaning, MessagesSquare, Trash2 } from 'lucide-react';
 
+import type { Chatter } from '@/api/channels';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import type { ChatMessage } from '@/live';
 
@@ -15,9 +16,9 @@ export function VisitMenu({
   ...menu
 }: MenuProps & {
   canModerate: boolean;
-  onSeeMessages: (message: ChatMessage) => void;
+  onSeeMessages: (person: Chatter) => void;
   onDelete: (message: ChatMessage) => void;
-  onAsk: (type: 'ban' | 'purge', message: ChatMessage) => void;
+  onAsk: (type: 'ban' | 'purge', person: Chatter) => void;
 }) {
   const { message, origin } = menu.request;
   const name = message.display_name || message.username;

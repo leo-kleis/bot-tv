@@ -42,7 +42,8 @@ interface MessageFeedProps {
   entries: readonly ChatEntry[];
   /** Canal del que se cargan los emotes. */
   channelId: string;
-  hasPhotos?: boolean;
+  /** Dónde está la foto de cada persona, si no son del canal propio. */
+  pictureOf?: (userId: string) => string;
   /** Antes del primer mensaje. */
   intro?: ReactNode;
   onOpenProfile: (message: ChatMessage) => void;
@@ -54,7 +55,7 @@ interface MessageFeedProps {
 export function MessageFeed({
   entries,
   channelId,
-  hasPhotos = true,
+  pictureOf,
   intro,
   onOpenProfile,
   renderMenu,
@@ -107,7 +108,7 @@ export function MessageFeed({
                 isContinuation={isSameAuthor(entry, entries[index - 1])}
                 isTabStop={entry.uid === tabStop}
                 emotes={emotes}
-                hasPhoto={hasPhotos}
+                pictureOf={pictureOf}
                 onOpenProfile={onOpenProfile}
                 onOpenMenu={openMenu}
               />

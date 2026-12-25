@@ -7,7 +7,12 @@ SESSION_EXPIRED_MSG = (
 UNKNOWN_CHANNEL_MSG = "Ese canal no existe en Twitch."
 OWN_CHANNEL_MSG = "Ese es tu canal: está en Mi canal."
 CLOSED_CHANNEL_MSG = "Twitch no te deja leer el chat de ese canal."
+TOO_MANY_FAVORITES_MSG = "Ya tienes 50 favoritos. Quita uno para agregar otro."
 NOT_OPEN_MSG = "Ese canal ya no está abierto. Ábrelo otra vez."
+NO_CHATTERS_SCOPE_MSG = (
+    "Falta un permiso de Twitch para ver quién está. En Configuración, Twitch, "
+    "presiona Volver a conectar."
+)
 NOT_MODERATOR_MSG = "En este canal no eres moderador."
 UNREACHABLE_MSG = "No se pudo hablar con Twitch. Intenta de nuevo."
 DROPPED_MSG = (

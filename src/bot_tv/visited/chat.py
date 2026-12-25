@@ -17,6 +17,7 @@ import twitchio
 
 from bot_tv.audit import Action, Actor, AuditEvent, Outcome
 from bot_tv.auth import AccountRole, SessionExpiredError
+from bot_tv.auth.scopes import CHATTERS_SCOPE
 from bot_tv.database.repositories.visited_repo import (
     VisitedChannel,
     VisitedMessage,
@@ -37,15 +38,18 @@ from bot_tv.visited.errors import (
     CLOSED_CHANNEL_MSG,
     DROPPED_MSG,
     NO_ACCOUNT_MSG,
+    NO_CHATTERS_SCOPE_MSG,
     NOT_MODERATOR_MSG,
     NOT_OPEN_MSG,
     OWN_CHANNEL_MSG,
     SESSION_EXPIRED_MSG,
+    TOO_MANY_FAVORITES_MSG,
     UNKNOWN_CHANNEL_MSG,
     UNREACHABLE_MSG,
     VisitError,
 )
 from bot_tv.visited.history import VisitHistory
+from bot_tv.visited.pictures import PictureFinder
 from bot_tv.visited.role import read_role, role_from_badges
 
 if TYPE_CHECKING:
@@ -64,6 +68,8 @@ _MAX_RECENT = 200
 _MAX_PER_REQUEST = 100
 # Junto a los últimos visitados, caben en una sola pregunta.
 _MAX_MODERATED = 80
+# Una sola pregunta: en un canal grande no se muestran todos.
+_MAX_CHATTERS = 1000
 # Los nombres de Twitch. Otra cosa no hace falta preguntarla.
 _LOGIN = re.compile(r"[a-z0-9_]{1,25}")
 _PURGE_SECONDS = 1
@@ -84,6 +90,24 @@ class ChannelStatus:
     viewers: int | None
 
 
+@dataclass(frozen=True, slots=True)
+class ChannelLists:
+    """Los canales que se pueden abrir con un toque. Uno puede estar en varias."""
+
+    favorites: list[ChannelStatus]
+    moderated: list[ChannelStatus]
+    recent: list[ChannelStatus]
+
+
+@dataclass(frozen=True, slots=True)
+class Chatter:
+    """Alguien que está en el chat, aunque no haya escrito."""
+
+    user_id: str
+    username: str
+    display_name: str
+
+
 class VisitedChat:
     """Entra a otro canal con la cuenta del streamer o, si no hay, con la del bot."""
 
@@ -97,6 +121,7 @@ class VisitedChat:
         event_bus: EventBus,
     ) -> None:
         self.repo = VisitedRepository(database)
+        self.pictures = PictureFinder(self._fetch_pictures)
         self._account_id = account_id
         self._settings = settings
         self._audit = audit
@@ -437,6 +462,26 @@ class VisitedChat:
                 )
             )
 
+    async def get_chatters(self, channel_id: str) -> tuple[int, list[Chatter]]:
+        """Cuántos hay en el chat, y quiénes. Solo siendo moderador."""
+        visit, client = self._require_open(channel_id)
+        if visit.role is not VisitRole.MODERATOR:
+            raise VisitError(NOT_MODERATOR_MSG)
+        if CHATTERS_SCOPE not in client.account.scopes:
+            raise VisitError(NO_CHATTERS_SCOPE_MSG)
+        async with _twitch_errors():
+            channel = client.create_partialuser(visit.channel_id, visit.login)
+            found = await channel.fetch_chatters(
+                moderator=visit.as_id, first=_MAX_CHATTERS, max_results=_MAX_CHATTERS
+            )
+            people = [
+                Chatter(
+                    user.id, name := user.name or user.id, user.display_name or name
+                )
+                async for user in found.users
+            ]
+        return found.total, people
+
     async def ban(
         self, channel_id: str, user_id: str, reason: str | None, actor: Actor
     ) -> None:
@@ -496,28 +541,54 @@ class VisitedChat:
 
     # ── Las listas ─────────────────────────────────────────────────────────
 
-    async def get_channels(self) -> tuple[list[ChannelStatus], list[ChannelStatus]]:
-        """Donde modera la cuenta, y los últimos que abrió, con si están en vivo."""
+    async def _fetch_pictures(self, user_ids: Sequence[str]) -> dict[str, str]:
+        async with self._lock, _twitch_errors():
+            client = await self._get_client()
+            users = await client.fetch_users(
+                ids=[*user_ids], token_for=client.account.user_id
+            )
+        return {u.id: u.profile_image.url for u in users if u.profile_image}
+
+    async def add_favorite(self, channel_id: str) -> str:
+        """Lo busca en Twitch, para guardar su nombre de hoy. Devuelve su usuario."""
+        async with self._lock, _twitch_errors():
+            client = await self._get_client()
+            found = await client.fetch_users(
+                ids=[channel_id], token_for=client.account.user_id
+            )
+        if not found:
+            raise VisitError(UNKNOWN_CHANNEL_MSG)
+        login = found[0].name or channel_id
+        name = found[0].display_name or login
+        if not await self.repo.add_favorite(self._account_id, channel_id, login, name):
+            raise VisitError(TOO_MANY_FAVORITES_MSG)
+        return login
+
+    async def get_channels(self) -> ChannelLists:
+        """Los favoritos, donde modera la cuenta y los últimos que abrió."""
         recent = await self.repo.get_recent(self._account_id)
+        favorites = await self.repo.get_favorites(self._account_id)
         moderated: list[twitchio.PartialUser] = []
         viewers: dict[str, int] = {}
         try:
             async with self._lock, _twitch_errors():
                 client = await self._get_client()
                 moderated = await self._fetch_moderated(client)
-                ids: set[int | str] = {channel.channel_id for channel in recent}
-                ids |= {user.id for user in moderated}
-                if ids:
+                ids = [
+                    *{channel.channel_id for channel in (*recent, *favorites)}
+                    | {user.id for user in moderated}
+                ]
+                for start in range(0, len(ids), _MAX_PER_REQUEST):
                     streams = client.fetch_streams(
-                        user_ids=[*ids],
+                        user_ids=[*ids[start : start + _MAX_PER_REQUEST]],
                         token_for=client.account.user_id,
                         first=_MAX_PER_REQUEST,
                     )
-                    viewers = {s.user.id: s.viewer_count async for s in streams}
+                    viewers |= {s.user.id: s.viewer_count async for s in streams}
         except VisitError as e:
             # Sin Twitch, la lista guardada igual sirve para volver a entrar.
             LOGGER.info("Lista de canales sin su estado: %s", e)
-        known = {channel.channel_id: channel for channel in recent}
+        known = {channel.channel_id: channel for channel in (*favorites, *recent)}
         mine = [
             ChannelStatus(
                 user.id,
@@ -529,9 +600,18 @@ class VisitedChat:
             )
             for user in moderated
         ]
-        ids = {user.id for user in moderated}
-        others = [_to_status(c, viewers) for c in recent if c.channel_id not in ids]
-        return mine, others
+        # Twitch dice dónde se modera hoy; lo guardado es de la última visita.
+        moderating = {status.channel_id: status for status in mine}
+        return ChannelLists(
+            favorites=[
+                moderating.get(c.channel_id) or _to_status(c, viewers)
+                for c in favorites
+            ],
+            moderated=mine,
+            recent=[
+                _to_status(c, viewers) for c in recent if c.channel_id not in moderating
+            ],
+        )
 
     async def _fetch_moderated(self, client: VisitClient) -> list[twitchio.PartialUser]:
         me = client.account.user_id

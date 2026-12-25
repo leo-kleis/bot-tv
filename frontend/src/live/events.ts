@@ -176,6 +176,7 @@ const eventSchemas = {
         picture: z.string().nullable(),
         role: visitRoleSchema,
         /** Con qué cuenta de Twitch se lee y se escribe. */
+        as_id: z.string(),
         as_login: z.string(),
         opened_at: z.string(),
       })

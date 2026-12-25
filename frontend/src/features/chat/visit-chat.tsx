@@ -1,15 +1,26 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Tv } from 'lucide-react';
+import { Tv, Users } from 'lucide-react';
 import { lazy, Suspense, useState } from 'react';
 
-import { channelsQuery, moderateChannel, type VisitAction } from '@/api/channels';
+import {
+  channelsQuery,
+  type Chatter,
+  moderateChannel,
+  type VisitAction,
+  visitedPicture,
+} from '@/api/channels';
 import { ConfirmDialog } from '@/components/confirm-dialog';
+import { Tip } from '@/components/tip';
+import { Button } from '@/components/ui/button';
 import { UserAvatar } from '@/components/user-avatar';
+import { useScreen } from '@/hooks/use-screen';
 import { formatNumber, formatTime } from '@/lib/format';
-import { type ChatMessage, notify, useLive, type VisitState } from '@/live';
+import { notify, useLive, type VisitState } from '@/live';
 
+import { FavoriteButton } from './favorite-button';
 import { MessageFeed } from './message-feed';
 import { VisitComposer } from './visit-composer';
+import { VisitPeople } from './visit-people';
 import { VisitRoleLabel } from './visit-role';
 
 const VisitMenu = lazy(async () => ({ default: (await import('./visit-menu')).VisitMenu }));
@@ -27,10 +38,19 @@ const DONE: Record<VisitAction['type'], (name: string) => string> = {
 };
 
 /** Dónde se está, si transmite, y con qué rol. */
-function VisitHeader({ visit, isReconnecting }: { visit: Visit; isReconnecting: boolean }) {
+function VisitHeader({
+  visit,
+  isReconnecting,
+  onShowPeople,
+}: {
+  visit: Visit;
+  isReconnecting: boolean;
+  /** Sin esto no hay lista que abrir: ya está a la vista, o no se modera ahí. */
+  onShowPeople?: () => void;
+}) {
   const { data } = useQuery({ ...channelsQuery(), refetchInterval: VIEWERS_REFRESH_MS });
   const viewers =
-    [...(data?.moderated ?? []), ...(data?.recent ?? [])].find(
+    [...(data?.favorites ?? []), ...(data?.moderated ?? []), ...(data?.recent ?? [])].find(
       channel => channel.channel_id === visit.channel_id
     )?.viewers ?? null;
   return (
@@ -49,13 +69,32 @@ function VisitHeader({ visit, isReconnecting }: { visit: Visit; isReconnecting: 
           {!isReconnecting && viewers !== null && (
             <>
               <Tv aria-hidden="true" className="size-3.5 text-success" />
-              En vivo · {formatNumber(viewers)} viendo
+              <span>
+                <span className="slim:sr-only">En vivo · </span>
+                {formatNumber(viewers)} viendo
+              </span>
             </>
           )}
           {!isReconnecting && viewers === null && 'Sin transmitir'}
         </p>
       </div>
       <VisitRoleLabel role={visit.role} />
+      <div className="flex shrink-0 items-center gap-1">
+        <FavoriteButton channelId={visit.channel_id} name={visit.display_name} />
+        {onShowPeople && (
+          <Tip label="Ver usuarios en el chat">
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Ver usuarios en el chat"
+              className="phone:size-11"
+              onClick={onShowPeople}
+            >
+              <Users aria-hidden="true" />
+            </Button>
+          </Tip>
+        )}
+      </div>
     </div>
   );
 }
@@ -63,9 +102,11 @@ function VisitHeader({ visit, isReconnecting }: { visit: Visit; isReconnecting: 
 /** El chat de un canal ajeno: leer y escribir, y moderar si se es moderador ahí. */
 export function VisitChat({ visit, isReconnecting }: { visit: Visit; isReconnecting: boolean }) {
   const messages = useLive(state => state.visit.messages);
-  const [person, setPerson] = useState<ChatMessage | null>(null);
-  const [asked, setAsked] = useState<{ type: 'ban' | 'purge'; message: ChatMessage } | null>(null);
+  const [person, setPerson] = useState<Chatter | null>(null);
+  const [asked, setAsked] = useState<{ type: 'ban' | 'purge'; person: Chatter } | null>(null);
   const canModerate = visit.role === 'moderator';
+  const isDesktop = useScreen() === 'desktop';
+  const [isPeopleOpen, setIsPeopleOpen] = useState(false);
 
   const moderate = useMutation({
     mutationFn: ({ action }: { action: VisitAction; name: string }) =>
@@ -74,57 +115,70 @@ export function VisitChat({ visit, isReconnecting }: { visit: Visit; isReconnect
     onError: error => notify.error(error.message),
     onSettled: () => setAsked(null),
   });
-  const askedName = asked?.message.display_name ?? '';
+  const askedName = asked?.person.display_name ?? '';
 
   function confirm(reason: string): void {
     if (!asked) return;
-    const { type, message } = asked;
+    const { type, person: target } = asked;
     const action: VisitAction =
-      type === 'ban'
-        ? { type, userId: message.user_id, reason }
-        : { type, userId: message.user_id };
-    moderate.mutate({ action, name: message.display_name });
+      type === 'ban' ? { type, userId: target.user_id, reason } : { type, userId: target.user_id };
+    moderate.mutate({ action, name: target.display_name });
   }
 
   return (
-    <>
-      <VisitHeader visit={visit} isReconnecting={isReconnecting} />
-      <MessageFeed
-        entries={messages}
-        channelId={visit.channel_id}
-        hasPhotos={false}
-        intro={
-          messages.length > 0 && (
-            <p className="px-5 pb-2 text-caption text-muted-foreground phone:px-3.5 short:px-4">
-              Desde que abriste el canal, a las {formatTime(visit.opened_at)}.
-            </p>
-          )
-        }
-        onOpenProfile={setPerson}
-        renderMenu={menu => (
-          <VisitMenu
-            {...menu}
-            canModerate={canModerate}
-            onSeeMessages={setPerson}
-            onDelete={({ id, display_name: name }) => {
-              if (id) moderate.mutate({ action: { type: 'delete', messageId: id }, name });
-            }}
-            onAsk={(type, message) => setAsked({ type, message })}
-          />
-        )}
-      />
-      <VisitComposer
-        channelId={visit.channel_id}
-        channelName={visit.display_name}
-        sender={visit.as_login}
-      />
+    <div className="flex min-h-0 flex-1">
+      <div className="flex min-w-0 flex-1 flex-col">
+        <VisitHeader
+          visit={visit}
+          isReconnecting={isReconnecting}
+          onShowPeople={canModerate && !isDesktop ? () => setIsPeopleOpen(true) : undefined}
+        />
+        <MessageFeed
+          entries={messages}
+          channelId={visit.channel_id}
+          pictureOf={visitedPicture}
+          intro={
+            messages.length > 0 && (
+              <p className="px-5 pb-2 text-caption text-muted-foreground phone:px-3.5 short:px-4">
+                Desde que abriste el canal, a las {formatTime(visit.opened_at)}.
+              </p>
+            )
+          }
+          onOpenProfile={setPerson}
+          renderMenu={menu => (
+            <VisitMenu
+              {...menu}
+              canModerate={canModerate}
+              onSeeMessages={setPerson}
+              onDelete={({ id, display_name: name }) => {
+                if (id) moderate.mutate({ action: { type: 'delete', messageId: id }, name });
+              }}
+              onAsk={(type, target) => setAsked({ type, person: target })}
+            />
+          )}
+        />
+        <VisitComposer
+          channelId={visit.channel_id}
+          channelName={visit.display_name}
+          senderId={visit.as_id}
+          sender={visit.as_login}
+        />
+      </div>
+      {canModerate && (
+        <VisitPeople
+          channelId={visit.channel_id}
+          isOpen={isPeopleOpen}
+          onClose={() => setIsPeopleOpen(false)}
+          onOpenPerson={setPerson}
+        />
+      )}
       <Suspense fallback={null}>
         <VisitPerson
           person={person}
           channelId={visit.channel_id}
           channelName={visit.display_name}
           canModerate={canModerate}
-          onAsk={(type, message) => setAsked({ type, message })}
+          onAsk={(type, target) => setAsked({ type, person: target })}
           onClose={() => setPerson(null)}
         />
       </Suspense>
@@ -149,6 +203,6 @@ export function VisitChat({ visit, isReconnecting }: { visit: Visit; isReconnect
         onConfirm={confirm}
         onCancel={() => setAsked(null)}
       />
-    </>
+    </div>
   );
 }

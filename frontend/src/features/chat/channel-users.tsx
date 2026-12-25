@@ -1,16 +1,13 @@
 import { TriangleAlert } from 'lucide-react';
 import { memo } from 'react';
 
-import { Drawer } from '@/components/drawer';
 import { Tip } from '@/components/tip';
-import { UserAvatar } from '@/components/user-avatar';
-import { RoleIcons } from '@/components/user-roles';
-import { useScreen } from '@/hooks/use-screen';
 import { formatTime, readableColor } from '@/lib/format';
 import { getChatRoles } from '@/lib/roles';
 import { setUsersPanelOpen, useUsersPanel } from '@/lib/users-panel';
-import { cn } from '@/lib/utils';
 import { type ChannelUser, type ChannelUsers, useLive } from '@/live';
+
+import { PeoplePanel, PersonButton } from './people-panel';
 
 /** `role` trae la fecha desde que la persona sigue el canal (DD/MM/AA), si lo sigue. */
 const FOLLOW_DATE = /^\d{2}\/\d{2}\/\d{2}$/;
@@ -44,30 +41,16 @@ const PersonRow = memo(function PersonRow({
     .join(' · ');
 
   return (
-    <button
-      type="button"
-      aria-label={[`Ver perfil de ${name}`, ...roles.map(role => role.label)].join(', ')}
-      // `content-visibility`: pueden ser cientos y solo se dibujan los que se ven.
-      className={cn(
-        'mb-1 flex w-full min-w-0 items-center gap-2.5 rounded-sm px-2.5 py-2 text-left -outline-offset-2 transition-[background-color,opacity] [contain-intrinsic-size:auto_54px] [content-visibility:auto] hover:bg-secondary focus-visible:bg-secondary short:mb-0.5 short:px-2 short:py-1',
-        !user.present && 'opacity-45 grayscale-35 hover:opacity-75 focus-visible:opacity-75'
-      )}
+    <PersonButton
+      name={name}
+      color={color}
+      userId={user.user_id}
+      roles={roles}
+      details={details}
+      extra={<span className="shrink-0 font-mono opacity-85">{formatTime(user.timestamp)}</span>}
+      isGone={!user.present}
       onClick={() => onOpenProfile(user)}
-    >
-      <UserAvatar userId={user.user_id} name={name} color={color} />
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="flex min-w-0 items-center gap-1.5">
-          <RoleIcons roles={roles} />
-          <span className="min-w-0 flex-1 truncate text-body-sm font-semibold" style={{ color }}>
-            {name}
-          </span>
-        </span>
-        <span className="flex min-w-0 items-center justify-between gap-1.5 text-micro text-muted-foreground">
-          <span className="min-w-0 flex-1 truncate">{details}</span>
-          <span className="shrink-0 font-mono opacity-85">{formatTime(user.timestamp)}</span>
-        </span>
-      </span>
-    </button>
+    />
   );
 });
 
@@ -110,43 +93,20 @@ function DisconnectedIcon() {
   );
 }
 
-const TITLE = 'En canal';
-
-/** Quién está en el chat: fija junto a los mensajes en escritorio, y un panel en lo demás. */
+/** Quién está en el chat del canal propio. */
 export function ChannelUsersPanel({
   onOpenProfile,
 }: {
   onOpenProfile: (user: ChannelUser) => void;
 }) {
   const isOpen = useUsersPanel(state => state.isOpen);
-  const isDesktop = useScreen() === 'desktop';
-
-  if (isDesktop) {
-    return (
-      <aside
-        aria-labelledby="en-canal"
-        className="flex h-full w-67.5 shrink-0 appear-3 flex-col border-l bg-popover"
-      >
-        <div className="flex h-10 shrink-0 items-center justify-between border-b border-line-soft px-4">
-          <h2 id="en-canal" className="text-label text-muted-foreground">
-            {TITLE}
-          </h2>
-          <DisconnectedIcon />
-        </div>
-        <PeopleList onOpenProfile={onOpenProfile} />
-      </aside>
-    );
-  }
   return (
-    <Drawer
-      open={isOpen}
+    <PeoplePanel
+      isOpen={isOpen}
       onClose={() => setUsersPanelOpen(false)}
-      size="narrow"
-      title={TITLE}
       titleExtra={<DisconnectedIcon />}
-      closeLabel="Cerrar panel de usuarios"
     >
       <PeopleList onOpenProfile={onOpenProfile} />
-    </Drawer>
+    </PeoplePanel>
   );
 }

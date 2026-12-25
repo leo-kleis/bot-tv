@@ -2,12 +2,11 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { Ban, BrushCleaning, MessageSquareOff } from 'lucide-react';
 import { useState } from 'react';
 
-import { visitedMessagesQuery } from '@/api/channels';
+import { type Chatter, visitedMessagesQuery } from '@/api/channels';
 import { Drawer } from '@/components/drawer';
 import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorState, LoadingState } from '@/components/view-states';
 import { chronological, HistoryList } from '@/features/users';
-import type { ChatMessage } from '@/live';
 
 function Messages({ channelId, userId }: { channelId: string; userId: string }) {
   const query = useInfiniteQuery(visitedMessagesQuery(channelId, userId));
@@ -48,11 +47,11 @@ export function VisitPerson({
   onAsk,
   onClose,
 }: {
-  person: ChatMessage | null;
+  person: Chatter | null;
   channelId: string;
   channelName: string;
   canModerate: boolean;
-  onAsk: (type: 'ban' | 'purge', message: ChatMessage) => void;
+  onAsk: (type: 'ban' | 'purge', person: Chatter) => void;
   onClose: () => void;
 }) {
   // El último que se abrió sigue a la vista mientras el panel se cierra.

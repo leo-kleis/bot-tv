@@ -135,7 +135,7 @@ Aprobada el 2026-12-23. Construida en `frontend/src/features/chat/` (`other-chan
 
 - Tarea: leer y escribir en el chat de otro canal, y moderar donde se es moderador
 - Cómo se llega: en Chat, dos opciones: **Mi canal** y **Otro canal**. Con la cuenta Bot sola, Chat abre directamente en la búsqueda y las demás vistas quedan apagadas
-- Búsqueda: el nombre del canal; debajo, "Donde moderas" y "Últimos visitados", con si está en vivo y el rol
+- Búsqueda: el nombre del canal; debajo, "Favoritos", "Donde moderas" y "Últimos visitados", con si está en vivo y el rol
 - Canal abierto: nombre, si está en vivo y el rol a la derecha, antes de escribir nada. El campo dice en qué canal se escribe y con qué cuenta
 - Borrar, purgar y banear aparecen en el menú del mensaje solo si se es moderador
 - El chat propio sigue recibiendo mensajes mientras se mira otro
@@ -171,6 +171,10 @@ Pedido por: leo-kleis.
 
 | Qué cambió | Reglas | Por qué |
 |---|---|---|
+| "Favoritos" con una estrella en cada canal, y "Limpiar lista" en Últimos visitados, que no borra los mensajes guardados. Las listas usan el ancho de la pantalla, con varios canales por línea | `PAT-029`, `LAY-020` | Pedido; la columna angosta desperdiciaba espacio |
+| "En canal" también en otro canal, solo donde se modera: Twitch no la entrega a nadie más. Comparte la fila y el marco con la del canal propio (`people-panel.tsx`) | `FND-025` | Pedido |
+| Fotos de las personas y los canales, que se piden a Twitch al momento y no se guardan | `FND-025` | Solo se veía la inicial |
+| La barra para escribir muestra la foto de la cuenta que escribe, como en el canal propio pero sin selector, y el texto queda en "En {canal}" | `FND-025`, `CNT-026` | Las dos barras se veían distintas |
 | Se construye, con dirección propia y las mismas piezas del chat (`message-feed`, `message-row`, `menu-shell`) | `FND-025`, `PAT-029` | Maqueta aprobada |
 | La franja de arriba dice en cuál de los dos chats se está. En el teléfono, sus botones quedan en iconos | `LAY-001`, `A11Y-017` | No caben con su nombre a 360 px |
 | Purgar y banear piden confirmar, también desde el menú del mensaje | `PAT-034` | Igual que en el perfil del canal propio |

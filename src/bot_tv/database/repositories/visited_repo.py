@@ -15,7 +15,8 @@ from bot_tv.database.repositories.base import BaseRepository
 if TYPE_CHECKING:
     from bot_tv.events import Visit
 
-_MAX_RECENT = 8
+_MAX_RECENT = 12
+MAX_FAVORITES = 50
 
 
 @dataclass(frozen=True, slots=True)
@@ -34,7 +35,8 @@ class VisitedChannel:
     login: str
     display_name: str
     role: str
-    last_visited_at: datetime
+    # None: un favorito cuya última visita ya venció.
+    last_visited_at: datetime | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -43,8 +45,18 @@ class VisitPreferences:
     days: int
 
 
+def _to_channel(row: asyncpg.Record) -> VisitedChannel:
+    return VisitedChannel(
+        row["channel_id"],
+        row["username"],
+        row["display_name"],
+        row["role"],
+        row["last_visited_at"],
+    )
+
+
 class VisitedRepository(BaseRepository):
-    """Tablas visited_channels, visited_messages y forgotten_people."""
+    """Tablas visited_*, favorite_channels y forgotten_people."""
 
     async def get_preferences(self, account_id: UUID) -> VisitPreferences:
         row = await self._fetchrow(
@@ -99,23 +111,77 @@ class VisitedRepository(BaseRepository):
         rows = await self._fetch(
             """
             SELECT channel_id, username, display_name, role, last_visited_at
-            FROM visited_channels WHERE account_id = $1
+            FROM visited_channels v JOIN accounts a ON a.id = v.account_id
+            WHERE a.id = $1
+                AND v.last_visited_at > COALESCE(a.recent_cleared_at, '-infinity')
             ORDER BY last_visited_at DESC LIMIT $2
             """,
             account_id,
             _MAX_RECENT,
             context_label="últimos canales visitados",
         )
-        return [
-            VisitedChannel(
-                row["channel_id"],
-                row["username"],
-                row["display_name"],
-                row["role"],
-                row["last_visited_at"],
-            )
-            for row in rows
-        ]
+        return [_to_channel(row) for row in rows]
+
+    async def clear_recent(self, account_id: UUID) -> None:
+        """Vacía la lista. Lo que se guardó de esos canales sigue hasta vencer."""
+        await self._execute(
+            "UPDATE accounts SET recent_cleared_at = now() WHERE id = $1",
+            account_id,
+            context_label="limpiar los últimos canales",
+        )
+
+    async def get_favorites(self, account_id: UUID) -> list[VisitedChannel]:
+        """Con el rol y la fecha de la última visita, si no venció."""
+        rows = await self._fetch(
+            """
+            SELECT f.channel_id, f.username, f.display_name,
+                COALESCE(v.role, 'none') AS role, v.last_visited_at
+            FROM favorite_channels f
+            LEFT JOIN visited_channels v USING (account_id, channel_id)
+            WHERE f.account_id = $1 ORDER BY lower(f.display_name)
+            """,
+            account_id,
+            context_label="canales favoritos",
+        )
+        return [_to_channel(row) for row in rows]
+
+    async def add_favorite(
+        self, account_id: UUID, channel_id: str, login: str, display_name: str
+    ) -> bool:
+        """Falso si ya tiene el máximo."""
+        added = await self._fetchrow(
+            """
+            INSERT INTO favorite_channels
+                (account_id, channel_id, username, display_name)
+            SELECT $1, $2, $3, $4 WHERE (
+                SELECT count(*) FROM favorite_channels
+                WHERE account_id = $1 AND channel_id <> $2
+            ) < $5
+            ON CONFLICT (account_id, channel_id) DO UPDATE SET
+                username = EXCLUDED.username, display_name = EXCLUDED.display_name
+            RETURNING channel_id
+            """,
+            account_id,
+            channel_id,
+            login,
+            display_name,
+            MAX_FAVORITES,
+            context_label="agregar favorito",
+        )
+        return added is not None
+
+    async def remove_favorite(self, account_id: UUID, channel_id: str) -> str | None:
+        """Su nombre de usuario; None si no estaba."""
+        row = await self._fetchrow(
+            """
+            DELETE FROM favorite_channels WHERE account_id = $1 AND channel_id = $2
+            RETURNING username
+            """,
+            account_id,
+            channel_id,
+            context_label="quitar favorito",
+        )
+        return row["username"] if row else None
 
     async def save_messages(
         self, account_id: UUID, visit: Visit, messages: Sequence[VisitedMessage]

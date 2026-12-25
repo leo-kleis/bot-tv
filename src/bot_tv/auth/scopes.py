@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+# Quién está en el chat de otro canal: Twitch solo lo dice a sus moderadores
+CHATTERS_SCOPE = "moderator:read:chatters"
+
 _CHAT_SCOPES: frozenset[str] = frozenset(
     {
         # Leer el chat y saber qué se borró
@@ -14,6 +17,7 @@ _CHAT_SCOPES: frozenset[str] = frozenset(
         "moderator:manage:chat_messages",
         # Lista de otros canales donde se modera
         "user:read:moderated_channels",
+        CHATTERS_SCOPE,
     }
 )
 

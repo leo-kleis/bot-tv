@@ -115,6 +115,13 @@ _LISTINGS = (
         ("channel_id",),
     ),
     _Listing(
+        "otros-canales/favoritos",
+        _Scope.ACCOUNT,
+        "channel_id, username, display_name, created_at",
+        "favorite_channels WHERE account_id = $1",
+        ("channel_id",),
+    ),
+    _Listing(
         "otros-canales/mensajes",
         _Scope.ACCOUNT,
         "timestamp, id, channel_id, user_id, username, display_name, message",
@@ -185,7 +192,8 @@ class OwnDataRepository(BaseRepository):
             SELECT number, email, email_verified_at, name, is_owner, status,
                 password_changed_at, only_strong_sign_in, code_on_new_device,
                 privacy_version, privacy_accepted_at, text_size, hide_bots,
-                agent_model, save_visited_chats, visited_retention_days, created_at
+                agent_model, save_visited_chats, visited_retention_days,
+                recent_cleared_at, created_at
             FROM accounts WHERE id = $1
             """,
             account_id,

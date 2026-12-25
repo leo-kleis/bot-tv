@@ -4,10 +4,10 @@ import { useState } from 'react';
 import { type ChatAccount, sendChatMessage } from '@/api/chat';
 import { Composer } from '@/components/composer';
 import { SelectField } from '@/components/select-field';
-import { UserAvatar } from '@/components/user-avatar';
 import { notify } from '@/live';
 
 import { LengthCounter, MAX_MESSAGE_LENGTH } from './length-counter';
+import { SenderAvatar, SenderSlot } from './sender-slot';
 
 function SenderPicker({
   accounts,
@@ -19,7 +19,7 @@ function SenderPicker({
   onSenderChange: (accountId: string) => void;
 }) {
   return (
-    <div className="flex shrink-0 items-center gap-2 self-center after:h-5 after:w-px after:bg-border">
+    <SenderSlot>
       <SelectField
         label={sender ? `Enviar como ${sender.username}. Cambiar cuenta` : 'Elegir cuenta'}
         options={accounts.map(account => ({
@@ -31,15 +31,14 @@ function SenderPicker({
         disabled={accounts.length === 0}
         className="size-9 justify-center rounded-sm border-transparent bg-transparent p-0 shadow-none hover:bg-accent data-[size=default]:h-9 data-open:bg-accent phone:size-11 phone:data-[size=default]:h-11"
         trigger={
-          <UserAvatar
+          <SenderAvatar
             userId={sender?.user_id}
             name={sender?.username ?? ''}
             color={sender?.type === 'bot' ? 'var(--role-bot)' : 'var(--highlight)'}
-            className="size-7 text-body-sm phone:text-body-sm short:size-7 short:text-body-sm"
           />
         }
       />
-    </div>
+    </SenderSlot>
   );
 }
 

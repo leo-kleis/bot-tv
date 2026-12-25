@@ -183,6 +183,8 @@ model Account {
   agent_model            String?   @map("agent_model")
   save_visited_chats     Boolean   @default(true) @map("save_visited_chats")
   visited_retention_days Int       @default(30) @map("visited_retention_days")
+  // Los visitados hasta entonces ya no salen en la lista. Sus mensajes siguen su plazo.
+  recent_cleared_at      DateTime? @map("recent_cleared_at") @db.Timestamptz
   created_at             DateTime  @default(now()) @map("created_at") @db.Timestamptz
 
   channels         AccountChannel[]
@@ -195,6 +197,7 @@ model Account {
   people           AccountPerson[]
   forgotten_people ForgottenPerson[]
   visited_channels VisitedChannel[]
+  favorites        FavoriteChannel[]
   api_consumption  ApiConsumptionLog[]
 
   @@map("accounts")
@@ -350,6 +353,20 @@ model VisitedChannel {
 
   @@id([account_id, channel_id])
   @@map("visited_channels")
+}
+
+// Aparte de los visitados: un favorito no vence.
+model FavoriteChannel {
+  account_id   String   @map("account_id") @db.Uuid
+  channel_id   String   @map("channel_id")
+  username     String   @map("username")
+  display_name String   @map("display_name")
+  created_at   DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  account Account @relation(fields: [account_id], references: [id], onDelete: Cascade)
+
+  @@id([account_id, channel_id])
+  @@map("favorite_channels")
 }
 
 // Lo que se escribió mientras la cuenta tenía abierto ese canal. Se borra solo al vencer.

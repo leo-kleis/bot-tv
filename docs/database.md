@@ -161,6 +161,7 @@ Todo lo de una cuenta se borra con ella (`ON DELETE CASCADE`), y las relaciones 
 | `one_time_links` | Invitaciones, confirmaciones y recuperación. Sirven una vez; solo se guarda la huella |
 | `sign_in_throttle` | Fallos seguidos al entrar, por cuenta y por dirección, sin que se pueda leer cuál |
 | `visited_channels`, `visited_messages` | Chat de otros canales mientras la cuenta los tuvo abiertos. Se borra al vencer |
+| `favorite_channels` | Canales ajenos que la cuenta marcó como favoritos. No vencen |
 | `forgotten_people` | Personas que pidieron no quedar guardadas. Se saltan al escribir en `chat_history`, `visited_messages` y `stream_events` |
 
 ### Servidor y auditoría

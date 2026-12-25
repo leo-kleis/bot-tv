@@ -271,6 +271,11 @@ async def endpoint_get_avatar(request: Request) -> Response:
         profiles = get_services(request).twitch_profiles
         account_id = get_session(request).account.id
         url = await profiles.find_picture(account_id, user_id)
+    return redirect_to_picture(url, user_id)
+
+
+def redirect_to_picture(url: str | None, user_id: str) -> Response:
+    """Lleva a la foto, solo si está en los servidores de Twitch."""
     if not url:
         return _err("Avatar no encontrado", 404)
 
