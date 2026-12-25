@@ -24,22 +24,34 @@ if ($Remove) {
 }
 
 # Va dentro de la tarea, y no en un archivo: corre como administrador, y un archivo lo
-# podria cambiar cualquier programa. SkipAsSource: el PC sigue saliendo con su IP propia.
+# podria cambiar cualquier programa. skipassource: el PC sigue saliendo con su IP propia.
+# dhcpstaticipcoexistence: sin esa opcion, agregar una IP apaga el DHCP del PC.
 $work = @"
 `$ip = '$Address'
 `$route = Get-NetRoute -DestinationPrefix '0.0.0.0/0' | Where-Object { `$_.NextHop -ne '0.0.0.0' } | Sort-Object { `$_.RouteMetric + `$_.InterfaceMetric } | Select-Object -First 1
-if (-not (Get-NetIPAddress -IPAddress `$ip -ErrorAction SilentlyContinue)) {
-    New-NetIPAddress -IPAddress `$ip -PrefixLength 24 -InterfaceIndex `$route.InterfaceIndex -SkipAsSource `$true -PolicyStore ActiveStore
+`$index = `$route.InterfaceIndex
+function Test-Dhcp { (Get-NetIPInterface -InterfaceIndex `$index -AddressFamily IPv4).Dhcp -eq 'Enabled' }
+`$usesDhcp = Test-Dhcp
+if (`$usesDhcp) {
+    netsh interface ipv4 set interface `$index dhcpstaticipcoexistence=enabled
+    if (`$LASTEXITCODE -ne 0) { exit 1 }
 }
 try {
+    if (-not (Get-NetIPAddress -IPAddress `$ip -ErrorAction SilentlyContinue)) {
+        netsh interface ipv4 add address name=`$index address=`$ip mask=255.255.255.0 store=active skipassource=true
+        if (`$LASTEXITCODE -ne 0) { exit 1 }
+    }
     `$closed = 0
     `$limit = 15
     while (`$closed -lt `$limit) {
+        # Sin DHCP, el PC pierde su propia IP y se queda sin internet.
+        if (`$usesDhcp -and -not (Test-Dhcp)) { exit 2 }
         if (Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue) { `$closed = 0; `$limit = 2 } else { `$closed++ }
         Start-Sleep 2
     }
 } finally {
-    Remove-NetIPAddress -IPAddress `$ip -Confirm:`$false
+    Remove-NetIPAddress -IPAddress `$ip -Confirm:`$false -ErrorAction SilentlyContinue
+    if (`$usesDhcp -and -not (Test-Dhcp)) { Set-NetIPInterface -InterfaceIndex `$index -AddressFamily IPv4 -Dhcp Enabled }
 }
 "@
 $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($work))
