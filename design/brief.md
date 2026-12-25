@@ -134,13 +134,26 @@ Aprobada el 2026-12-23. Construida en `frontend/src/features/admin/`. Solo la ve
 Aprobada el 2026-12-23. Construida en `frontend/src/features/chat/` (`other-channel-view.tsx`), en `/chat/otro`.
 
 - Tarea: leer y escribir en el chat de otro canal, y moderar donde se es moderador
-- Cómo se llega: en Chat, dos opciones: **Mi canal** y **Otro canal**. Con la cuenta Bot sola, Chat abre directamente en la búsqueda y las demás vistas quedan apagadas
+- Cómo se llega: en Chat, dos opciones: **Mi canal** y **Otro canal**. Con un canal abierto, la segunda lleva su nombre, y al salir vuelve a "Otro canal". Con la cuenta Bot sola, Chat abre directamente en la búsqueda y las demás vistas quedan apagadas
 - Búsqueda: el nombre del canal; debajo, "Favoritos", "Donde moderas" y "Últimos visitados", con si está en vivo y el rol
 - Canal abierto: nombre, si está en vivo y el rol a la derecha, antes de escribir nada. El campo dice en qué canal se escribe y con qué cuenta
 - Borrar, purgar y banear aparecen en el menú del mensaje solo si se es moderador
 - El chat propio sigue recibiendo mensajes mientras se mira otro
 - Acciones: buscar, abrir, escribir, ver un perfil, borrar un mensaje, purgar, banear, salir del canal, volver a "Mi canal"
 - Totales: ninguno
+
+### Comunidad y Analíticas de otro canal
+
+Pedidas el 2026-12-24. Construidas en `frontend/src/features/community/` y `features/analytics/`, en `/comunidad/otro` y `/analiticas/otro`.
+
+- Tarea: ver quién forma la comunidad de un canal donde se modera, y cómo va su directo
+- Cómo se llega: la misma franja del chat, **Mi canal** y **Otro canal**. El otro es uno solo en toda la app: abrirlo, cambiarlo o salir de él vale para Chat, Comunidad, Analíticas y Agente
+- Sin un canal abierto donde se modere: la lista "Donde moderas", y nada más. Elegir uno lo abre
+- Comunidad: seguidores, cuántos escribieron y sus mensajes; la misma tabla, filtros y páginas de la propia. Al tocar a alguien: desde cuándo sigue, su rol, lo que escribió, purgar y banear
+- Analíticas: cuatro cifras, cuánto del directo se alcanzó a ver, espectadores, actividad del chat, los 10 que más escriben y los nuevos seguidores
+- Lo que no se sabe se dice y nunca se muestra como cero: un hueco en la curva, un tramo rayado, "No sigue el canal" en vez de "Nunca ha seguido"
+- Ausente, porque Twitch no se lo da a un moderador: quién dejó de seguir, nivel de suscripción, eventos del directo y cambiar roles
+- Totales: los mensajes de la actividad del chat suman el volumen de chat
 
 ## Criterios de aceptación
 
@@ -164,6 +177,38 @@ Aprobada el 2026-12-23. Construida en `frontend/src/features/chat/` (`other-chan
 ## Cambios
 
 La entrada más reciente va primero (`GOV-005`).
+
+### 2026-12-24 · Otro canal en Comunidad, Analíticas y Agente
+
+Pedido por: leo-kleis.
+
+| Qué cambió | Reglas | Por qué |
+|---|---|---|
+| Comunidad y Analíticas tienen la franja "Mi canal / Otro canal" del chat, con dirección propia | `PAT-029`, `FND-025` | Pedido |
+| En ellas solo se elige entre los canales donde se modera (`other-channel.tsx`) | `PAT-001` | Pedido; Twitch no da esos datos a nadie más |
+| Los minutos sin datos cortan la curva de espectadores, y los intervalos sin escuchar salen rayados, con su texto en el detalle y para lectores de pantalla | `DVZ-019`, `FND-006` | Un cero diría que no había nadie |
+| "Actualizar" pasa a la franja, y el directo se elige en una sola línea, también en las Analíticas propias | `LAY-001` | Con la franja, en el teléfono quedaba poco espacio para los gráficos |
+| Los decimales del ritmo del chat llevan coma | `CNT-013` | Iban con punto |
+| El círculo del agente abre la lista de canales: el propio, el que está abierto y "Abrir ..." los demás donde se modera. El campo dice sobre cuál se pregunta, y la respuesta, cuál consultó | `PAT-001`, `CNT-026` | Pedido |
+| El panel de una persona de otro canal muestra su rol, su apodo y desde cuándo sigue | `FND-025` | Solo tenía sus mensajes |
+| La cuenta del streamer se llama "Streamer" también al elegir con cuál se escribe | `CNT-026` | Decía "Broadcaster" |
+| El foco se ve en la lista de los chats, y las franjas se tocan en 44 px también con el teléfono acostado | `A11Y-032` | Lo encontró la revisión |
+
+### 2026-12-24 · Un solo chat para los dos canales y el agente
+
+Pedido por: leo-kleis.
+
+| Qué cambió | Reglas | Por qué |
+|---|---|---|
+| El agente usa la misma barra, la misma lista y la misma fila de mensaje que los dos chats: foto, nombre, hora y texto, sin globos. La pregunta lleva tu foto y tu nombre; la respuesta, un icono, "Agente" y el modelo. Se aparta de CA-1 | `FND-025` | Pedido: todos los chats y su barra deben ser lo mismo |
+| Las piezas pasan a `components/`: `composer`, `composer-slot`, `message-list` y `message-frame`. Cada chat configura lo suyo: el círculo, el límite, las líneas y qué fila dibuja | `FND-025` | Había dos envoltorios casi iguales, y el agente no compartía nada |
+| El modelo y su consumo pasan a la franja de arriba del agente, en vez del título. En el teléfono, el consumo se ve solo si hay que esperar | `LAY-001`, `A11Y-017` | La barra quedó igual a la de los chats |
+| El agente ya no salta al final mientras se lee más arriba: ofrece "Mensajes nuevos". Al preguntar, sí | `FLU-001` | Se comporta como el chat |
+| Las flechas recorren también la conversación del agente. Un mensaje más alto que la pantalla se desplaza hasta su borde antes de pasar al siguiente | `A11Y-002` | Una respuesta larga no se podía leer así con el teclado |
+| "Otro canal" toma el nombre del canal abierto, en los dos chats, y vuelve a "Otro canal" al salir (`view-bar`) | `PAT-001`, `CNT-026` | Pedido |
+| Al salir de un canal, el foco pasa a "Otro canal" | `A11Y-032` | Se perdía con el botón |
+| Un fallo al enviar dice "No se pudo enviar" también en otro canal | `CNT-008` | Cada chat lo decía distinto |
+| Los botones de las franjas, las dos opciones y el modelo se tocan en 44 px en el teléfono, sin verse más grandes (`touch-area`) | `FND-025` | Se veían y se tocaban en 24 px |
 
 ### 2026-12-24 · Chat de otro canal
 

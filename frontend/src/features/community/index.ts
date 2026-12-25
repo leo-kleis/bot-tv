@@ -1,1 +1,1 @@
-export { View } from './view';
+export { OtherView, View } from './view';

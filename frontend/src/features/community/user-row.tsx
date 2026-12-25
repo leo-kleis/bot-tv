@@ -15,9 +15,10 @@ const CELL = 'px-4 py-3 whitespace-normal @max-[680px]:block @max-[680px]:min-w-
 interface UserRowProps {
   user: ChannelUser;
   onOpenProfile: (user: ChannelUser) => void;
+  isOther: boolean;
 }
 
-export function UserRow({ user, onOpenProfile }: UserRowProps) {
+export function UserRow({ user, onOpenProfile, isOther }: UserRowProps) {
   const name = user.display_name || user.username;
   const hasHandle =
     Boolean(user.display_name) && user.display_name?.toLowerCase() !== user.username.toLowerCase();
@@ -62,11 +63,11 @@ export function UserRow({ user, onOpenProfile }: UserRowProps) {
         <RoleList roles={getRoles(user)} />
       </TableCell>
       <TableCell className={`${CELL} @max-[680px]:mt-0.5 @max-[680px]:[grid-area:status]`}>
-        <FollowStatus user={user} />
+        <FollowStatus user={user} isOther={isOther} />
       </TableCell>
       <TableCell className={`${CELL} @max-[680px]:self-center @max-[680px]:[grid-area:actions]`}>
         <div className="flex flex-wrap justify-center gap-1.5 @max-[680px]:justify-end">
-          <Tip label="Ver perfil y gestionar usuario">
+          <Tip label={isOther ? 'Ver perfil y mensajes' : 'Ver perfil y gestionar usuario'}>
             <Button
               type="button"
               variant="secondary"

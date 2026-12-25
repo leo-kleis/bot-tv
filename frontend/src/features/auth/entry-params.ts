@@ -1,7 +1,14 @@
 import { useState } from 'react';
 
 import { DELETED_PARAM, EXPIRED_PARAM, leaveTo, RETURN_PARAM, safeReturnPath } from '@/lib/leave';
-import { ADMIN_PATHS, PATHS, SETTINGS_PATHS } from '@/lib/paths';
+import {
+  ADMIN_PATHS,
+  ANALYTICS_PATHS,
+  CHAT_PATHS,
+  COMMUNITY_PATHS,
+  PATHS,
+  SETTINGS_PATHS,
+} from '@/lib/paths';
 
 const RESULT_PARAM = 'resultado';
 
@@ -11,6 +18,9 @@ const VIEW_NAMES: Record<string, string> = {
   [PATHS.analytics]: 'Analíticas',
   [PATHS.community]: 'Comunidad',
   [PATHS.agent]: 'Agente',
+  [CHAT_PATHS.other]: 'Chat',
+  [ANALYTICS_PATHS.other]: 'Analíticas',
+  [COMMUNITY_PATHS.other]: 'Comunidad',
   ...Object.fromEntries(Object.values(SETTINGS_PATHS).map(path => [path, 'Configuración'])),
   ...Object.fromEntries(Object.values(ADMIN_PATHS).map(path => [path, 'Administración'])),
 };

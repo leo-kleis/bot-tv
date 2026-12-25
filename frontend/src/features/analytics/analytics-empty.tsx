@@ -1,4 +1,5 @@
 import { ChartLine, RefreshCw } from 'lucide-react';
+import type { ReactNode } from 'react';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -9,11 +10,20 @@ import {
   EmptyTitle,
 } from '@/components/ui/empty';
 
-import { CARD_CLASS } from './layout';
 import { cn } from '@/lib/utils';
 
+import { CARD_CLASS } from './layout';
+import { useRefresh } from './use-streams';
+
+interface AnalyticsEmptyProps {
+  title: string;
+  /** Cuándo habrá algo, o qué falta para que lo haya. */
+  children: ReactNode;
+}
+
 /** Aún no hay directos ni actividad que analizar. */
-export function AnalyticsEmpty({ onRetry }: { onRetry: () => void }) {
+export function AnalyticsEmpty({ title, children }: AnalyticsEmptyProps) {
+  const refresh = useRefresh();
   return (
     <Empty
       className={cn(
@@ -26,14 +36,11 @@ export function AnalyticsEmpty({ onRetry }: { onRetry: () => void }) {
           <ChartLine aria-hidden="true" />
         </EmptyMedia>
         <EmptyTitle role="heading" aria-level={2} className="text-h2 font-bold short:text-body-sm">
-          No hay datos de analíticas disponibles
+          {title}
         </EmptyTitle>
-        <EmptyDescription className="text-body-sm short:text-micro">
-          Las estadísticas se generarán automáticamente a medida que se transmitan sesiones o se
-          registre actividad en el chat.
-        </EmptyDescription>
+        <EmptyDescription className="text-body-sm short:text-micro">{children}</EmptyDescription>
       </EmptyHeader>
-      <Button variant="secondary" onClick={onRetry} className="mt-2 text-highlight">
+      <Button variant="secondary" onClick={refresh} className="mt-2 text-highlight">
         <RefreshCw aria-hidden="true" />
         Comprobar nuevamente
       </Button>

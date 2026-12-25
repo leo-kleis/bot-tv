@@ -2,7 +2,7 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { MessageSquareOff } from 'lucide-react';
 import { useState } from 'react';
 
-import { type SessionMessage, sessionMessagesQuery } from '@/api/analytics';
+import { type AnalyticsChannel, type SessionMessage, sessionMessagesQuery } from '@/api/analytics';
 import { Drawer } from '@/components/drawer';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
@@ -113,18 +113,19 @@ function MessagesBody({
 }
 
 interface MessagesPanelProps {
+  channelId: AnalyticsChannel;
   open: boolean;
   /** Se conserva al cerrar para que el panel no cambie de contenido mientras se va. */
   selection: MessagesSelection | null;
   onClose: () => void;
 }
 
-export function MessagesPanel({ open, selection, onClose }: MessagesPanelProps) {
-  if (!selection) return null;
-  return <MessagesDrawer open={open} selection={selection} onClose={onClose} />;
+export function MessagesPanel({ selection, ...props }: MessagesPanelProps) {
+  return selection && <MessagesDrawer {...props} selection={selection} />;
 }
 
 function MessagesDrawer({
+  channelId,
   open,
   selection,
   onClose,
@@ -132,7 +133,7 @@ function MessagesDrawer({
   const { streamId, since, until, userId } = selection;
   // Cerrado no consulta ni se actualiza: el panel conserva solo la selección.
   const query = useInfiniteQuery({
-    ...sessionMessagesQuery({ streamId, since, until, userId }),
+    ...sessionMessagesQuery(channelId, { streamId, since, until, userId }),
     enabled: open,
   });
   const messages = query.data?.pages.flatMap(page => page.messages) ?? [];

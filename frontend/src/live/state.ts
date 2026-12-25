@@ -73,11 +73,18 @@ export interface FollowersState {
 }
 
 export interface AgentConversation {
-  timestamp: string;
+  /** Propio de esta pantalla. La pregunta lo conserva cuando llega su respuesta. */
+  uid: string;
   question: string;
+  /** Si se preguntó desde otra pantalla, solo se sabe cuándo se respondió. */
+  askedAt: string;
+  /** Cuándo se respondió; hasta entonces, cuándo se preguntó. */
+  timestamp: string;
   /** null mientras el agente responde. */
   response: string | null;
   model: string | null;
+  /** El otro canal que se consultó; null si solo el propio. */
+  channel: string | null;
 }
 
 export type ToastKind =
@@ -121,6 +128,8 @@ export interface LiveState {
   followers: FollowersState;
   clips: readonly LiveEventData<'clip_created'>[];
   agentConversations: readonly AgentConversation[];
+  /** El canal ajeno por el que se le pregunta al agente. Sin él, o si se salió de él, el propio. */
+  agentChannelId: string | null;
   toasts: readonly Toast[];
 }
 
@@ -146,6 +155,7 @@ export function createInitialState(): LiveState {
     followers: { lastSync: null, progress: null, newLabels: [], lostLabels: [], unread: 0 },
     clips: [],
     agentConversations: [],
+    agentChannelId: null,
     toasts: [],
   };
 }

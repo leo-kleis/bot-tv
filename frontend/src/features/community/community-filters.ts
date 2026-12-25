@@ -39,6 +39,9 @@ export const FOLLOW_OPTIONS: readonly SelectOption<FollowFilter>[] = [
   { value: 'unfollower', label: 'Dejó de seguir' },
 ];
 
+/** De un canal ajeno, Twitch solo dice quién lo sigue hoy. */
+export const OTHER_FOLLOW_OPTIONS = FOLLOW_OPTIONS.filter(option => option.value !== 'unfollower');
+
 export const ROLE_OPTIONS: readonly SelectOption<RoleFilter>[] = [
   { value: 'all', label: 'Todos los roles' },
   { value: 'moderator', label: 'Moderador' },

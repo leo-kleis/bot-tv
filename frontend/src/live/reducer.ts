@@ -23,6 +23,7 @@ export type UiAction =
   | { type: 'agent/asked'; question: string; timestamp: string }
   | { type: 'agent/failed'; question: string; timestamp: string; message: string }
   | { type: 'agent/cleared' }
+  | { type: 'agent/channel'; channelId: string | null }
   | { type: 'toast/added'; kind: ToastKind; message: string }
   | { type: 'toast/removed'; id: string };
 
@@ -96,16 +97,24 @@ function applyFollow(state: LiveState, data: LiveEventData<'twitch_follow'>): Li
 }
 
 function applyAgentAnswer(state: LiveState, data: LiveEventData<'agent_response'>): LiveState {
-  const pending = state.agentConversations.findLastIndex(
+  const index = state.agentConversations.findLastIndex(
     item => item.question === data.question && item.response === null
   );
-  if (pending >= 0) {
-    return { ...state, agentConversations: state.agentConversations.with(pending, data) };
+  const pending = state.agentConversations[index];
+  const answer = { ...data, channel: data.channel ?? null };
+  if (pending) {
+    const answered = { ...pending, ...answer };
+    return { ...state, agentConversations: state.agentConversations.with(index, answered) };
   }
   if (state.agentConversations.some(item => item.timestamp === data.timestamp)) return state;
+  const received = { ...answer, uid: createId('agent'), askedAt: data.timestamp };
   return {
     ...state,
-    agentConversations: appendLimited(state.agentConversations, [data], LIMITS.agentConversations),
+    agentConversations: appendLimited(
+      state.agentConversations,
+      [received],
+      LIMITS.agentConversations
+    ),
   };
 }
 
@@ -219,7 +228,15 @@ export function reduce(state: LiveState, action: LiveAction): LiveState {
 
     case 'agent/asked': {
       const { question, timestamp } = action;
-      const asked = { question, timestamp, response: null, model: null };
+      const asked = {
+        uid: createId('agent'),
+        question,
+        askedAt: timestamp,
+        timestamp,
+        response: null,
+        model: null,
+        channel: null,
+      };
       return {
         ...state,
         agentConversations: appendLimited(
@@ -240,6 +257,9 @@ export function reduce(state: LiveState, action: LiveAction): LiveState {
       return applyAgentAnswer(state, action.data);
     case 'agent/cleared':
       return state.agentConversations.length === 0 ? state : { ...state, agentConversations: [] };
+
+    case 'agent/channel':
+      return { ...state, agentChannelId: action.channelId };
 
     case 'toast/added': {
       const { kind, message } = action;
@@ -274,8 +294,15 @@ export function reduce(state: LiveState, action: LiveAction): LiveState {
       return chatMessages === state.chatMessages ? state : { ...state, chatMessages };
     }
 
-    case 'visit_status':
-      return { ...state, visit: applyVisitStatus(state.visit, action.data) };
+    case 'visit_status': {
+      const left = action.data.visit === null ? state.visit.visit?.channel_id : undefined;
+      return {
+        ...state,
+        visit: applyVisitStatus(state.visit, action.data),
+        // Al salir del canal se vuelve a preguntar por el propio.
+        agentChannelId: left === state.agentChannelId ? null : state.agentChannelId,
+      };
+    }
     case 'visited_message':
       return { ...state, visit: addVisitedMessage(state.visit, action.data) };
     case 'visited_delete': {

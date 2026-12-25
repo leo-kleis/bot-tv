@@ -1,71 +1,135 @@
+import { useQuery } from '@tanstack/react-query';
 import { Bot } from 'lucide-react';
-import { type Ref, useEffect, useImperativeHandle, useRef } from 'react';
+import { type ReactNode, type Ref, useMemo } from 'react';
 
+import { sessionQuery } from '@/api/session';
+import { AuthorName, MessageFrame } from '@/components/message-frame';
+import { MessageList, type MessageListHandle } from '@/components/message-list';
 import { Spinner } from '@/components/ui/spinner';
+import { UserAvatar } from '@/components/user-avatar';
 import { EmptyState } from '@/components/view-states';
-import { formatTime } from '@/lib/format';
 import { type AgentConversation, useLive } from '@/live';
 
-const BUBBLE = 'px-3.5 py-2.5 wrap-anywhere shadow-sm short:px-2.5 short:py-1.5';
+/** Lo escrito lleva saltos de línea, y la respuesta también. */
+const KEEP_LINE_BREAKS = 'whitespace-pre-wrap';
 
-function Exchange({ exchange }: { exchange: AgentConversation }) {
-  const { question, response, model, timestamp } = exchange;
-  return (
-    <div className="flex min-w-0 animate-message-in flex-col gap-2">
-      <p
-        className={`max-w-[85%] self-end rounded-[16px_16px_4px_16px] bg-primary whitespace-pre-wrap text-primary-foreground ${BUBBLE}`}
-      >
-        {question}
-      </p>
-      {response === null ? (
-        <p
-          className={`flex max-w-[90%] items-center gap-2 self-start rounded-[4px_16px_16px_16px] border bg-card text-muted-foreground italic ${BUBBLE}`}
-        >
-          <Spinner aria-hidden="true" className="text-ring" />
-          Pensando...
-        </p>
-      ) : (
-        <>
-          <p
-            className={`max-w-[90%] self-start rounded-[4px_16px_16px_16px] border bg-card whitespace-pre-wrap text-soft-foreground ${BUBBLE}`}
-          >
-            {response}
-          </p>
-          <p className="-mt-0.5 px-1.5 text-micro text-muted-foreground">
-            {formatTime(timestamp)}
-            {model && ` · ${model}`}
-          </p>
-        </>
-      )}
-    </div>
-  );
+type Row =
+  | { kind: 'question'; uid: string; text: string; timestamp: string }
+  | { kind: 'pending'; uid: string }
+  | {
+      kind: 'answer';
+      uid: string;
+      text: string;
+      timestamp: string;
+      model: string | null;
+      channel: string | null;
+    };
+
+/** La espera y la respuesta son filas distintas: así la respuesta se anuncia al llegar. */
+function toRows({
+  uid,
+  question,
+  askedAt,
+  response,
+  model,
+  channel,
+  timestamp,
+}: AgentConversation): readonly Row[] {
+  return [
+    { kind: 'question', uid: `${uid}-question`, text: question, timestamp: askedAt },
+    response === null
+      ? { kind: 'pending', uid: `${uid}-pending` }
+      : { kind: 'answer', uid: `${uid}-answer`, text: response, timestamp, model, channel },
+  ];
 }
 
-/** Preguntas y respuestas, siempre con la última a la vista. */
-export function Conversation({ ref }: { ref: Ref<HTMLDivElement> }) {
-  const conversations = useLive(state => state.agentConversations);
-  const feedRef = useRef<HTMLDivElement | null>(null);
-  useImperativeHandle<HTMLDivElement | null, HTMLDivElement | null>(ref, () => feedRef.current);
+/** La espera desaparece al llegar la respuesta, y con ella se perdería el foco. */
+function canFocus(row: Row): boolean {
+  return row.kind !== 'pending';
+}
 
-  useEffect(() => {
-    const feed = feedRef.current;
-    if (feed) feed.scrollTop = feed.scrollHeight;
-  }, [conversations]);
+/** Con el modelo que respondió y, si consultó otro canal, cuál. */
+function agentAuthor(
+  model: string | null,
+  channel: string | null
+): { photo: ReactNode; name: ReactNode } {
+  const extra = [channel && `sobre ${channel}`, model].filter(Boolean).map(text => `· ${text}`);
+  return {
+    photo: <UserAvatar userId={null} icon={Bot} name="Agente" color="var(--role-bot)" />,
+    name: (
+      <AuthorName
+        className="text-role-bot"
+        extra={extra.join(' ')}
+        extraClassName="text-muted-foreground"
+      >
+        Agente
+      </AuthorName>
+    ),
+  };
+}
+
+/** Preguntas y respuestas, con la forma de los mensajes del chat. */
+export function Conversation({ ref }: { ref: Ref<MessageListHandle> }) {
+  const conversations = useLive(state => state.agentConversations);
+  const rows = useMemo(() => conversations.flatMap(toRows), [conversations]);
+  const { data: session } = useQuery(sessionQuery());
+  const name = session?.account?.name ?? '';
 
   return (
-    // `tabIndex`: sin nada enfocable dentro, es la forma de desplazarla con el teclado.
-    <div
-      ref={feedRef}
-      role="log"
-      aria-label="Conversación con el agente"
-      tabIndex={0}
-      className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 text-reading [overflow-anchor:none] focus-visible:-outline-offset-2 short:gap-2 short:px-3 short:py-2"
-    >
-      {conversations.length === 0 ? (
-        <EmptyState icon={Bot}>Escribe un mensaje para consultar al agente</EmptyState>
-      ) : (
-        conversations.map(exchange => <Exchange key={exchange.timestamp} exchange={exchange} />)
-      )}
-    </div>
+    <MessageList
+      ref={ref}
+      label="Conversación con el agente"
+      items={rows}
+      canFocus={canFocus}
+      isFocusable
+      empty={<EmptyState icon={Bot}>Escribe un mensaje para consultar al agente</EmptyState>}
+      renderRow={(row, { isTabStop }) => {
+        switch (row.kind) {
+          case 'question':
+            return (
+              <MessageFrame
+                uid={row.uid}
+                label={`Mensaje de ${name}`}
+                timestamp={row.timestamp}
+                isTabStop={isTabStop}
+                author={{
+                  photo: (
+                    <UserAvatar userId={session?.twitch_id} name={name} color="var(--highlight)" />
+                  ),
+                  name: <AuthorName className="text-highlight">{name}</AuthorName>,
+                }}
+                textClassName={KEEP_LINE_BREAKS}
+              >
+                {row.text}
+              </MessageFrame>
+            );
+          case 'pending':
+            return (
+              <MessageFrame
+                uid={row.uid}
+                label="Respuesta del agente"
+                author={agentAuthor(null, null)}
+                textClassName="flex items-center gap-2 text-muted-foreground italic"
+              >
+                <Spinner aria-hidden="true" className="text-ring" />
+                Pensando...
+              </MessageFrame>
+            );
+          case 'answer':
+            return (
+              <MessageFrame
+                uid={row.uid}
+                label="Respuesta del agente"
+                timestamp={row.timestamp}
+                isTabStop={isTabStop}
+                author={agentAuthor(row.model, row.channel)}
+                textClassName={KEEP_LINE_BREAKS}
+              >
+                {row.text}
+              </MessageFrame>
+            );
+        }
+      }}
+    />
   );
 }

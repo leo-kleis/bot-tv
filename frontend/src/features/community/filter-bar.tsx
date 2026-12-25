@@ -6,10 +6,12 @@ import { Tip } from '@/components/tip';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { cn } from '@/lib/utils';
 
 import {
   FOLLOW_OPTIONS,
   HISTORY_OPTIONS,
+  OTHER_FOLLOW_OPTIONS,
   ROLE_OPTIONS,
   todayString,
   withFollowState,
@@ -92,8 +94,21 @@ function DateRangeField({ label, fromLabel, toLabel, kind, list, disabled }: Dat
   );
 }
 
+function followOptions(list: UsersList, isOther: boolean) {
+  if (!isOther) return FOLLOW_OPTIONS;
+  // Si no se leyeron todos los seguidores, no se sabe quién no sigue.
+  const isComplete = list.query.data?.totals?.are_followers_complete ?? true;
+  return OTHER_FOLLOW_OPTIONS.filter(option => isComplete || option.value !== 'not_follower');
+}
+
+interface FilterBarProps {
+  list: UsersList;
+  /** De un canal ajeno no se sabe quién dejó de seguir: sin ese estado ni sus fechas. */
+  isOther: boolean;
+}
+
 /** Filtros de la lista. Enter aplica el nombre al instante en vez de esperar el segundo. */
-export function FilterBar({ list }: { list: UsersList }) {
+export function FilterBar({ list, isOther }: FilterBarProps) {
   const baseId = useId();
   const { name, filters } = list;
   const state = filters.isFollower;
@@ -102,7 +117,12 @@ export function FilterBar({ list }: { list: UsersList }) {
     <form
       role="search"
       aria-label="Filtros de usuarios"
-      className="grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(310px,1.8fr)_minmax(310px,1.8fr)_auto] items-end gap-4 rounded-lg border border-line-soft bg-secondary p-4 @max-[1600px]:grid-cols-3 @max-[1000px]:grid-cols-2 @max-[720px]:flex @max-[720px]:flex-col @max-[720px]:items-stretch @max-[720px]:gap-3 @max-[720px]:p-3 short:gap-2 short:px-3 short:py-2 [&>*]:min-w-0"
+      className={cn(
+        'grid items-end gap-4 rounded-lg border border-line-soft bg-secondary p-4 @max-[1600px]:grid-cols-3 @max-[1000px]:grid-cols-2 @max-[720px]:flex @max-[720px]:flex-col @max-[720px]:items-stretch @max-[720px]:gap-3 @max-[720px]:p-3 short:gap-2 short:px-3 short:py-2 [&>*]:min-w-0',
+        isOther
+          ? 'grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(310px,1.8fr)_auto]'
+          : 'grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(310px,1.8fr)_minmax(310px,1.8fr)_auto]'
+      )}
       onSubmit={event => {
         event.preventDefault();
         name.apply();
@@ -119,7 +139,7 @@ export function FilterBar({ list }: { list: UsersList }) {
       <Field label="Estado de seguimiento" htmlFor={`${baseId}-follow`}>
         <SelectField
           id={`${baseId}-follow`}
-          options={FOLLOW_OPTIONS}
+          options={followOptions(list, isOther)}
           value={state}
           onValueChange={value => list.setFilters(previous => withFollowState(previous, value))}
         />
@@ -148,14 +168,16 @@ export function FilterBar({ list }: { list: UsersList }) {
         list={list}
         disabled={state === 'not_follower' || state === 'unfollower'}
       />
-      <DateRangeField
-        label="Dejó de seguir"
-        fromLabel="Dejó de seguir desde"
-        toLabel="Dejó de seguir hasta"
-        kind="unfollowed"
-        list={list}
-        disabled={state === 'follower' || state === 'not_follower'}
-      />
+      {!isOther && (
+        <DateRangeField
+          label="Dejó de seguir"
+          fromLabel="Dejó de seguir desde"
+          toLabel="Dejó de seguir hasta"
+          kind="unfollowed"
+          list={list}
+          disabled={state === 'follower' || state === 'not_follower'}
+        />
+      )}
       {/* Con varios campos el navegador solo envía con Enter si hay un botón de envío. */}
       <button type="submit" className="sr-only" tabIndex={-1} aria-hidden="true" />
       <div className="flex min-w-0 flex-col @max-[720px]:self-stretch">

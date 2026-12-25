@@ -58,9 +58,9 @@
     },
     {
       "fg": "--background",
-      "bg": ["--event-sub", "--destructive", "--success"],
+      "bg": ["--event-sub", "--destructive", "--success", "--role-bot"],
       "use": "text",
-      "note": "Texto sobre rellenos claros, como el contador de novedades"
+      "note": "Texto sobre rellenos claros, como el contador de novedades y el círculo del agente"
     },
     {
       "fg": "--ring",
@@ -95,8 +95,8 @@
     {
       "fg": "--role-bot",
       "bg": ["--background", "--panel", "--secondary"],
-      "use": "ui",
-      "note": "Icono de bot"
+      "use": "text",
+      "note": "Icono de bot y nombre del agente en su conversación"
     },
     {
       "fg": "--role-banned",

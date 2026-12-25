@@ -92,6 +92,8 @@ const eventSchemas = {
     question: z.string(),
     response: z.string(),
     model: z.string(),
+    /** El otro canal que se consultó para responder. */
+    channel: z.string().nullish(),
     timestamp,
   }),
   clip_created: z.object({ url: z.string(), broadcaster_name: z.string(), timestamp }),

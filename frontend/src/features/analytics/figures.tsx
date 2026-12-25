@@ -11,15 +11,20 @@ import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import type { AnalyticsOverview, StreamSession } from '@/api/analytics';
+import { formatNumber } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 import { formatCount, formatDuration } from './helpers';
 import { CARD_CLASS, FIGURES_GRID_CLASS } from './layout';
 
-const FIGURE_CLASS =
+export const FIGURE_CLASS =
   'flex flex-col gap-2 px-3.5 py-3 transition-colors hover:border-line hover:bg-accent @max-[561px]/view:px-3 @max-[561px]/view:py-2.5 short:gap-0.5 short:px-2 short:py-1.5';
 const VALUE_CLASS =
   'truncate text-[22px] leading-[1.2] font-extrabold tabular-nums @max-[561px]/view:text-lg short:text-[15px]';
+
+/** Una cifra que se toca para ver su detalle. */
+export const FIGURE_BUTTON_CLASS =
+  'w-full text-left not-disabled:hover:border-ring disabled:cursor-default disabled:opacity-80';
 
 interface FigureProps {
   label: string;
@@ -34,7 +39,7 @@ interface FigureProps {
 }
 
 /** Contenido de una cifra: la etiqueta con su icono, el valor y su detalle. */
-function FigureBody({
+export function FigureBody({
   label,
   icon: Icon,
   iconClassName,
@@ -62,7 +67,16 @@ function FigureBody({
   );
 }
 
-function Figure({ className, ...props }: FigureProps) {
+/** Al pie de una cifra que se toca: lo que abre. */
+export function FigureLink({ children }: { children: ReactNode }) {
+  return (
+    <span className="ml-auto inline-flex items-center gap-1 font-semibold text-highlight">
+      {children} <ChevronRight aria-hidden="true" className="size-3" />
+    </span>
+  );
+}
+
+export function Figure({ className, ...props }: FigureProps) {
   return (
     <div className={cn(CARD_CLASS, FIGURE_CLASS, className)}>
       <FigureBody {...props} />
@@ -123,7 +137,7 @@ export function Figures({ overview, session, onOpenFollowers, className }: Figur
         value={formatCount(overview.total_messages)}
       >
         <span>
-          Ritmo: <strong>{overview.messages_per_minute}</strong> msgs/min
+          Ritmo: <strong>{formatNumber(overview.messages_per_minute)}</strong> msgs/min
         </span>
       </Figure>
 
@@ -140,11 +154,7 @@ export function Figures({ overview, session, onOpenFollowers, className }: Figur
         type="button"
         disabled={!onOpenFollowers}
         onClick={onOpenFollowers ?? undefined}
-        className={cn(
-          CARD_CLASS,
-          FIGURE_CLASS,
-          'w-full text-left not-disabled:hover:border-ring disabled:cursor-default disabled:opacity-80'
-        )}
+        className={cn(CARD_CLASS, FIGURE_CLASS, FIGURE_BUTTON_CLASS)}
       >
         <FigureBody
           label="Balance de seguidores"
@@ -157,11 +167,7 @@ export function Figures({ overview, session, onOpenFollowers, className }: Figur
             +{formatCount(overview.new_followers)} nuevos / -{formatCount(overview.lost_followers)}{' '}
             perdidos
           </span>
-          {onOpenFollowers && (
-            <span className="ml-auto inline-flex items-center gap-1 font-semibold text-highlight">
-              Ver usuarios <ChevronRight aria-hidden="true" className="size-3" />
-            </span>
-          )}
+          {onOpenFollowers && <FigureLink>Ver usuarios</FigureLink>}
         </FigureBody>
       </button>
     </div>

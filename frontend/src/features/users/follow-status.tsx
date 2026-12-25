@@ -8,6 +8,8 @@ interface FollowFlags {
   is_follower?: boolean;
   followed_at?: string | null | undefined;
   unfollowed_at?: string | null | undefined;
+  /** Falso si no se alcanzó a saber si sigue el canal. */
+  is_follow_known?: boolean;
 }
 
 interface FollowSummary {
@@ -19,7 +21,13 @@ interface FollowSummary {
   isFaint: boolean;
 }
 
-function summarize(user: FollowFlags): FollowSummary {
+function describeAbsence(isKnown: boolean, isOther: boolean): string {
+  if (!isKnown) return 'Sin dato de seguimiento';
+  // De un canal ajeno se sabe cómo está hoy, no si alguna vez siguió.
+  return isOther ? 'No sigue el canal' : 'Nunca ha seguido';
+}
+
+function summarize(user: FollowFlags, isOther: boolean): FollowSummary {
   if (user.is_broadcaster) {
     return {
       icon: Crown,
@@ -54,15 +62,22 @@ function summarize(user: FollowFlags): FollowSummary {
   return {
     icon: Heart,
     iconClass: 'text-muted-foreground',
-    title: 'Nunca ha seguido',
+    title: describeAbsence(user.is_follow_known ?? true, isOther),
     detail: '',
     isFaint: true,
   };
 }
 
 /** Relación de la persona con el canal: el corazón de seguir de Twitch y cuánto ha durado. */
-export function FollowStatus({ user }: { user: FollowFlags }) {
-  const { icon: Icon, iconClass, title, detail, isFaint } = summarize(user);
+export function FollowStatus({
+  user,
+  isOther = false,
+}: {
+  user: FollowFlags;
+  /** Es de la comunidad de un canal ajeno. */
+  isOther?: boolean;
+}) {
+  const { icon: Icon, iconClass, title, detail, isFaint } = summarize(user, isOther);
   return (
     <div className="flex min-w-0 items-start gap-2.5">
       <Icon aria-hidden="true" className={cn('mt-0.75 size-4 shrink-0', iconClass)} />

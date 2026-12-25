@@ -21,6 +21,8 @@ const channelsSchema = z.object({
   used: z.object({ role: z.enum(['bot', 'broadcaster']), username: z.string() }).nullable(),
   favorites: listOf(channelSchema, 'los canales favoritos'),
   moderated: listOf(channelSchema, 'los canales donde moderas'),
+  /** Por qué no se sabe dónde se modera; null si la lista está completa. */
+  moderated_problem: z.string().nullable(),
   recent: listOf(channelSchema, 'los últimos canales'),
 });
 
@@ -43,7 +45,8 @@ export function leaveChannel(): Promise<unknown> {
   return apiPost('/api/channels/leave', {}, ignoredSchema);
 }
 
-function channelPath(channelId: string): string {
+/** Dirección de lo que es de un canal ajeno. */
+export function channelPath(channelId: string): string {
   return `/api/channels/${encodeURIComponent(channelId)}`;
 }
 

@@ -71,13 +71,15 @@ export function PrivacyPage() {
             usa tu cuenta. Lo ve quien administra, y nadie puede cambiarlo.
           </li>
           <li>
-            <strong>Tu canal:</strong> chat, seguidores, directos y eventos, desde que lo vinculas.
-            Solo tú los ves en la app. Quien administra el servidor tiene acceso a la base donde
-            están.
+            <strong>Tu canal:</strong> desde que lo vinculas, sus seguidores y directos, y mientras
+            está en vivo, el chat y los eventos. Solo tú los ves en la app. Quien administra el
+            servidor tiene acceso a la base donde están.
           </li>
           <li>
-            <strong>Otros canales:</strong> lo que se escribe en su chat mientras lo tienes abierto.
-            Si se borra en Twitch, se borra aquí. Puedes apagarlo en Preferencias.
+            <strong>Otros canales:</strong> solo del que tienes abierto y mientras está en vivo, lo
+            que se escribe en su chat, quién lo escribe y su rol. Si lo moderas, también cuánta
+            gente lo ve. Sus seguidores se leen de Twitch al mirarlos, y no se guardan. Lo que se
+            borra en Twitch se borra aquí. Puedes apagarlo en Preferencias.
           </li>
         </List>
         <p>Nunca se registran contraseñas, códigos ni claves.</p>
@@ -85,12 +87,14 @@ export function PrivacyPage() {
       <Topic title="Si escribes en el chat de un canal">
         <p>
           Aunque no tengas cuenta, el canal que usa bot-tv guarda lo que ya es público en Twitch: tu
-          usuario, tus mensajes, desde cuándo lo sigues y si eres moderador, VIP o suscriptor. Quien
-          lleva el canal puede ponerte un apodo. Sirve para moderar y para saber quién participa.
+          usuario, lo que escribes mientras está en vivo, desde cuándo lo sigues y si eres
+          moderador, VIP o suscriptor. Quien lleva el canal puede ponerte un apodo. Sirve para
+          moderar y para saber quién participa.
         </p>
         <p>
           Quien tiene una cuenta también puede leer aquí el chat de un canal que no es suyo. Lo que
-          escribas ahí mientras lo tiene abierto queda en su cuenta, y se borra solo.
+          escribas ahí mientras lo tiene abierto y el canal está en vivo queda en su cuenta, con tu
+          rol, y se borra solo. Si es moderador de ese canal, también ve desde cuándo lo sigues.
         </p>
       </Topic>
       <Topic title="Con qué permiso">
@@ -107,7 +111,8 @@ export function PrivacyPage() {
           </li>
           <li>
             <strong>Google Gemini:</strong> lo que le preguntas al agente, y los mensajes y personas
-            de tu canal que necesite para responder. Con una clave gratis, Google puede revisar esos
+            que necesite para responder, de tu canal o del que moderas y tienes abierto, y los
+            nombres de los canales donde moderas. Con una clave gratis, Google puede revisar esos
             textos y usarlos para mejorar sus productos.
           </li>
           <li>
@@ -135,7 +140,7 @@ export function PrivacyPage() {
       <Topic title="Por cuánto tiempo">
         <List>
           <li>Tu cuenta y tu canal: hasta que borres la cuenta.</li>
-          <li>El chat de otros canales: 30 días, o los que elijas entre 7 y 90.</li>
+          <li>Lo de otros canales: 30 días, o los que elijas entre 7 y 90.</li>
           <li>Lo que haces en la app: {auditTime}.</li>
           <li>
             Los registros técnicos del servidor, que pueden nombrar cuentas de Twitch: {logTime}.

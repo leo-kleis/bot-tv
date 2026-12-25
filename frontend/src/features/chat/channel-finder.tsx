@@ -8,17 +8,15 @@ import {
   clearRecentChannels,
   openChannel,
   type OtherChannel,
-  visitedPicture,
 } from '@/api/channels';
+import { ChannelList } from '@/components/channel-list';
 import { Notice } from '@/components/notice';
 import { Section } from '@/components/section';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
-import { UserAvatar } from '@/components/user-avatar';
 import { ViewLink } from '@/components/view-link';
 import { ErrorState, LoadingState } from '@/components/view-states';
-import { formatDate, formatNumber } from '@/lib/format';
 import { SETTINGS_PATHS } from '@/lib/paths';
 import { notify } from '@/live';
 
@@ -32,60 +30,6 @@ function readName(text: string): string {
       .trim()
       .replace(/^(https?:\/\/)?((www|m)\.)?twitch\.tv\//i, '')
       .split(/[/?#]/)[0] ?? ''
-  );
-}
-
-function ChannelRow({
-  channel,
-  isOpening,
-  isBlocked,
-  onOpen,
-  onUnfavorite,
-}: {
-  channel: OtherChannel;
-  isOpening: boolean;
-  isBlocked: boolean;
-  onOpen: () => void;
-  onUnfavorite?: () => void;
-}) {
-  return (
-    <li className="flex min-w-0 items-center rounded-lg transition-colors hover:bg-secondary">
-      <button
-        type="button"
-        aria-disabled={isBlocked}
-        className="flex min-w-0 flex-1 items-center gap-3 rounded-lg px-3 py-2.5 text-left"
-        onClick={() => !isBlocked && onOpen()}
-      >
-        <UserAvatar
-          userId={channel.channel_id}
-          picture={visitedPicture(channel.channel_id)}
-          name={channel.display_name}
-          color="var(--highlight)"
-          className="size-10 phone:size-10 short:size-9"
-        />
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-body font-semibold">{channel.display_name}</span>
-          <span className="block text-body-sm text-muted-foreground">
-            {channel.viewers === null ? (
-              channel.last_visited_at && `Visitado el ${formatDate(channel.last_visited_at)}`
-            ) : (
-              <span className="text-success">En vivo · {formatNumber(channel.viewers)} viendo</span>
-            )}
-          </span>
-        </span>
-        {isOpening ? (
-          <Spinner aria-label="Abriendo" className="size-4.5 text-ring" />
-        ) : (
-          <VisitRoleLabel role={channel.role} />
-        )}
-      </button>
-      <FavoriteButton
-        channelId={channel.channel_id}
-        name={channel.display_name}
-        className="mr-1.5"
-        onRemoved={onUnfavorite}
-      />
-    </li>
   );
 }
 
@@ -108,32 +52,33 @@ function ClearRecentButton({ onCleared }: { onCleared: () => void }) {
   );
 }
 
-/** En pantallas anchas, varios canales por línea. */
-function ChannelList({
+/** Canales que se abren con un toque, con el rol en cada uno y su estrella. */
+function OpenList({
   channels,
   opening,
   onOpen,
   onUnfavorite,
 }: {
   channels: readonly OtherChannel[];
-  /** El que se está abriendo: mientras tanto no se abre otro. */
   opening: string | null;
   onOpen: (login: string) => void;
   onUnfavorite?: () => void;
 }) {
   return (
-    <ul className="-mx-3 grid grid-cols-[repeat(auto-fill,minmax(min(100%,21rem),1fr))] gap-x-4">
-      {channels.map(channel => (
-        <ChannelRow
-          key={channel.channel_id}
-          channel={channel}
-          isOpening={opening === channel.login}
-          isBlocked={opening !== null}
-          onOpen={() => onOpen(channel.login)}
-          onUnfavorite={onUnfavorite}
+    <ChannelList
+      channels={channels}
+      opening={opening}
+      onChoose={channel => onOpen(channel.login)}
+      renderInfo={channel => <VisitRoleLabel role={channel.role} />}
+      renderAction={channel => (
+        <FavoriteButton
+          channelId={channel.channel_id}
+          name={channel.display_name}
+          className="mr-1.5"
+          onRemoved={onUnfavorite}
         />
-      ))}
-    </ul>
+      )}
+    />
   );
 }
 
@@ -220,7 +165,7 @@ export function ChannelFinder() {
           {used !== null && (
             <Section title="Favoritos" headingRef={favoritesRef}>
               {favorites.length > 0 ? (
-                <ChannelList {...list} channels={favorites} onUnfavorite={focusFavorites} />
+                <OpenList {...list} channels={favorites} onUnfavorite={focusFavorites} />
               ) : (
                 <p className="flex items-center gap-2 text-body-sm text-muted-foreground">
                   <Star aria-hidden="true" className="size-4 shrink-0" />
@@ -231,7 +176,7 @@ export function ChannelFinder() {
           )}
           {moderated.length > 0 && (
             <Section title="Donde moderas">
-              <ChannelList {...list} channels={moderated} />
+              <OpenList {...list} channels={moderated} />
             </Section>
           )}
           {recent.length > 0 && (
@@ -239,7 +184,7 @@ export function ChannelFinder() {
               title="Últimos visitados"
               extra={<ClearRecentButton onCleared={focusFavorites} />}
             >
-              <ChannelList {...list} channels={recent} />
+              <OpenList {...list} channels={recent} />
             </Section>
           )}
         </div>

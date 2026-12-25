@@ -1,6 +1,7 @@
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 import { z } from 'zod';
 
+import { channelPath } from './channels';
 import { apiGet, listOf, withQuery } from './client';
 
 const SESSIONS_LIMIT = 50;
@@ -9,6 +10,15 @@ const MESSAGES_PAGE_SIZE = 100;
 
 /** Toda consulta de analíticas empieza con esta clave: invalidarla actualiza la vista completa. */
 export const ANALYTICS_KEY = 'analytics';
+
+/** De qué canal son los datos: null es el propio; si no, el ajeno que está abierto. */
+export type AnalyticsChannel = string | null;
+
+function analyticsPath(channelId: AnalyticsChannel, name: string): string {
+  return channelId === null
+    ? `/api/analytics/${name}`
+    : `${channelPath(channelId)}/analytics/${name}`;
+}
 
 const sessionSchema = z.object({
   stream_id: z.string(),
@@ -21,12 +31,12 @@ const sessionSchema = z.object({
 });
 export type StreamSession = z.infer<typeof sessionSchema>;
 
-export function streamSessionsQuery() {
+export function streamSessionsQuery(channelId: AnalyticsChannel = null) {
   return queryOptions({
-    queryKey: [ANALYTICS_KEY, 'sessions'],
+    queryKey: [ANALYTICS_KEY, channelId, 'sessions'],
     queryFn: ({ signal }) =>
       apiGet(
-        withQuery('/api/analytics/stream_sessions', { limit: SESSIONS_LIMIT }),
+        withQuery(analyticsPath(channelId, 'stream_sessions'), { limit: SESSIONS_LIMIT }),
         listOf(sessionSchema, 'directos'),
         signal
       ),
@@ -53,25 +63,59 @@ export type AnalyticsOverview = z.infer<typeof overviewSchema>;
 /** Sin directo elegido, el servidor responde con el más reciente. */
 export function analyticsOverviewQuery(streamId: string) {
   return queryOptions({
-    queryKey: [ANALYTICS_KEY, 'overview', streamId],
+    queryKey: [ANALYTICS_KEY, null, 'overview', streamId],
     queryFn: ({ signal }) =>
       apiGet(withQuery('/api/analytics/overview', { stream_id: streamId }), overviewSchema, signal),
   });
 }
 
+const otherOverviewSchema = z.object({
+  is_live: z.boolean(),
+  started_at: z.string(),
+  /** Entre qué horas se vio, y cuántos de esos minutos quedaron sin datos. */
+  seen_from: z.string().nullable(),
+  seen_until: z.string(),
+  missing_minutes: z.number(),
+  heard_minutes: z.number(),
+  /** Un moderador limpió el chat durante el directo: lo anterior ya no está. */
+  cleared_at: z.string().nullable(),
+  peak_viewers: z.number().nullable(),
+  avg_viewers: z.number().nullable(),
+  total_messages: z.number(),
+  /** Sobre los minutos escuchados; null si no se escuchó ninguno. */
+  messages_per_minute: z.number().nullable(),
+  unique_chatters: z.number(),
+});
+export type OtherOverview = z.infer<typeof otherOverviewSchema>;
+
+/** Las cifras de un directo de un canal ajeno, y cuánto de él se alcanzó a ver. */
+export function otherOverviewQuery(channelId: string, streamId: string) {
+  return queryOptions({
+    queryKey: [ANALYTICS_KEY, channelId, 'overview', streamId],
+    queryFn: ({ signal }) =>
+      apiGet(
+        withQuery(analyticsPath(channelId, 'overview'), { stream_id: streamId }),
+        otherOverviewSchema,
+        signal
+      ),
+    enabled: streamId !== '',
+  });
+}
+
 const viewerPointSchema = z.object({
-  viewer_count: z.number(),
+  /** null en un minuto sin datos. */
+  viewer_count: z.number().nullable(),
   recorded_at: z.string(),
   stream_minute: z.number().nullish(),
 });
 export type ViewerPoint = z.infer<typeof viewerPointSchema>;
 
-export function viewersTimelineQuery(streamId: string) {
+export function viewersTimelineQuery(channelId: AnalyticsChannel, streamId: string) {
   return queryOptions({
-    queryKey: [ANALYTICS_KEY, 'viewers', streamId],
+    queryKey: [ANALYTICS_KEY, channelId, 'viewers', streamId],
     queryFn: ({ signal }) =>
       apiGet(
-        withQuery('/api/analytics/viewers_timeline', { stream_id: streamId }),
+        withQuery(analyticsPath(channelId, 'viewers_timeline'), { stream_id: streamId }),
         listOf(viewerPointSchema, 'espectadores'),
         signal
       ),
@@ -85,18 +129,24 @@ const chatBucketSchema = z.object({
   stream_minute: z.number().nullish(),
   message_count: z.number(),
   unique_chatters: z.number().default(0),
+  /** Solo de un canal ajeno: con cero, no es que nadie hablara, es que no se escuchó. */
+  heard_minutes: z.number().optional(),
 });
 export type ChatBucket = z.infer<typeof chatBucketSchema>;
 
 export const CHAT_INTERVALS = [5, 15, 30, 60] as const;
 export type ChatInterval = (typeof CHAT_INTERVALS)[number];
 
-export function chatActivityQuery(streamId: string, intervalMinutes: ChatInterval) {
+export function chatActivityQuery(
+  channelId: AnalyticsChannel,
+  streamId: string,
+  intervalMinutes: ChatInterval
+) {
   return queryOptions({
-    queryKey: [ANALYTICS_KEY, 'chat-activity', streamId, intervalMinutes],
+    queryKey: [ANALYTICS_KEY, channelId, 'chat-activity', streamId, intervalMinutes],
     queryFn: ({ signal }) =>
       apiGet(
-        withQuery('/api/analytics/chat_activity', {
+        withQuery(analyticsPath(channelId, 'chat_activity'), {
           stream_id: streamId,
           interval_minutes: intervalMinutes,
         }),
@@ -116,13 +166,13 @@ const topChatterSchema = z.object({
 });
 export type TopChatter = z.infer<typeof topChatterSchema>;
 
-/** Sin directo elegido, cuenta los mensajes de las últimas 24 horas. */
-export function topChattersQuery(streamId: string) {
+/** Sin directo elegido, cuenta los mensajes de las últimas 24 horas del canal propio. */
+export function topChattersQuery(channelId: AnalyticsChannel, streamId: string) {
   return queryOptions({
-    queryKey: [ANALYTICS_KEY, 'top-chatters', streamId],
+    queryKey: [ANALYTICS_KEY, channelId, 'top-chatters', streamId],
     queryFn: ({ signal }) =>
       apiGet(
-        withQuery('/api/analytics/top_chatters', {
+        withQuery(analyticsPath(channelId, 'top_chatters'), {
           stream_id: streamId,
           period: streamId ? null : '24h',
           limit: TOP_CHATTERS_LIMIT,
@@ -178,7 +228,7 @@ export type StreamEvents = z.infer<typeof streamEventsSchema>;
 
 export function streamEventsQuery(streamId: string) {
   return queryOptions({
-    queryKey: [ANALYTICS_KEY, 'events', streamId],
+    queryKey: [ANALYTICS_KEY, null, 'events', streamId],
     queryFn: ({ signal }) =>
       apiGet(
         withQuery('/api/analytics/stream_events', { stream_id: streamId }),
@@ -214,12 +264,12 @@ interface SessionMessagesFilter {
   userId?: string | null;
 }
 
-export function sessionMessagesQuery(filter: SessionMessagesFilter) {
+export function sessionMessagesQuery(channelId: AnalyticsChannel, filter: SessionMessagesFilter) {
   return infiniteQueryOptions({
-    queryKey: [ANALYTICS_KEY, 'messages', filter],
+    queryKey: [ANALYTICS_KEY, channelId, 'messages', filter],
     queryFn: ({ signal, pageParam }) =>
       apiGet(
-        withQuery('/api/analytics/messages', {
+        withQuery(analyticsPath(channelId, 'messages'), {
           stream_id: filter.streamId,
           limit: MESSAGES_PAGE_SIZE,
           offset: pageParam,
@@ -249,16 +299,18 @@ export type FollowerEvent = z.infer<typeof followerEventSchema>;
 
 const followerEventsSchema = z.object({
   events: listOf(followerEventSchema, 'movimientos de seguidores'),
-  new_count: z.number(),
-  lost_count: z.number(),
+  /** null si hubo más de los que se alcanzan a leer. */
+  new_count: z.number().nullable(),
+  /** null en un canal ajeno: Twitch no dice quién dejó de seguir. */
+  lost_count: z.number().nullable(),
 });
 
-export function followerEventsQuery(streamId: string) {
+export function followerEventsQuery(channelId: AnalyticsChannel, streamId: string) {
   return queryOptions({
-    queryKey: [ANALYTICS_KEY, 'followers', streamId],
+    queryKey: [ANALYTICS_KEY, channelId, 'followers', streamId],
     queryFn: ({ signal }) =>
       apiGet(
-        withQuery('/api/analytics/followers_events', { stream_id: streamId }),
+        withQuery(analyticsPath(channelId, 'followers_events'), { stream_id: streamId }),
         followerEventsSchema,
         signal
       ),

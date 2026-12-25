@@ -8,11 +8,11 @@ import { DisplaySettings } from '@/components/display-settings';
 import { Tip } from '@/components/tip';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
+import { ViewBar } from '@/components/view-bar';
 import { useCreateClip } from '@/hooks/use-create-clip';
 import { formatNumber } from '@/lib/format';
+import { CHAT_PATHS } from '@/lib/paths';
 import { notify, useLive } from '@/live';
-
-import { ChatBar, ChatSwitcher } from './chat-switcher';
 
 function ClearChatButton() {
   const [isAsking, setIsAsking] = useState(false);
@@ -60,18 +60,19 @@ function ClipButton() {
 export function ChatHeader() {
   const count = useLive(state => state.chatMessages.length);
   return (
-    <ChatBar>
-      <div className="flex min-w-0 items-center gap-3">
-        <ChatSwitcher />
-        <p className="truncate font-normal whitespace-nowrap tabular-nums slim:sr-only">
+    <ViewBar
+      label="Qué chat ver"
+      paths={CHAT_PATHS}
+      info={
+        // Si no cabe todo, se corta antes que el nombre del otro canal.
+        <p className="shrink-9999 truncate font-normal whitespace-nowrap tabular-nums slim:sr-only">
           {formatNumber(count)} mensajes
         </p>
-      </div>
-      <div className="flex shrink-0 gap-2 slim:gap-1.5">
-        <ClearChatButton />
-        <ClipButton />
-        <DisplaySettings showHideBots />
-      </div>
-    </ChatBar>
+      }
+    >
+      <ClearChatButton />
+      <ClipButton />
+      <DisplaySettings showHideBots />
+    </ViewBar>
   );
 }

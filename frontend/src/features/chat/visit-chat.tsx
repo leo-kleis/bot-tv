@@ -1,41 +1,35 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Tv, Users } from 'lucide-react';
 import { lazy, Suspense, useState } from 'react';
 
-import {
-  channelsQuery,
-  type Chatter,
-  moderateChannel,
-  type VisitAction,
-  visitedPicture,
-} from '@/api/channels';
-import { ConfirmDialog } from '@/components/confirm-dialog';
+import { channelsQuery, type Chatter, sendToChannel, visitedPicture } from '@/api/channels';
+import { ComposerSlot } from '@/components/composer-slot';
 import { Tip } from '@/components/tip';
 import { Button } from '@/components/ui/button';
 import { UserAvatar } from '@/components/user-avatar';
+import type { AskedAction } from '@/features/users';
+import type { Visit } from '@/hooks/use-moderated-visit';
+import { useModerateVisit } from '@/hooks/use-moderate-visit';
 import { useScreen } from '@/hooks/use-screen';
 import { formatNumber, formatTime } from '@/lib/format';
-import { notify, useLive, type VisitState } from '@/live';
+import { useLive } from '@/live';
 
+import { ChatComposer } from './chat-composer';
 import { FavoriteButton } from './favorite-button';
 import { MessageFeed } from './message-feed';
-import { VisitComposer } from './visit-composer';
 import { VisitPeople } from './visit-people';
 import { VisitRoleLabel } from './visit-role';
 
 const VisitMenu = lazy(async () => ({ default: (await import('./visit-menu')).VisitMenu }));
-const VisitPerson = lazy(async () => ({ default: (await import('./visit-person')).VisitPerson }));
-
-type Visit = NonNullable<VisitState['visit']>;
+const VisitPerson = lazy(async () => ({
+  default: (await import('@/features/users')).VisitPerson,
+}));
+const VisitModeration = lazy(async () => ({
+  default: (await import('@/features/users')).VisitModeration,
+}));
 
 /** Cada cuánto se pregunta si sigue en vivo, y con cuánta gente. */
 const VIEWERS_REFRESH_MS = 60_000;
-
-const DONE: Record<VisitAction['type'], (name: string) => string> = {
-  ban: name => `Baneaste a ${name}.`,
-  purge: name => `Purgaste los mensajes de ${name}.`,
-  delete: name => `Borraste un mensaje de ${name}.`,
-};
 
 /** Dónde se está, si transmite, y con qué rol. */
 function VisitHeader({
@@ -103,27 +97,12 @@ function VisitHeader({
 export function VisitChat({ visit, isReconnecting }: { visit: Visit; isReconnecting: boolean }) {
   const messages = useLive(state => state.visit.messages);
   const [person, setPerson] = useState<Chatter | null>(null);
-  const [asked, setAsked] = useState<{ type: 'ban' | 'purge'; person: Chatter } | null>(null);
+  const [asked, setAsked] = useState<AskedAction | null>(null);
   const canModerate = visit.role === 'moderator';
   const isDesktop = useScreen() === 'desktop';
   const [isPeopleOpen, setIsPeopleOpen] = useState(false);
 
-  const moderate = useMutation({
-    mutationFn: ({ action }: { action: VisitAction; name: string }) =>
-      moderateChannel(visit.channel_id, action),
-    onSuccess: (_result, { action, name }) => notify.moderation(DONE[action.type](name)),
-    onError: error => notify.error(error.message),
-    onSettled: () => setAsked(null),
-  });
-  const askedName = asked?.person.display_name ?? '';
-
-  function confirm(reason: string): void {
-    if (!asked) return;
-    const { type, person: target } = asked;
-    const action: VisitAction =
-      type === 'ban' ? { type, userId: target.user_id, reason } : { type, userId: target.user_id };
-    moderate.mutate({ action, name: target.display_name });
-  }
+  const moderate = useModerateVisit(visit.channel_id);
 
   return (
     <div className="flex min-h-0 flex-1">
@@ -157,11 +136,11 @@ export function VisitChat({ visit, isReconnecting }: { visit: Visit; isReconnect
             />
           )}
         />
-        <VisitComposer
-          channelId={visit.channel_id}
-          channelName={visit.display_name}
-          senderId={visit.as_id}
-          sender={visit.as_login}
+        <ChatComposer
+          label={`Escribe un mensaje en el chat de ${visit.display_name}, como ${visit.as_login}`}
+          placeholder={`En ${visit.display_name}`}
+          leading={<ComposerSlot userId={visit.as_id} name={visit.as_login} />}
+          onSend={message => sendToChannel({ channelId: visit.channel_id, message })}
         />
       </div>
       {canModerate && (
@@ -175,34 +154,12 @@ export function VisitChat({ visit, isReconnecting }: { visit: Visit; isReconnect
       <Suspense fallback={null}>
         <VisitPerson
           person={person}
-          channelId={visit.channel_id}
-          channelName={visit.display_name}
+          visit={visit}
           canModerate={canModerate}
-          onAsk={(type, target) => setAsked({ type, person: target })}
           onClose={() => setPerson(null)}
         />
+        <VisitModeration visit={visit} asked={asked} onClose={() => setAsked(null)} />
       </Suspense>
-      <ConfirmDialog
-        open={asked?.type === 'ban'}
-        title={`¿Banear a ${askedName}?`}
-        description={`Perderá el acceso al chat de ${visit.display_name}.`}
-        tone="danger"
-        confirmLabel="Banear usuario"
-        inputLabel="Razón del baneo (opcional)"
-        pending={moderate.isPending}
-        onConfirm={confirm}
-        onCancel={() => setAsked(null)}
-      />
-      <ConfirmDialog
-        open={asked?.type === 'purge'}
-        title={`¿Purgar a ${askedName}?`}
-        description={`Se limpiarán sus mensajes recientes en el chat de ${visit.display_name}.`}
-        tone="warning"
-        confirmLabel="Purgar mensajes"
-        pending={moderate.isPending}
-        onConfirm={confirm}
-        onCancel={() => setAsked(null)}
-      />
     </div>
   );
 }

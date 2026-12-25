@@ -51,8 +51,8 @@ export function switchAgentModel(model: string): Promise<{ message: string }> {
 }
 
 /** La respuesta llega a todas las pantallas abiertas por el WebSocket (agent_response). */
-export function askAgent(message: string): Promise<unknown> {
-  return apiPost('/api/talk', { message }, ignoredSchema);
+export function askAgent(message: string, channelId: string | null): Promise<unknown> {
+  return apiPost('/api/talk', { message, channel: channelId ?? '' }, ignoredSchema);
 }
 
 export function clearAgentChat(): Promise<unknown> {

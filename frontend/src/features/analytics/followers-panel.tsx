@@ -2,7 +2,8 @@ import { useQuery } from '@tanstack/react-query';
 import { Heart, HeartCrack, UserX } from 'lucide-react';
 import { useState } from 'react';
 
-import { type FollowerEvent, followerEventsQuery } from '@/api/analytics';
+import { type AnalyticsChannel, type FollowerEvent, followerEventsQuery } from '@/api/analytics';
+import { visitedPicture } from '@/api/channels';
 import { Drawer } from '@/components/drawer';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { UserAvatar } from '@/components/user-avatar';
@@ -19,13 +20,18 @@ function isFollowersTab(value: string): value is FollowersTab {
   return FOLLOWERS_TABS.some(tab => tab === value);
 }
 
-function FollowerItem({ event }: { event: FollowerEvent }) {
+function FollowerItem({ event, isOther }: { event: FollowerEvent; isOther: boolean }) {
   const name = personName(event);
   const isFollow = event.event_kind === 'follow';
   const KindIcon = isFollow ? Heart : HeartCrack;
   return (
     <li className="flex min-w-0 items-center gap-2.5 rounded-sm border border-line-soft bg-secondary px-3 py-2.5 select-text phone:flex-wrap short:px-2 short:py-1.5">
-      <UserAvatar userId={event.user_id} name={name} color="var(--highlight)" />
+      <UserAvatar
+        userId={event.user_id}
+        picture={isOther ? visitedPicture(event.user_id) : null}
+        name={name}
+        color="var(--highlight)"
+      />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="text-body-sm font-semibold wrap-anywhere">{name}</span>
         <span className="text-micro wrap-anywhere text-muted-foreground">@{event.username}</span>
@@ -50,6 +56,8 @@ function FollowerItem({ event }: { event: FollowerEvent }) {
 }
 
 interface FollowersBodyProps {
+  /** De un canal ajeno solo se sabe quién empezó a seguir: no hay pestañas que separar. */
+  isOther: boolean;
   events: readonly FollowerEvent[];
   newCount: number;
   lostCount: number;
@@ -60,6 +68,7 @@ interface FollowersBodyProps {
 
 /** Pestañas, búsqueda y lista. Vive dentro del panel: al abrirlo de nuevo parte en "Todos" y sin búsqueda. */
 function FollowersBody({
+  isOther,
   events,
   newCount,
   lostCount,
@@ -91,6 +100,7 @@ function FollowersBody({
             <FollowerItem
               key={`${event.user_id}-${event.event_kind}-${event.timestamp}`}
               event={event}
+              isOther={isOther}
             />
           ))}
         </ul>
@@ -99,13 +109,31 @@ function FollowersBody({
           <EmptyState icon={UserX}>
             {events.length > 0
               ? 'Ningún usuario coincide con el filtro.'
-              : 'Sin movimientos de seguidores registrados en esta sesión.'}
+              : isOther
+                ? 'Nadie de este directo sigue hoy el canal.'
+                : 'Sin movimientos de seguidores registrados en esta sesión.'}
           </EmptyState>
         )
       )}
     </>
   );
+  const searchField = (
+    <PanelSearch
+      value={search}
+      onChange={setSearch}
+      placeholder="Buscar por nombre o usuario..."
+      label="Buscar por nombre o usuario"
+    />
+  );
 
+  if (isOther) {
+    return (
+      <>
+        {searchField}
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">{list}</div>
+      </>
+    );
+  }
   return (
     <Tabs
       value={tab}
@@ -119,12 +147,7 @@ function FollowersBody({
         <TabsTrigger value="follow">Nuevos ({newCount})</TabsTrigger>
         <TabsTrigger value="unfollow">Perdidos ({lostCount})</TabsTrigger>
       </TabsList>
-      <PanelSearch
-        value={search}
-        onChange={setSearch}
-        placeholder="Buscar por nombre o usuario..."
-        label="Buscar por nombre o usuario"
-      />
+      {searchField}
       {FOLLOWERS_TABS.map(value => (
         <TabsContent
           key={value}
@@ -139,29 +162,46 @@ function FollowersBody({
 }
 
 interface FollowersPanelProps {
+  channelId: AnalyticsChannel;
   open: boolean;
   streamId: string;
   sessionTitle: string;
   onClose: () => void;
 }
 
-export function FollowersPanel({ open, streamId, sessionTitle, onClose }: FollowersPanelProps) {
+export function FollowersPanel({
+  channelId,
+  open,
+  streamId,
+  sessionTitle,
+  onClose,
+}: FollowersPanelProps) {
   // Cerrado no consulta: cada vez que se abre trae los movimientos al día.
-  const query = useQuery({ ...followerEventsQuery(streamId), enabled: open && streamId !== '' });
-  const newCount = query.data?.new_count ?? 0;
+  const query = useQuery({
+    ...followerEventsQuery(channelId, streamId),
+    enabled: open && streamId !== '',
+  });
+  const isOther = channelId !== null;
+  const events = query.data?.events ?? [];
+  const newCount = query.data?.new_count ?? events.length;
   const lostCount = query.data?.lost_count ?? 0;
   const net = newCount - lostCount;
+  const title = isOther ? 'Nuevos seguidores' : 'Balance de seguidores';
+  const detail = isOther
+    ? 'Empezaron a seguir en el directo y siguen hoy'
+    : `+${newCount} nuevos / -${lostCount} perdidos`;
 
   return (
     <Drawer
       open={open}
       onClose={onClose}
-      title={`Balance de seguidores (${net > 0 ? '+' : ''}${net})`}
+      title={`${title} (${net > 0 ? '+' : ''}${net})`}
       closeLabel="Cerrar detalle de seguidores"
-      description={`${sessionTitle ? `${sessionTitle} · ` : ''}+${newCount} nuevos / -${lostCount} perdidos`}
+      description={sessionTitle ? `${sessionTitle} · ${detail}` : detail}
     >
       <FollowersBody
-        events={query.data?.events ?? []}
+        isOther={isOther}
+        events={events}
         newCount={newCount}
         lostCount={lostCount}
         pending={query.isLoading}

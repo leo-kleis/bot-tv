@@ -8,8 +8,11 @@ import { DEFAULT_FILTERS, type ListFilters, toQueryFilters } from './community-f
 
 const NAME_DELAY_MS = 1000;
 
-/** Filtros, orden y página de la lista de usuarios, con la consulta que los usa. */
-export function useUsersList() {
+/**
+ * Filtros, orden y página de la lista de usuarios, con la consulta que los usa. Con `channelId`, la
+ * del canal ajeno que está abierto.
+ */
+export function useUsersList(channelId?: string) {
   const name = useDebouncedInput(NAME_DELAY_MS);
   const [filters, setFilters] = useState<ListFilters>(DEFAULT_FILTERS);
   const queryFilters = toQueryFilters(name.applied, filters);
@@ -21,7 +24,10 @@ export function useUsersList() {
   const page = pageState.key === filterKey ? pageState.page : 1;
 
   // Mientras llega la página siguiente se sigue viendo la anterior.
-  const query = useQuery({ ...usersQuery(queryFilters, page), placeholderData: keepPreviousData });
+  const query = useQuery({
+    ...usersQuery(queryFilters, page, channelId),
+    placeholderData: keepPreviousData,
+  });
   const total = query.data?.total ?? 0;
 
   return {

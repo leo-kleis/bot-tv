@@ -5,8 +5,8 @@ import { chatAccountsQuery } from '@/api/chat';
 import type { ProfileUser } from '@/features/users';
 
 import { ChannelUsersPanel } from './channel-users';
-import { ChatComposer } from './chat-composer';
 import { ChatHeader } from './chat-header';
+import { OwnComposer } from './own-composer';
 import { OwnFeed } from './own-feed';
 
 // Se descarga después de mostrar el chat, para que ya esté cuando se abra el primer perfil.
@@ -25,7 +25,7 @@ export function ChatView() {
       <div className="flex min-w-0 flex-1 appear-children flex-col">
         <ChatHeader />
         <OwnFeed channelId={channel?.user_id ?? ''} onOpenProfile={setProfile} />
-        <ChatComposer accounts={accounts} defaultSender={channel} />
+        <OwnComposer accounts={accounts} defaultSender={channel} />
       </div>
       <ChannelUsersPanel onOpenProfile={setProfile} />
       <Suspense fallback={null}>

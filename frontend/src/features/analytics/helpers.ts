@@ -4,6 +4,7 @@ import { formatDayMonth, formatNumber, formatTime } from '@/lib/format';
 export const MS_PER_MINUTE = 60_000;
 const SECONDS_PER_HOUR = 3600;
 const SECONDS_PER_MINUTE = 60;
+const MINUTES_PER_HOUR = 60;
 const MAX_TITLE_LENGTH = 36;
 const NO_VALUE = '—';
 
@@ -19,6 +20,14 @@ export function formatDuration(totalSeconds: number): string {
   const minutes = Math.floor((totalSeconds % SECONDS_PER_HOUR) / SECONDS_PER_MINUTE);
   const seconds = Math.floor(totalSeconds % SECONDS_PER_MINUTE);
   return hours > 0 ? `${hours}h ${minutes}m ${seconds}s` : `${minutes}m ${seconds}s`;
+}
+
+/** 43 -> "43 min"; 125 -> "2 h 5 min" */
+export function formatMinutes(minutes: number): string {
+  if (minutes < MINUTES_PER_HOUR) return `${minutes} min`;
+  const rest = minutes % MINUTES_PER_HOUR;
+  const hours = `${formatNumber(Math.floor(minutes / MINUTES_PER_HOUR))} h`;
+  return rest > 0 ? `${hours} ${rest} min` : hours;
 }
 
 /** "En vivo · 23/12 18:48 — Título" */

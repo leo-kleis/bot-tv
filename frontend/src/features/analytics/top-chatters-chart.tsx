@@ -3,7 +3,7 @@ import { Trophy, Users } from 'lucide-react';
 import { memo, useMemo } from 'react';
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts';
 
-import { type TopChatter, topChattersQuery } from '@/api/analytics';
+import { type AnalyticsChannel, type TopChatter, topChattersQuery } from '@/api/analytics';
 import { ChartContainer, ChartTooltip, ChartTooltipCard } from '@/components/ui/chart';
 import { formatNumber } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -99,13 +99,22 @@ const ChatterBars = memo(function ChatterBars({ chatters }: { chatters: Chatter[
 });
 
 interface TopChattersChartProps {
+  channelId: AnalyticsChannel;
   streamId: string;
   onSelect: (selection: MessagesSelection) => void;
   refetchMs: number | false;
 }
 
-export function TopChattersChart({ streamId, onSelect, refetchMs }: TopChattersChartProps) {
-  const query = useQuery({ ...topChattersQuery(streamId), refetchInterval: refetchMs });
+export function TopChattersChart({
+  channelId,
+  streamId,
+  onSelect,
+  refetchMs,
+}: TopChattersChartProps) {
+  const query = useQuery({
+    ...topChattersQuery(channelId, streamId),
+    refetchInterval: refetchMs,
+  });
   const chatters = useMemo(() => toChatters(query.data ?? []), [query.data]);
 
   // Sin directo elegido no hay a quién abrirle los mensajes.

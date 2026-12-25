@@ -4,25 +4,14 @@ import { cn } from '@/lib/utils';
 import { ChatActivityChart } from './chat-activity-chart';
 import { EventsCard } from './events-card';
 import { Figures } from './figures';
-import { CHARTS_GRID_CLASS } from './layout';
+import { CHARTS_GRID_CLASS, ENTRANCE_CLASS } from './layout';
 import type { MessagesSelection } from './selection';
 import { TopChattersChart } from './top-chatters-chart';
+import type { Streams } from './use-streams';
 import { ViewersChart } from './viewers-chart';
 
-/**
- * Cómo aparecen las tarjetas: una tras otra al abrir la vista, sin espera si antes se vio el esqueleto
- * (`loaded`), o en su lugar.
- */
-type Entrance = 'opening' | 'loaded' | 'none';
-
-const ENTRANCE_CLASS: Record<Entrance, string> = {
-  opening: 'appear-children',
-  loaded: 'appear-children [--appear-base:0ms]',
-  none: '',
-};
-
 interface ContentProps {
-  entrance: Entrance;
+  entrance: Streams['entrance'];
   overview: AnalyticsOverview;
   session: StreamSession | undefined;
   streamId: string;
@@ -55,15 +44,26 @@ export function Content({
         onOpenFollowers={streamId ? onOpenFollowers : null}
       />
       <div className={cn(CHARTS_GRID_CLASS, ENTRANCE_CLASS[entrance], '[--appear-from:3]')}>
-        <ViewersChart streamId={streamId} startedAt={session?.started_at} refetchMs={refetchMs} />
+        <ViewersChart
+          channelId={null}
+          streamId={streamId}
+          startedAt={session?.started_at}
+          refetchMs={refetchMs}
+        />
         <ChatActivityChart
+          channelId={null}
           streamId={streamId}
           interval={interval}
           onIntervalChange={onIntervalChange}
           onSelect={onOpenMessages}
           refetchMs={refetchMs}
         />
-        <TopChattersChart streamId={streamId} onSelect={onOpenMessages} refetchMs={refetchMs} />
+        <TopChattersChart
+          channelId={null}
+          streamId={streamId}
+          onSelect={onOpenMessages}
+          refetchMs={refetchMs}
+        />
         <EventsCard streamId={streamId} startedAt={session?.started_at} refetchMs={refetchMs} />
       </div>
     </>

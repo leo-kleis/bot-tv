@@ -1,7 +1,8 @@
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 import { z } from 'zod';
 
-import { apiGet, apiPost, ignoredSchema, listOf, withQuery } from './client';
+import { channelPath } from './channels';
+import { ApiError, apiGet, apiPost, ignoredSchema, listOf, withQuery } from './client';
 
 export const USERS_PAGE_SIZE = 50;
 const MESSAGES_PAGE_SIZE = 50;
@@ -23,14 +24,28 @@ const channelUserSchema = z.object({
   followed_at: z.string().nullish(),
   unfollowed_at: z.string().nullish(),
   message_count: z.number().default(0),
+  /** Falso en un canal ajeno muy grande: no estar en la lista no dice que no siga. */
+  is_follow_known: z.boolean().default(true),
 });
 export type ChannelUser = z.infer<typeof channelUserSchema>;
+
+const totalsSchema = z.object({
+  followers: z.number(),
+  /** De un canal muy grande se leen solo los más recientes. */
+  followers_read: z.number(),
+  are_followers_complete: z.boolean(),
+  writers: z.number(),
+  messages: z.number(),
+});
+export type CommunityTotals = z.infer<typeof totalsSchema>;
 
 const usersPageSchema = z.object({
   users: listOf(channelUserSchema, 'usuarios'),
   total: z.number(),
   page: z.number(),
   limit: z.number(),
+  /** Solo de un canal ajeno: los del propio llegan por la sincronización. */
+  totals: totalsSchema.optional(),
 });
 
 export type FollowFilter = 'all' | 'follower' | 'not_follower' | 'unfollower';
@@ -56,12 +71,15 @@ function chosen(value: string): string {
   return value === 'all' ? '' : value;
 }
 
-export function usersQuery(filters: UsersFilters, page: number) {
+/** Las personas del canal propio o, con `channelId`, del ajeno que está abierto. */
+export function usersQuery(filters: UsersFilters, page: number, channelId?: string) {
+  const isOther = channelId !== undefined;
   return queryOptions({
-    queryKey: ['users', filters, page],
+    // Con otra clave: los cambios de un perfil propio se copian a todo lo que empieza con 'users'.
+    queryKey: isOther ? ['channel-people', channelId, filters, page] : ['users', filters, page],
     queryFn: ({ signal }) =>
       apiGet(
-        withQuery('/api/users', {
+        withQuery(isOther ? `${channelPath(channelId)}/people` : '/api/users', {
           name: filters.name.trim(),
           is_follower: chosen(filters.isFollower),
           role: chosen(filters.role),
@@ -78,6 +96,24 @@ export function usersQuery(filters: UsersFilters, page: number) {
         usersPageSchema,
         signal
       ),
+  });
+}
+
+const channelPersonSchema = channelUserSchema.omit({ sub_tier: true, unfollowed_at: true });
+
+/** Alguien en un canal ajeno donde se modera; null si no lo sigue ni ha escrito ahí. */
+export function channelPersonQuery(channelId: string, userId: string) {
+  return queryOptions({
+    queryKey: ['channel-person', channelId, userId],
+    queryFn: async ({ signal }) => {
+      try {
+        const path = `${channelPath(channelId)}/people/${encodeURIComponent(userId)}`;
+        return await apiGet(path, channelPersonSchema, signal);
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 404) return null;
+        throw error;
+      }
+    },
   });
 }
 

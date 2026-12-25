@@ -3,7 +3,7 @@ import { ChartArea, ChartLine } from 'lucide-react';
 import { useId, useMemo } from 'react';
 import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from 'recharts';
 
-import { type ViewerPoint, viewersTimelineQuery } from '@/api/analytics';
+import { type AnalyticsChannel, type ViewerPoint, viewersTimelineQuery } from '@/api/analytics';
 import { ChartContainer, ChartTooltip, ChartTooltipCard } from '@/components/ui/chart';
 import { formatNumber, formatTimeWithSeconds } from '@/lib/format';
 
@@ -17,7 +17,8 @@ const SERIES_COLOR = 'var(--ring)';
 
 interface ViewersPoint {
   minute: number;
-  viewers: number;
+  /** null: ese minuto no se vio. La curva se corta ahí. */
+  viewers: number | null;
   time: string;
 }
 
@@ -42,23 +43,32 @@ function toPoints(
 }
 
 function summaryLabel(points: readonly ViewersPoint[]): string {
-  const last = points.at(-1);
-  const peak = points.reduce<ViewersPoint | undefined>(
-    (max, point) => (max && max.viewers >= point.viewers ? max : point),
-    undefined
+  const seen = points.flatMap(({ minute, viewers }) =>
+    viewers === null ? [] : [{ minute, viewers }]
   );
-  if (!peak || !last) return 'Evolución de espectadores';
-  return `Espectadores por minuto. Máximo: ${formatNumber(peak.viewers)} en el minuto ${peak.minute}. Último: ${formatNumber(last.viewers)}`;
+  const last = seen.at(-1);
+  const peak = seen.reduce((max, point) => (max.viewers >= point.viewers ? max : point), {
+    minute: 0,
+    viewers: -1,
+  });
+  if (!last) return 'Evolución de espectadores';
+  const missing = points.length - seen.length;
+  const gaps = missing > 0 ? `. Sin datos en ${formatNumber(missing)} minutos` : '';
+  return `Espectadores por minuto. Máximo: ${formatNumber(peak.viewers)} en el minuto ${peak.minute}. Último: ${formatNumber(last.viewers)}${gaps}`;
 }
 
 interface ViewersChartProps {
+  channelId: AnalyticsChannel;
   streamId: string;
   startedAt: string | null | undefined;
   refetchMs: number | false;
 }
 
-export function ViewersChart({ streamId, startedAt, refetchMs }: ViewersChartProps) {
-  const query = useQuery({ ...viewersTimelineQuery(streamId), refetchInterval: refetchMs });
+export function ViewersChart({ channelId, streamId, startedAt, refetchMs }: ViewersChartProps) {
+  const query = useQuery({
+    ...viewersTimelineQuery(channelId, streamId),
+    refetchInterval: refetchMs,
+  });
   const points = useMemo(() => toPoints(query.data ?? [], startedAt), [query.data, startedAt]);
   const animation = useIntroAnimation();
   const gradientId = `viewers-fill-${useId().replaceAll(':', '')}`;
@@ -121,7 +131,11 @@ export function ViewersChart({ streamId, startedAt, refetchMs }: ViewersChartPro
                   <ChartTooltipCard
                     title={`Minuto ${point.minute}${point.time ? ` (${point.time})` : ''}`}
                   >
-                    <TooltipLine color={SERIES_COLOR}>Espectadores: {point.viewers}</TooltipLine>
+                    {point.viewers === null ? (
+                      <TooltipLine>Sin datos</TooltipLine>
+                    ) : (
+                      <TooltipLine color={SERIES_COLOR}>Espectadores: {point.viewers}</TooltipLine>
+                    )}
                   </ChartTooltipCard>
                 );
               }}

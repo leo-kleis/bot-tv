@@ -274,6 +274,20 @@
   }
 }
 
+/* Lo que se ve más bajo se toca igual en 44 px (design/rules.md, sección 5). Necesita un elemento con
+   posición: `relative` o `absolute`. */
+@utility touch-area {
+  &::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
+}
+
 /* Texto del chat y del agente, en el tamaño elegido por la persona. */
 @utility text-reading {
   font-size: var(--reading-size);

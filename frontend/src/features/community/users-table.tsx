@@ -63,9 +63,11 @@ interface UsersTableProps {
   onSort: (field: UsersSort) => void;
   onRetry: () => void;
   onOpenProfile: (user: ChannelUser) => void;
+  /** Son de un canal ajeno. */
+  isOther: boolean;
 }
 
-function TableBodyContent({ users, filters, onSort, onOpenProfile }: UsersTableProps) {
+function TableBodyContent({ users, filters, onSort, onOpenProfile, isOther }: UsersTableProps) {
   if (!users || users.length === 0) {
     return (
       <EmptyState icon={Users} className="min-h-40">
@@ -90,7 +92,12 @@ function TableBodyContent({ users, filters, onSort, onOpenProfile }: UsersTableP
       </TableHeader>
       <TableBody className="@max-[680px]:block">
         {users.map(user => (
-          <UserRow key={user.user_id ?? user.username} user={user} onOpenProfile={onOpenProfile} />
+          <UserRow
+            key={user.user_id ?? user.username}
+            user={user}
+            onOpenProfile={onOpenProfile}
+            isOther={isOther}
+          />
         ))}
       </TableBody>
     </Table>

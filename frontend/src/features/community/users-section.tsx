@@ -1,22 +1,39 @@
 import { Users } from 'lucide-react';
 import { useState } from 'react';
 
+import type { Chatter } from '@/api/channels';
 import type { ChannelUser } from '@/api/users';
-import { UserProfileDrawer } from '@/features/users';
+import { UserProfileDrawer, VisitPerson } from '@/features/users';
+import type { Visit } from '@/hooks/use-moderated-visit';
 import { formatNumber } from '@/lib/format';
 
 import { withSort } from './community-filters';
 import { FilterBar } from './filter-bar';
 import { Pagination } from './pagination';
 import { Section } from './section';
-import { useUsersList } from './use-users-list';
+import type { UsersList } from './use-users-list';
 import { UsersTable } from './users-table';
 
+function toChatter(user: ChannelUser | null): Chatter | null {
+  if (!user?.user_id) return null;
+  return {
+    user_id: user.user_id,
+    username: user.username,
+    display_name: user.display_name || user.username,
+  };
+}
+
+interface UsersSectionProps {
+  list: UsersList;
+  /** El canal ajeno al que pertenecen; sin esto, son del propio. */
+  visit?: Visit;
+}
+
 /** Todas las personas que han pasado por el canal, con filtros, orden y páginas. */
-export function UsersSection() {
-  const list = useUsersList();
+export function UsersSection({ list, visit }: UsersSectionProps) {
   const [profileUser, setProfileUser] = useState<ChannelUser | null>(null);
   const { query } = list;
+  const closeProfile = () => setProfileUser(null);
 
   return (
     <Section
@@ -36,7 +53,7 @@ export function UsersSection() {
       }
     >
       <div className="mb-2">
-        <FilterBar list={list} />
+        <FilterBar list={list} isOther={visit !== undefined} />
       </div>
       <div className="mt-2">
         <UsersTable
@@ -49,6 +66,7 @@ export function UsersSection() {
           onSort={field => list.setFilters(previous => withSort(previous, field))}
           onRetry={() => void query.refetch()}
           onOpenProfile={setProfileUser}
+          isOther={visit !== undefined}
         />
         <Pagination
           page={list.page}
@@ -58,7 +76,16 @@ export function UsersSection() {
           onPageChange={list.setPage}
         />
       </div>
-      <UserProfileDrawer user={profileUser} onClose={() => setProfileUser(null)} />
+      {visit ? (
+        <VisitPerson
+          person={toChatter(profileUser)}
+          visit={visit}
+          canModerate
+          onClose={closeProfile}
+        />
+      ) : (
+        <UserProfileDrawer user={profileUser} onClose={closeProfile} />
+      )}
     </Section>
   );
 }

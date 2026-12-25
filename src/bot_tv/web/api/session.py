@@ -41,7 +41,7 @@ if TYPE_CHECKING:
     from starlette.responses import Response
 
 # La fecha que muestra la pantalla del aviso (frontend/src/lib/privacy.ts).
-PRIVACY_VERSION = "2026-12-24"
+PRIVACY_VERSION = "2026-12-25"
 NOT_ACCEPTED_MSG = "Para crear la cuenta hay que aceptar el aviso de privacidad."
 
 
