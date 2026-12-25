@@ -1,14 +1,15 @@
-"""Un nombre fijo en la red local, sea cual sea el PC que tenga abierta la app."""
+"""Un solo PC de la red local con la app abierta, y la IP fija que comparten."""
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import logging
+import shutil
 import socket
 from collections.abc import AsyncGenerator
 
 from zeroconf import (
-    AddressResolver,
     Error,
     IPVersion,
     NonUniqueNameException,
@@ -17,8 +18,10 @@ from zeroconf.asyncio import AsyncServiceInfo, AsyncZeroconf
 
 LOGGER = logging.getLogger(__name__)
 
-LOCAL_NAME = "bot-tv.local"
-_SERVICE_TYPE = "_https._tcp.local."
+# La tarea de Windows que crea `extra/fixed_ip.ps1`.
+_IP_TASK = "bot-tv-ip"
+_SERVICE_TYPE = "_bot-tv._tcp.local."
+_SERVICE_NAME = f"bot-tv.{_SERVICE_TYPE}"
 # Quien ya respondió hace un momento espera un segundo o más para repetirlo.
 _ASK_MILLISECONDS = 3000
 
@@ -29,8 +32,8 @@ class OtherServerError(Exception):
     def __init__(self, address: str | None = None) -> None:
         where = f"El PC {address}" if address else "Otro PC"
         super().__init__(
-            f"{where} ya tiene la app abierta en {LOCAL_NAME}. Ciérrala ahí y vuelve "
-            "a abrir esta: con dos a la vez, el bot responde doble."
+            f"{where} ya tiene la app abierta. Ciérrala ahí y vuelve a abrir esta: "
+            "con dos a la vez, el bot responde doble."
         )
 
 
@@ -42,15 +45,30 @@ def _find_address() -> str:
 
 
 async def _find_other_pc(network: AsyncZeroconf, address: str) -> str | None:
-    """La dirección de otro PC que ya responde por el nombre."""
-    resolver = AddressResolver(f"{LOCAL_NAME}.")
-    await resolver.async_request(network.zeroconf, _ASK_MILLISECONDS)
-    others = (found for found in resolver.parsed_addresses() if found != address)
+    """La dirección de otro PC que ya tiene la app abierta."""
+    service = AsyncServiceInfo(_SERVICE_TYPE, _SERVICE_NAME)
+    await service.async_request(network.zeroconf, _ASK_MILLISECONDS)
+    others = (found for found in service.parsed_addresses() if found != address)
     return next(others, None)
 
 
+async def _take_fixed_ip() -> None:
+    """Toma la IP fija, si este PC la tiene preparada. La suelta sola al cerrar."""
+    program = shutil.which("schtasks")
+    if program is None:
+        return
+    process = await asyncio.create_subprocess_exec(
+        *(program, "/run", "/tn", _IP_TASK),
+        stdin=asyncio.subprocess.DEVNULL,
+        stdout=asyncio.subprocess.DEVNULL,
+        stderr=asyncio.subprocess.DEVNULL,
+    )
+    if await process.wait() == 0:
+        LOGGER.info("Tomando la IP fija de la red local.")
+
+
 async def _announce(stack: contextlib.AsyncExitStack, port: int) -> None:
-    """Responde por `LOCAL_NAME` hasta que se cierre `stack`."""
+    """Dice a la red que la app está abierta aquí, hasta que se cierre `stack`."""
     address = _find_address()
     network = await stack.enter_async_context(
         AsyncZeroconf(interfaces=[address], ip_version=IPVersion.V4Only)
@@ -59,29 +77,29 @@ async def _announce(stack: contextlib.AsyncExitStack, port: int) -> None:
         raise OtherServerError(other)
     service = AsyncServiceInfo(
         _SERVICE_TYPE,
-        f"bot-tv.{_SERVICE_TYPE}",
+        _SERVICE_NAME,
         port=port,
         parsed_addresses=[address],
-        server=f"{LOCAL_NAME}.",
+        server=f"bot-tv-{address.replace('.', '-')}.local.",
     )
     stack.push_async_callback(network.async_unregister_all_services)
     try:
         await (await network.async_register_service(service))
     except NonUniqueNameException:
-        # El otro PC se abrió casi a la vez, después de preguntar por el nombre.
+        # El otro PC se abrió casi a la vez, después de preguntar.
         raise OtherServerError from None
-    LOGGER.info("En tu red local: https://%s:%d", LOCAL_NAME, port)
 
 
 @contextlib.asynccontextmanager
 async def announced(port: int) -> AsyncGenerator[None]:
-    """Mientras dure, la app se abre con `LOCAL_NAME`. Si no se puede, abre igual.
+    """Mientras dure, ningún otro PC de la red abre la app. Toma la IP fija, si hay.
 
-    Lanza `OtherServerError` si otro PC ya responde por ese nombre.
+    Lanza `OtherServerError` si otro PC ya la tiene abierta.
     """
     async with contextlib.AsyncExitStack() as stack:
         try:
             await _announce(stack, port)
         except (OSError, Error) as e:
-            LOGGER.warning("Sin el nombre %s en la red local: %s", LOCAL_NAME, e)
+            LOGGER.warning("No se pudo ver si otro PC tiene la app abierta: %s", e)
+        await _take_fixed_ip()
         yield

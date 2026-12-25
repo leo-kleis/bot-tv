@@ -126,17 +126,23 @@ uv run python extra/local_db.py run <comando>  # ejecuta un comando contra la co
 
 ### HTTPS Local para PWA en Móvil / LAN
 
-Con certificados en `certs/` (nombres terminados en `-key.pem` y `.pem`), la app abre con HTTPS y se anuncia en la red local como **`https://bot-tv.local:8080`**, sea cual sea el PC que la tenga abierta. Así el teléfono usa siempre la misma dirección, aunque la app cambie de equipo.
+Con certificados en `certs/` (nombres terminados en `-key.pem` y `.pem`), la app abre con HTTPS y se puede instalar en el teléfono.
+
+Para que el teléfono use siempre la misma dirección, aunque la app se abra en otro PC, elige una IP libre de tu red que el router no reparta (`<ip-fija>`). La toma el PC que tenga la app abierta, y la suelta al cerrarla:
 
 ```powershell
 mkcert -install
-mkcert -cert-file certs/bot-tv.pem -key-file certs/bot-tv-key.pem bot-tv.local localhost 127.0.0.1 ::1
+mkcert -cert-file certs/bot-tv.pem -key-file certs/bot-tv-key.pem <ip-fija> localhost 127.0.0.1 ::1
+
+# Una vez en cada PC, en una terminal abierta como administrador
+pwsh -ExecutionPolicy Bypass -File extra/fixed_ip.ps1 -Address <ip-fija>
 ```
 
-- **Otro PC con la misma base:** copia esos dos archivos a su carpeta `certs/`, en vez de crear otros. El teléfono confía en quien los firmó, que es el `mkcert` del primer PC. La clave (`-key.pem`) no se publica ni se envía por internet.
+Después se entra a `https://<ip-fija>:8080`. Con `-Remove` se quita.
+
+- **Otro PC con la misma base:** copia los dos archivos de `certs/`, en vez de crear otros. El teléfono confía en quien los firmó, que es el `mkcert` del primer PC. La clave (`-key.pem`) no se publica ni se envía por internet.
 - **En el teléfono** se instala una vez `rootCA.pem`, de la carpeta que muestra `mkcert -CAROOT`. Nunca `rootCA-key.pem`.
 - **Un PC a la vez:** si otro de la misma red ya la tiene abierta, la segunda lo avisa en la terminal y se cierra sin encender el bot.
-- El nombre funciona en la misma red, desde Android 12 y sin una VPN activa en el teléfono. En el mismo PC, `https://localhost:8080` abre más rápido.
 
 ### Entrar desde otro equipo
 
