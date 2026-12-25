@@ -49,7 +49,7 @@ from bot_tv.utils.network import (
     init_http_client,
     is_port_in_use,
 )
-from bot_tv.web.announce import announced
+from bot_tv.web.announce import OtherServerError, announced
 from bot_tv.web.origin import LOCALHOST_HOSTNAMES
 from bot_tv.web.server import create_app
 
@@ -145,11 +145,8 @@ async def _serve(pool: asyncpg.Pool, config: ServerConfig) -> None:
     )
     await services.start()
     await runtimes.start()
-    # Los demás equipos de la red solo pueden entrar con certificado.
-    is_on_network = _local_certificates() and WEB_HOST not in LOCALHOST_HOSTNAMES
     try:
-        async with announced(WEB_PORT) if is_on_network else contextlib.nullcontext():
-            await server.serve()
+        await server.serve()
     finally:
         await runtimes.stop()
         await services.close()
@@ -186,11 +183,15 @@ async def _run() -> None:
         init_vault(config.master_key)
         pool = await init_pg_pool(config.database_url)
         LOGGER.info("Conexión con PostgreSQL establecida.")
+        # Los demás equipos de la red solo pueden entrar con certificado.
+        is_on_network = _local_certificates() and WEB_HOST not in LOCALHOST_HOSTNAMES
+        name = announced(WEB_PORT) if is_on_network else contextlib.nullcontext()
         try:
-            await _serve(pool, config)
+            async with name:
+                await _serve(pool, config)
         finally:
             await pool.close()
-    except ServerConfigError as exc:
+    except (ServerConfigError, OtherServerError) as exc:
         LOGGER.critical("%s", exc)
         sys.exit(1)
     except DatabaseConnectionError as exc:
