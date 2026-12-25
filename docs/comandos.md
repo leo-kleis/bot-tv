@@ -2,7 +2,7 @@
 
 ## Proyecto (Ejecución y Entornos `development` vs `production`)
 
-- Inicia el bot y el Dashboard Web en **modo Desarrollo Local (`APP_ENV=development` por defecto)** (habilita certificados `certs/*.pem` para LAN/PWA, *live-reload* de archivos estáticos, hasta 20 conexiones WS y sin auto-apagado por inactividad):
+- Inicia el bot y el Dashboard Web en **modo Desarrollo Local (`APP_ENV=development` por defecto)** (habilita certificados `certs/*.pem` para LAN/PWA y el nombre `bot-tv.local` en la red, *live-reload* de archivos estáticos, hasta 20 conexiones WS y sin auto-apagado por inactividad):
   ```bash
   uv run bot-tv
   # o su alias equivalente:

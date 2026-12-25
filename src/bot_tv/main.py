@@ -8,6 +8,7 @@ La terminal muestra los registros del backend.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 import os
 import sys
@@ -48,6 +49,8 @@ from bot_tv.utils.network import (
     init_http_client,
     is_port_in_use,
 )
+from bot_tv.web.announce import announced
+from bot_tv.web.origin import LOCALHOST_HOSTNAMES
 from bot_tv.web.server import create_app
 
 LOGGER = logging.getLogger(__name__)
@@ -142,8 +145,11 @@ async def _serve(pool: asyncpg.Pool, config: ServerConfig) -> None:
     )
     await services.start()
     await runtimes.start()
+    # Los demás equipos de la red solo pueden entrar con certificado.
+    is_on_network = _local_certificates() and WEB_HOST not in LOCALHOST_HOSTNAMES
     try:
-        await server.serve()
+        async with announced(WEB_PORT) if is_on_network else contextlib.nullcontext():
+            await server.serve()
     finally:
         await runtimes.stop()
         await services.close()
